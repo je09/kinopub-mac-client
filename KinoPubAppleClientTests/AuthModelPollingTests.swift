@@ -18,6 +18,7 @@ final class AuthModelPollingTests: XCTestCase {
     XCTAssertEqual(clock.sleeps, [5])
     XCTAssertFalse(harness.authState.shouldShowAuthentication)
     XCTAssertFalse(harness.errorHandler.state.showError)
+    XCTAssertEqual(harness.model.phase, .authorized)
   }
   
   func testAuthorizationPendingKeepsPollingAtSameInterval() async throws {
@@ -87,6 +88,7 @@ final class AuthModelPollingTests: XCTestCase {
     XCTAssertEqual(service.tokenCallCount, 1)
     XCTAssertEqual(clock.sleeps, [5])
     XCTAssertEqual(harness.authState.userState, .unauthorized)
+    XCTAssertEqual(harness.model.phase, .failed)
   }
   
   func testServerExpiryRequestsReplacementCode() async throws {

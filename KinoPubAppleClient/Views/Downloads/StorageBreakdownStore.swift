@@ -8,18 +8,6 @@
 import Foundation
 import KinoPubUI
 
-struct StorageUsage: Equatable {
-  let total: Int64
-  let downloads: Int64
-  let imageCache: Int64
-  let epg: Int64
-
-  var other: Int64 { max(0, total - downloads - imageCache - epg) }
-  var isEmpty: Bool { total == 0 && downloads == 0 && imageCache == 0 && epg == 0 }
-
-  static let empty = StorageUsage(total: 0, downloads: 0, imageCache: 0, epg: 0)
-}
-
 struct StorageUsageService {
   let load: () async -> StorageUsage
   let clearImageCache: () async -> Int64

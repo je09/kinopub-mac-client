@@ -16,10 +16,16 @@ enum AccessibilityID {
   static let authLoading = "auth.device-code.loading"
   static let authCode = "auth.device-code.value"
   static let authActivation = "auth.open-activation"
+  static let authStatus = "auth.status"
   static let homeScreen = "home.screen"
   static let homeLoading = "home.loading"
   static let detailScreen = "detail.screen"
   static let bookmarkPicker = "detail.bookmark-picker"
+  static let searchScreen = "search.screen"
+  static let searchDiscovery = "search.discovery"
+  static let searchLiveResults = "search.live-results"
+  static let searchCommittedResults = "search.committed-results"
+  static let searchPartialFailure = "search.partial-failure"
   static let playerError = "player.error"
 }
 

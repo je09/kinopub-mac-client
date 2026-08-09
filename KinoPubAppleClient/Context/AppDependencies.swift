@@ -153,11 +153,13 @@ struct AppDependencies {
     let sectionVisibility = SectionVisibilityStore(
       persistence: UserDefaultsSectionVisibilityPersistence(defaults: defaults))
 
-    let storageService = makeStorageUsageService(
-      database: downloadedFilesDatabase,
+    let storageRepository = StorageUsageRepository(
       fileMetadata: fileMetadata,
       imageCache: imageCacheActions,
       epgService: epgService)
+    let storageService = makeStorageUsageService(
+      database: downloadedFilesDatabase,
+      repository: storageRepository)
     let featureFactories = makeFeatureFactories(
       authService: authService,
       contentService: contentService,
@@ -460,41 +462,15 @@ struct AppDependencies {
 
   private static func makeStorageUsageService(
     database: DownloadedFilesDatabase<DownloadMeta>,
-    fileMetadata: any FileMetadataReading,
-    imageCache: ImageCacheActions,
-    epgService: EPGService
+    repository: StorageUsageRepository
   ) -> StorageUsageService {
     StorageUsageService(
       load: {
         let downloadURLs = (database.readData() ?? []).map { database.localFileURL(for: $0) }
-        return await Task.detached(priority: .utility) {
-          let total = fileMetadata.appStorageRoots().reduce(Int64(0)) {
-            $0 + fileMetadata.byteSize(of: $1)
-          }
-          let downloads = downloadURLs.reduce(Int64(0)) {
-            $0 + fileMetadata.byteSize(of: $1)
-          }
-          return StorageUsage(
-            total: total,
-            downloads: downloads,
-            imageCache: Int64(imageCache.diskUsageBytes()),
-            epg: EPGServiceImpl.diskUsageBytes())
-        }.value
+        return await repository.usage(downloadURLs: downloadURLs)
       },
-      clearImageCache: {
-        await Task.detached(priority: .utility) {
-          let bytes = Int64(imageCache.diskUsageBytes())
-          imageCache.clear()
-          return bytes
-        }.value
-      },
-      clearEPGCache: {
-        let bytes = await Task.detached(priority: .utility) {
-          EPGServiceImpl.diskUsageBytes()
-        }.value
-        await epgService.clearCache()
-        return bytes
-      })
+      clearImageCache: { await repository.clearImageCache() },
+      clearEPGCache: { await repository.clearEPGCache() })
   }
 }
 

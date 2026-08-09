@@ -32,6 +32,11 @@ implicit_preview_environment_violations="$(count_matches 'appPreviewEnvironment\
 live_image_environment_defaults="$(count_matches 'defaultValue.*ImageCache\.shared' Packages/KinoPubUI/Sources -g '*.swift')"
 live_video_environment_defaults="$(count_matches 'defaultValue = true' Packages/KinoPubUI/Sources/KinoPubUI/Components/AppleTV/HeroBackdrop.swift)"
 dependency_lifecycle_docs="$(if [[ -s docs/dependency-lifecycle.md ]]; then echo 1; else echo 0; fi)"
+phase5_view_storage="$(count_matches '@AppStorage|UserDefaults' KinoPubAppleClient/Views/MediaItem KinoPubAppleClient/Views/Search KinoPubAppleClient/Views/Auth -g '*.swift')"
+phase5_view_filesystem="$(count_matches 'FileManager|NSHomeDirectory|attributesOfItem|enumerator' KinoPubAppleClient/Views/MediaItem KinoPubAppleClient/Views/Search KinoPubAppleClient/Views/Auth -g '*.swift')"
+phase5_view_network="$(count_matches 'URLSession|NSWorkspace|NSPasteboard' KinoPubAppleClient/Views/MediaItem KinoPubAppleClient/Views/Search KinoPubAppleClient/Views/Auth -g '*.swift')"
+oversized_screen_files="$({ find KinoPubAppleClient/Views -type f -name '*View.swift' -print0 | xargs -0 wc -l | awk '$1 > 500 && $2 != "total" { print $1 " " $2 }' | sort -nr; } || true)"
+oversized_screen_count="$(if [[ -n "$oversized_screen_files" ]]; then printf '%s\n' "$oversized_screen_files" | wc -l | tr -d ' '; else echo 0; fi)"
 
 large_files="$({ find KinoPubAppleClient Packages \
   -path '*/.build' -prune -o -type f -name '*.swift' -print0 \
@@ -61,7 +66,17 @@ cat <<REPORT
 | Live image-loader environment defaults (blocking) | $live_image_environment_defaults |
 | Live video-playback environment defaults (blocking) | $live_video_environment_defaults |
 | Dependency lifecycle documents | $dependency_lifecycle_docs |
+| Phase-5 view UserDefaults/@AppStorage (blocking) | $phase5_view_storage |
+| Phase-5 view filesystem calls (blocking) | $phase5_view_filesystem |
+| Phase-5 view network/platform calls (blocking) | $phase5_view_network |
+| SwiftUI screen files over 500 lines (blocking) | $oversized_screen_count |
 | Swift source files over 500 lines | $large_file_count |
+
+### SwiftUI screen files over 500 lines
+
+\`\`\`
+${oversized_screen_files:-None}
+\`\`\`
 
 ### Files over 500 lines
 
@@ -127,5 +142,25 @@ fi
 
 if [[ "$dependency_lifecycle_docs" != "1" ]]; then
   echo "Dependency lifecycles must be documented" >&2
+  exit 1
+fi
+
+if [[ "$phase5_view_storage" != "0" ]]; then
+  echo "Phase-5 views must not touch UserDefaults/@AppStorage" >&2
+  exit 1
+fi
+
+if [[ "$phase5_view_filesystem" != "0" ]]; then
+  echo "Phase-5 views must not touch the filesystem" >&2
+  exit 1
+fi
+
+if [[ "$phase5_view_network" != "0" ]]; then
+  echo "Phase-5 views must not perform network/platform calls" >&2
+  exit 1
+fi
+
+if [[ "$oversized_screen_count" != "0" ]]; then
+  echo "Production SwiftUI screen files must stay at or below 500 lines" >&2
   exit 1
 fi
