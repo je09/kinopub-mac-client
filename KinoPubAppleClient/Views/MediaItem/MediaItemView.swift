@@ -15,7 +15,7 @@ struct MediaItemView: View {
   
   @EnvironmentObject var errorHandler: ErrorHandler
   @EnvironmentObject private var navigationState: NavigationState
-  @EnvironmentObject private var libraryState: MediaLibraryStore
+  @EnvironmentObject private var libraryState: LibraryViewState
   @Environment(\.featureFactories) private var injectedFeatures
   private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   @Environment(\.accessibilityReduceMotion) private var reduceMotion

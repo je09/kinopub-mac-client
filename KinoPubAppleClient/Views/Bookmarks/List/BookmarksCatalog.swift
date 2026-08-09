@@ -17,7 +17,7 @@ class BookmarksCatalog: ObservableObject {
   private let authState: AuthState
   private let contentService: VideoContentService
   private let errorHandler: ErrorHandler
-  private let libraryState: MediaLibraryStore
+  private let libraryState: LibraryViewState
   private var bag = Set<AnyCancellable>()
   
   @Published public var items: [Bookmark] = Bookmark.skeletonMock()
@@ -26,7 +26,7 @@ class BookmarksCatalog: ObservableObject {
   
   init(
     itemsService: VideoContentService,
-    libraryState: MediaLibraryStore,
+    libraryState: LibraryViewState,
     authState: AuthState,
     errorHandler: ErrorHandler
   ) {

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Combine
 import KinoPubDomain
 
 struct BookmarkFolder: Identifiable, Equatable {
@@ -23,19 +24,22 @@ final class BookmarkActionModel: ObservableObject {
   @Published private(set) var isMutating = false
 
   private let actionsService: UserActionsService
-  private let libraryState: MediaLibraryStore
+  private let libraryState: LibraryViewState
   private let errorHandler: ErrorHandler
+  private var cancellable: AnyCancellable?
 
   init(
     item: MediaSummary,
     actionsService: UserActionsService,
-    libraryState: MediaLibraryStore,
+    libraryState: LibraryViewState,
     errorHandler: ErrorHandler
   ) {
     self.item = item
     self.actionsService = actionsService
     self.libraryState = libraryState
     self.errorHandler = errorHandler
+    cancellable = libraryState.bookmarkFolderIdsPublisher(itemId: item.id)
+      .sink { [weak self] in self?.inFolders = $0 }
   }
 
   func load() async {
@@ -48,6 +52,7 @@ final class BookmarkActionModel: ObservableObject {
       let rawMemberships = try await memberships
       folders = rawFolders.map { BookmarkFolder(id: $0.id, title: $0.title) }
       inFolders = Set(rawMemberships)
+      await libraryState.reconcileBookmarkMembership(itemId: item.id, folderIds: rawMemberships)
     } catch is CancellationError {
       return
     } catch {
@@ -58,17 +63,14 @@ final class BookmarkActionModel: ObservableObject {
   func toggleFolder(_ folderID: Int) {
     let wasInFolder = inFolders.contains(folderID)
     setFolder(folderID, selected: !wasInFolder)
-    libraryState.setBookmark(itemId: item.id, folderId: folderID, isOn: !wasInFolder)
 
     Task {
       do {
-        try await actionsService.toggleBookmark(itemId: item.id, folderId: folderID)
+        try await libraryState.setBookmark(itemId: item.id, folderId: folderID, isOn: !wasInFolder)
       } catch is CancellationError {
         setFolder(folderID, selected: wasInFolder)
-        libraryState.setBookmark(itemId: item.id, folderId: folderID, isOn: wasInFolder)
       } catch {
         setFolder(folderID, selected: wasInFolder)
-        libraryState.setBookmark(itemId: item.id, folderId: folderID, isOn: wasInFolder)
         errorHandler.setError(error)
       }
     }
@@ -80,15 +82,13 @@ final class BookmarkActionModel: ObservableObject {
     defer { isMutating = false }
 
     let previous = libraryState.inWatchlist(itemId: item.id) ?? false
-    libraryState.setWatchlist(itemId: item.id, value: !previous)
+    let target = !previous
     do {
-      try await actionsService.toggleWatchlist(id: item.id)
+      try await libraryState.setWatchlist(itemId: item.id, value: target)
       return true
     } catch is CancellationError {
-      libraryState.setWatchlist(itemId: item.id, value: previous)
       return false
     } catch {
-      libraryState.setWatchlist(itemId: item.id, value: previous)
       errorHandler.setError(error)
       return false
     }

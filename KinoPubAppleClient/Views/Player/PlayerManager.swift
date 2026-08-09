@@ -172,7 +172,7 @@ class PlayerManager: ObservableObject {
   private let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
   private let contentService: VideoContentService
   private let localProgressStore: LocalWatchProgressStore
-  private let libraryState: MediaLibraryStore
+  private let libraryState: LibraryViewState
   private var rateObservation: NSKeyValueObservation?
   private var seekObservation: NSKeyValueObservation?
   private var audioObservation: NSKeyValueObservation?
@@ -270,7 +270,7 @@ class PlayerManager: ObservableObject {
     actionsService: UserActionsService,
     contentService: VideoContentService,
     localProgressStore: LocalWatchProgressStore,
-    libraryState: MediaLibraryStore,
+    libraryState: LibraryViewState,
     preferences: any UserPreferences,
     fileMetadata: any FileMetadataReading,
     playbackActivity: any PlaybackActivityCoordinating,
@@ -708,11 +708,11 @@ class PlayerManager: ObservableObject {
           let selected = item.currentMediaSelection.selectedMediaOption(in: group),
           let index = group.options.firstIndex(of: selected)
     else { return }
-    let preference = MediaLibraryStore.AudioPreference(
+    let preference = LibraryRepository.AudioPreference(
       displayName: selected.displayName,
       languageTag: selected.extendedLanguageTag,
       index: index)
-    libraryState.setAudioPreference(itemId: playItem.metadata.id, preference)
+    await libraryState.setAudioPreference(itemId: playItem.metadata.id, preference)
   }
   
   /// Remember the selected subtitle immediately; nil is a meaningful explicit Off selection.
@@ -723,7 +723,7 @@ class PlayerManager: ObservableObject {
     else { return }
     
     let selected = item.currentMediaSelection.selectedMediaOption(in: group)
-    let preference: MediaLibraryStore.SubtitlePreference
+    let preference: LibraryRepository.SubtitlePreference
     if let selected {
       preference = .init(
         isEnabled: true,
@@ -733,7 +733,7 @@ class PlayerManager: ObservableObject {
     } else {
       preference = .init(isEnabled: false, displayName: nil, languageTag: nil, index: nil)
     }
-    libraryState.setSubtitlePreference(itemId: playItem.metadata.id, preference)
+    await libraryState.setSubtitlePreference(itemId: playItem.metadata.id, preference)
   }
   
   // MARK: - Watch marks

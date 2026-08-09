@@ -14,6 +14,7 @@
 //
 
 import Foundation
+import CryptoKit
 import KinoPubBackend
 import KinoPubData
 import KinoPubDomain
@@ -29,7 +30,7 @@ struct AppDependencies {
   let appearanceSettings: AppearanceSettings
   let windowSettings: WindowSettings
   let sectionVisibility: SectionVisibilityStore
-  let libraryState: MediaLibraryStore
+  let libraryState: LibraryViewState
   let featureFactories: FeatureFactories
   let imageLoader: any KinoImageLoading
   let imageCacheActions: ImageCacheActions
@@ -101,20 +102,48 @@ struct AppDependencies {
 
     let localProgressStore = LocalWatchProgressStore(
       fileURL: documents.appendingPathComponent("local_watch_progress.json"))
-    let libraryState = MediaLibraryStore(
+    let libraryRepository = LibraryRepository(
+      actionsService: actionsService,
+      persistenceFileURL: documents.appendingPathComponent("media_library.json"))
+    let libraryState = LibraryViewState(
+      repository: libraryRepository,
       downloadManager: downloadManager,
       downloadedFilesDatabase: downloadedFilesDatabase,
       progressStore: localProgressStore,
-      actionsService: actionsService,
-      persistence: .file(documents.appendingPathComponent("media_library.json")),
       fileMetadata: fileMetadata)
 
     let navigationState = NavigationState()
     let errorHandler = ErrorHandler()
+    let accountKeyDefaultsKey = "library.accountPartitionKey"
+    let accountKeyProvider = { () async -> String? in
+      // Keep a resolved identity stable across refresh-token rotation and offline launches. Logout
+      // removes it before another account can activate on this installation.
+      if let cached = defaults.string(forKey: accountKeyDefaultsKey), !cached.isEmpty {
+        return cached
+      }
+      let identity: String
+      if let user = try? await userService.fetchUserData() {
+        identity = "username:\(user.username.lowercased())"
+      } else if let token: AccessToken = accessTokenService.token() {
+        identity = "refresh:\(token.refreshToken)"
+      } else {
+        return nil
+      }
+      let key = Self.stableAccountKey(identity)
+      defaults.set(key, forKey: accountKeyDefaultsKey)
+      return key
+    }
     let authState = AuthState(
       authService: authService,
       accessTokenService: accessTokenService,
-      deviceService: deviceService)
+      deviceService: deviceService,
+      onAuthorized: { [libraryState] in
+        await libraryState.activateAccount(key: await accountKeyProvider())
+      },
+      onLogout: { [libraryState] in
+        await libraryState.resetForLogout()
+        defaults.removeObject(forKey: accountKeyDefaultsKey)
+      })
     let networkMonitor = NetworkMonitor(isOnline: true, startMonitoring: true)
     let settingsPersistence = UserDefaultsAppearanceSettingsPersistence(defaults: defaults)
     let appearanceSettings = AppearanceSettings(persistence: settingsPersistence)
@@ -215,12 +244,14 @@ struct AppDependencies {
     let userService = UserServiceMock()
     let authService = AuthorizationServiceMock()
     let localProgressStore = LocalWatchProgressStore(inMemoryWith: clock.now)
-    let libraryState = MediaLibraryStore(
+    let libraryRepository = LibraryRepository(
+      actionsService: actionsService,
+      persistenceFileURL: nil)
+    let libraryState = LibraryViewState(
+      repository: libraryRepository,
       downloadManager: downloadManager,
       downloadedFilesDatabase: downloadedFilesDatabase,
       progressStore: localProgressStore,
-      actionsService: actionsService,
-      persistence: .memory,
       fileMetadata: fileMetadata)
 
     let navigationState = NavigationState()
@@ -291,6 +322,13 @@ struct AppDependencies {
     await deviceService.syncCapabilities()
   }
 
+  /// Stable, filesystem-safe per-account partition key. String.hashValue is randomized per
+  /// process, so a real digest is required for cross-launch stability.
+  private static func stableAccountKey(_ identity: String) -> String {
+    let digest = SHA256.hash(data: Data(identity.utf8))
+    return "u" + digest.prefix(16).map { String(format: "%02x", $0) }.joined()
+  }
+
   @MainActor
   func requestDownloadNotificationPermission() async {
     _ = await downloadNotifications.requestPermission()
@@ -315,7 +353,7 @@ struct AppDependencies {
     downloadManager: DownloadManager<DownloadMeta>,
     seasonDownloadManager: SeasonDownloadManager,
     localProgressStore: LocalWatchProgressStore,
-    libraryState: MediaLibraryStore,
+    libraryState: LibraryViewState,
     preferences: any UserPreferences,
     fileMetadata: any FileMetadataReading,
     storageService: StorageUsageService,

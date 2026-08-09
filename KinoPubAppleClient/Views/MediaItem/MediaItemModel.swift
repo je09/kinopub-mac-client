@@ -21,10 +21,9 @@ public enum UserVote: Equatable {
 class MediaItemModel: ObservableObject {
   
   private let itemsService: VideoContentService
-  private let actionsService: UserActionsService
   private let downloadManager: DownloadManager<DownloadMeta>
   private let errorHandler: ErrorHandler
-  private let libraryState: MediaLibraryStore
+  private let libraryState: LibraryViewState
   private let seasonDownloadManager: SeasonDownloadManager
   public let linkProvider: NavigationLinkProvider
   public let mediaItemId: Int
@@ -188,8 +187,7 @@ class MediaItemModel: ObservableObject {
     downloadManager: DownloadManager<DownloadMeta>,
     linkProvider: NavigationLinkProvider,
     errorHandler: ErrorHandler,
-    actionsService: UserActionsService,
-    libraryState: MediaLibraryStore,
+    libraryState: LibraryViewState,
     localProgressStore: LocalWatchProgressStore,
     seasonDownloadManager: SeasonDownloadManager,
     extrasService: any MediaExtrasProviding,
@@ -200,7 +198,6 @@ class MediaItemModel: ObservableObject {
     self.linkProvider = linkProvider
     self.errorHandler = errorHandler
     self.downloadManager = downloadManager
-    self.actionsService = actionsService
     self.libraryState = libraryState
     self.localProgressStore = localProgressStore
     self.seasonDownloadManager = seasonDownloadManager
@@ -231,13 +228,13 @@ class MediaItemModel: ObservableObject {
         seedVoteCounts()
         // Reconcile optimistic watched overrides against fresh server data: drop the ones the
         // server now confirms (keeps any still-in-flight toggle), so the server can drive again.
-        libraryState.reconcileWatched(
+        await libraryState.reconcileWatched(
           movieItemId: mediaId,
           serverMovieWatched: mediaItem.isSeries ? nil : mediaItem.videos?.first?.isWatched ?? false,
           episodes: mediaItem.orderedEpisodes.map { (id: $0.episode.id, watched: $0.episode.isWatched) })
         // Seed the client library state once (bookmark folders + watchlist) so the UI reflects
         // membership instantly; optimistic toggles thereafter aren't clobbered by refetches.
-        libraryState.seedIfAbsent(
+        await libraryState.seedIfAbsent(
           itemId: mediaId,
           folderIds: mediaItem.bookmarks?.map { $0.id } ?? [],
           inWatchlist: mediaItem.inWatchlist == true)
@@ -338,13 +335,13 @@ class MediaItemModel: ObservableObject {
   
   func toggleWatched() {
     let newState = !isMovieWatched
-    libraryState.setMovieWatched(itemId: mediaItemId, value: newState)  // optimistic
     Task {
       do {
-        try await actionsService.toggleWatching(id: mediaItemId, video: nil, season: nil)
+        try await libraryState.setMovieWatched(itemId: mediaItemId, value: newState)
         toastMessage = newState ? .success("Marked as watched".localized) : .info("Marked as unwatched".localized)
+      } catch is CancellationError {
+        // Optimistic state already rolled back by the repository; nothing to do.
       } catch {
-        libraryState.setMovieWatched(itemId: mediaItemId, value: !newState)  // revert
         errorHandler.setError(error)
       }
     }
@@ -352,13 +349,18 @@ class MediaItemModel: ObservableObject {
   
   func toggleEpisodeWatched(episode: Episode, season: Int) {
     let newState = !isEpisodeWatched(episode)
-    libraryState.setEpisodeWatched(episodeId: episode.id, value: newState)  // optimistic
     Task {
       do {
-        try await actionsService.toggleWatching(id: mediaItemId, video: episode.number, season: season)
+        try await libraryState.setEpisodeWatched(
+          itemId: mediaItemId,
+          episodeId: episode.id,
+          video: episode.number,
+          season: season,
+          value: newState)
         toastMessage = newState ? .success("Marked as watched".localized) : .info("Marked as unwatched".localized)
+      } catch is CancellationError {
+        // Optimistic state already rolled back by the repository; nothing to do.
       } catch {
-        libraryState.setEpisodeWatched(episodeId: episode.id, value: !newState)  // revert
         errorHandler.setError(error)
       }
     }
@@ -367,13 +369,13 @@ class MediaItemModel: ObservableObject {
   func toggleWatchlist() {
     let current = libraryState.inWatchlist(itemId: mediaItemId) ?? (mediaItem.inWatchlist == true)
     let newState = !current
-    libraryState.setWatchlist(itemId: mediaItemId, value: newState)  // optimistic
     Task {
       do {
-        try await actionsService.toggleWatchlist(id: mediaItemId)
+        try await libraryState.setWatchlist(itemId: mediaItemId, value: newState)
         toastMessage = newState ? .success("Added to watchlist".localized) : .info("Removed from watchlist".localized)
+      } catch is CancellationError {
+        // Optimistic state already rolled back by the repository; nothing to do.
       } catch {
-        libraryState.setWatchlist(itemId: mediaItemId, value: current)  // revert
         errorHandler.setError(error)
       }
     }
@@ -385,16 +387,16 @@ class MediaItemModel: ObservableObject {
   }
   
   func toggleBookmark(folderId: Int, folderTitle: String) {
-    let nowIn = libraryState.toggleBookmark(itemId: mediaItemId, folderId: folderId)  // optimistic
     Task {
       do {
-        try await actionsService.toggleBookmark(itemId: mediaItemId, folderId: folderId)
+        let nowIn = try await libraryState.toggleBookmark(itemId: mediaItemId, folderId: folderId)
         toastMessage =
         nowIn
         ? .success(String(format: "Saved to %@".localized, folderTitle))
         : .info(String(format: "Removed from %@".localized, folderTitle))
+      } catch is CancellationError {
+        // Optimistic state already rolled back by the repository; nothing to do.
       } catch {
-        libraryState.setBookmark(itemId: mediaItemId, folderId: folderId, isOn: !nowIn)  // revert
         errorHandler.setError(error)
       }
     }
@@ -450,11 +452,10 @@ class MediaItemModel: ObservableObject {
     }
     // First vote for this title: optimistic highlight + count bump, remembered locally so it persists.
     myVote = target
-    libraryState.setUserVote(itemId: mediaItemId, up: up)
     if up { likeCount += 1 } else { dislikeCount += 1 }
     Task {
       do {
-        let result = try await actionsService.vote(id: mediaItemId, like: up ? 1 : 0)
+        let result = try await libraryState.vote(itemId: mediaItemId, up: up)
         if result.voted {
           // Server counted it — trust its fresh totals.
           if let p = result.positive.flatMap({ Int($0) }) { likeCount = p }
@@ -465,10 +466,13 @@ class MediaItemModel: ObservableObject {
           if up { likeCount = max(0, likeCount - 1) } else { dislikeCount = max(0, dislikeCount - 1) }
         }
         toastMessage = .success(up ? "Liked".localized : "Disliked".localized)
-      } catch {
-        // Network failure — fully revert (including the remembered vote).
+      } catch is CancellationError {
+        // The repository rolled the remembered vote back; undo the optimistic bump to match.
         myVote = .none
-        libraryState.clearUserVote(itemId: mediaItemId)
+        if up { likeCount = max(0, likeCount - 1) } else { dislikeCount = max(0, dislikeCount - 1) }
+      } catch {
+        // Network failure — the repository rolled the remembered vote back; fully revert.
+        myVote = .none
         if up { likeCount = max(0, likeCount - 1) } else { dislikeCount = max(0, dislikeCount - 1) }
         errorHandler.setError(error)
       }
@@ -481,10 +485,8 @@ class MediaItemModel: ObservableObject {
     guard !title.isEmpty else { return }
     Task {
       do {
-        let folderId = try await actionsService.createBookmarkFolder(title: title)
-        try await actionsService.toggleBookmark(itemId: mediaItemId, folderId: folderId)
-        libraryState.setBookmark(itemId: mediaItemId, folderId: folderId, isOn: true)
-        await libraryState.reloadBookmarkFolders()
+        let folderId = try await libraryState.createBookmarkFolder(title: title)
+        try await libraryState.setBookmark(itemId: mediaItemId, folderId: folderId, isOn: true)
         toastMessage = .success(String(format: "Saved to %@".localized, title))
       } catch {
         errorHandler.setError(error)
