@@ -6,16 +6,17 @@
 //  (memory + disk with a 6-month expiry) instead of hitting the network every time.
 //
 
+import AppKit
 import SwiftUI
 
+public typealias KinoPlatformImage = NSImage
+
 /// Injectable image boundary. The environment defaults to a disabled loader so previews and tests
-/// cannot silently contact production hosts; the app bootstrap explicitly installs `ImageCache`.
-public protocol KinoImageLoading: Sendable {
+/// cannot silently contact production hosts; the app bootstrap explicitly installs a loader.
+public protocol KinoImageLoading {
   func cachedImage(for url: URL) -> KinoPlatformImage?
   func image(for url: URL) async -> KinoPlatformImage?
 }
-
-extension ImageCache: KinoImageLoading {}
 
 public struct DisabledImageLoader: KinoImageLoading {
   public init() {}

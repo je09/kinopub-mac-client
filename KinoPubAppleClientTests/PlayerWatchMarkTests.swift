@@ -66,7 +66,7 @@ private struct PlayerTestItem: PlayableItem {
   let metadata: WatchingMetadata
 }
 
-private actor ControlledUserActionsService: UserActionsService {
+actor ControlledUserActionsService: UserActionsService {
   struct Call: Equatable {
     let id: Int
     let time: Int

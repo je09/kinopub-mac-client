@@ -12,6 +12,7 @@ import MediaPlayer
 import SwiftUI
 import KinoPubBackend
 import KinoPubKit
+import KinoPubImagePipeline
 import KinoPubUI
 
 protocol MediaExtrasProviding {
@@ -61,6 +62,18 @@ struct AuthorizationPlatformServices {
     openURL: { NSWorkspace.shared.open($0) })
 
   static let disabled = AuthorizationPlatformServices(copyText: { _ in }, openURL: { _ in })
+}
+
+struct ImagePipelineLoader: KinoImageLoading {
+  let cache: ImageCache
+
+  func cachedImage(for url: URL) -> KinoPlatformImage? {
+    cache.cachedImage(for: url)
+  }
+
+  func image(for url: URL) async -> KinoPlatformImage? {
+    await cache.image(for: url)
+  }
 }
 
 struct ImageCacheActions: Sendable {

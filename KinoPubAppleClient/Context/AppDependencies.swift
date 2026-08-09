@@ -19,6 +19,7 @@ import KinoPubBackend
 import KinoPubData
 import KinoPubDomain
 import KinoPubKit
+import KinoPubImagePipeline
 import KinoPubUI
 import UserNotifications
 
@@ -200,7 +201,7 @@ struct AppDependencies {
       sectionVisibility: sectionVisibility,
       libraryState: libraryState,
       featureFactories: featureFactories,
-      imageLoader: imageCache,
+      imageLoader: ImagePipelineLoader(cache: imageCache),
       imageCacheActions: imageCacheActions,
       remoteVideoPlaybackEnabled: true,
       notificationCenter: notificationCenter,

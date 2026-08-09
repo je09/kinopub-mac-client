@@ -6,16 +6,34 @@
 //  fade into the background and an overlay slot for title / metadata / actions.
 //
 
-import AppKit
-import AVFoundation
 import SwiftUI
+
+public protocol BackdropVideoProviding {
+  func video(url: URL, isPlaying: Bool, onReady: @escaping () -> Void) -> AnyView
+}
+
+public struct DisabledBackdropVideoProvider: BackdropVideoProviding {
+  public init() {}
+  public func video(url: URL, isPlaying: Bool, onReady: @escaping () -> Void) -> AnyView {
+    AnyView(Color.clear)
+  }
+}
+
+private struct BackdropVideoProviderKey: EnvironmentKey {
+  static let defaultValue: any BackdropVideoProviding = DisabledBackdropVideoProvider()
+}
 
 private struct RemoteVideoPlaybackEnabledKey: EnvironmentKey {
   static let defaultValue = false
 }
 
 public extension EnvironmentValues {
-  /// Remote AVPlayer construction is opt-in so previews and isolated view tests are network-proof.
+  var kinoBackdropVideoProvider: any BackdropVideoProviding {
+    get { self[BackdropVideoProviderKey.self] }
+    set { self[BackdropVideoProviderKey.self] = newValue }
+  }
+
+  /// Remote video construction is opt-in so previews and isolated view tests are network-proof.
   var kinoRemoteVideoPlaybackEnabled: Bool {
     get { self[RemoteVideoPlaybackEnabledKey.self] }
     set { self[RemoteVideoPlaybackEnabledKey.self] = newValue }
@@ -36,6 +54,7 @@ public struct HeroBackdrop<Overlay: View>: View {
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.kinoRemoteVideoPlaybackEnabled) private var remoteVideoPlaybackEnabled
+  @Environment(\.kinoBackdropVideoProvider) private var videoProvider
   @State private var imageIndex = 0
   @State private var isHoveringControls = false
   @State private var artworkScale: CGFloat = 1
@@ -96,7 +115,7 @@ public struct HeroBackdrop<Overlay: View>: View {
       }
       .overlay {
         if !transparentBase, let url = playableVideoURL {
-          LoopingBackdropVideo(url: url, isPlaying: !videoPaused)
+          videoProvider.video(url: url, isPlaying: !videoPaused, onReady: {})
         }
       }
       .overlay {
@@ -255,6 +274,7 @@ public struct HeroBackdrop<Overlay: View>: View {
 /// A control-free, muted, looping video intended for a full-window cinematic backdrop.
 public struct CinematicBackdropVideo: View {
   @Environment(\.kinoRemoteVideoPlaybackEnabled) private var remoteVideoPlaybackEnabled
+  @Environment(\.kinoBackdropVideoProvider) private var videoProvider
 
   private let url: URL
   private let isPlaying: Bool
@@ -269,145 +289,9 @@ public struct CinematicBackdropVideo: View {
   @ViewBuilder
   public var body: some View {
     if remoteVideoPlaybackEnabled {
-      LoopingBackdropVideo(url: url, isPlaying: isPlaying, onReady: onReady)
+      videoProvider.video(url: url, isPlaying: isPlaying, onReady: onReady)
     } else {
       Color.clear
     }
-  }
-}
-
-/// Control-free, muted and looping—the Apple TV-style preview remains decorative while the real
-/// Coordinates silent preview players with full-screen/title playback. kino.pub may enforce a
-/// per-account stream-session limit, so a preview must release its AVPlayer before the real player
-/// opens instead of leaving two CDN sessions alive behind the navigation destination.
-@MainActor
-public final class PreviewPlaybackCoordinator {
-  public static let shared = PreviewPlaybackCoordinator()
-
-  public private(set) var hasExclusivePlayback = false
-  private var stopHandlers: [ObjectIdentifier: () -> Void] = [:]
-
-  private init() {}
-
-  fileprivate func register(_ owner: AnyObject, stop: @escaping () -> Void) {
-    stopHandlers[ObjectIdentifier(owner)] = stop
-  }
-
-  fileprivate func unregister(_ owner: AnyObject) {
-    stopHandlers[ObjectIdentifier(owner)] = nil
-  }
-
-  public func beginExclusivePlayback() {
-    hasExclusivePlayback = true
-    Array(stopHandlers.values).forEach { $0() }
-  }
-
-  public func endExclusivePlayback() {
-    hasExclusivePlayback = false
-  }
-}
-
-/// trailer button opens the normal player with sound and transport controls.
-private struct LoopingBackdropVideo: NSViewRepresentable {
-  let url: URL
-  let isPlaying: Bool
-  var onReady: () -> Void = {}
-
-  func makeNSView(context: Context) -> BackdropVideoView {
-    let view = BackdropVideoView()
-    view.onReady = onReady
-    view.configure(url: url)
-    view.setPlaying(isPlaying)
-    return view
-  }
-
-  func updateNSView(_ view: BackdropVideoView, context: Context) {
-    view.onReady = onReady
-    view.configure(url: url)
-    view.setPlaying(isPlaying)
-  }
-
-  static func dismantleNSView(_ view: BackdropVideoView, coordinator: Void) {
-    view.unregisterPreview()
-    view.stop()
-  }
-}
-
-private final class BackdropVideoView: NSView {
-  private let playerLayer = AVPlayerLayer()
-  private var player: AVQueuePlayer?
-  private var looper: AVPlayerLooper?
-  private var currentURL: URL?
-  private var readyObservation: NSKeyValueObservation?
-  private var didReportReady = false
-  var onReady: () -> Void = {}
-
-  override init(frame frameRect: NSRect) {
-    super.init(frame: frameRect)
-    wantsLayer = true
-    // Apple TV fills the cinematic stage edge-to-edge. Crop the trailer as needed rather than
-    // introducing letterbox bars above/below a very wide hero.
-    playerLayer.backgroundColor = NSColor.clear.cgColor
-    layer?.addSublayer(playerLayer)
-    readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.new]) { [weak self] layer, _ in
-      guard layer.isReadyForDisplay, let self, !self.didReportReady else { return }
-      self.didReportReady = true
-      DispatchQueue.main.async { [weak self] in self?.onReady() }
-    }
-  }
-
-  required init?(coder: NSCoder) { nil }
-
-  override func layout() {
-    super.layout()
-    playerLayer.frame = bounds
-    playerLayer.videoGravity = .resizeAspectFill
-  }
-
-  func configure(url: URL) {
-    PreviewPlaybackCoordinator.shared.register(self) { [weak self] in self?.stop() }
-    guard !PreviewPlaybackCoordinator.shared.hasExclusivePlayback else {
-      stop()
-      return
-    }
-    guard currentURL != url else { return }
-    stop()
-    currentURL = url
-    didReportReady = false
-    let item = AVPlayerItem(url: url)
-    // Keep preview read-ahead small and never continue filling while paused. Hero views are often
-    // preloaded off-screen, so aggressive buffering can burst HLS requests without visible playback.
-    item.preferredForwardBufferDuration = 5
-    item.canUseNetworkResourcesForLiveStreamingWhilePaused = false
-    let player = AVQueuePlayer()
-    player.isMuted = true
-    player.actionAtItemEnd = .none
-    player.automaticallyWaitsToMinimizeStalling = true
-    self.player = player
-    looper = AVPlayerLooper(player: player, templateItem: item)
-    // Attaching the paused player starts asset/first-frame loading. Do not call `preroll` until the
-    // player is ready—AVFoundation raises an Objective-C exception rather than returning an error.
-    playerLayer.player = player
-  }
-
-  func unregisterPreview() {
-    PreviewPlaybackCoordinator.shared.unregister(self)
-  }
-
-  func setPlaying(_ playing: Bool) {
-    if playing && !PreviewPlaybackCoordinator.shared.hasExclusivePlayback {
-      player?.play()
-    } else {
-      player?.pause()
-    }
-  }
-
-  func stop() {
-    player?.pause()
-    looper?.disableLooping()
-    looper = nil
-    player = nil
-    playerLayer.player = nil
-    currentURL = nil
   }
 }

@@ -14,6 +14,8 @@
 		E60000000000000000000005 /* AVPlayerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60000000000000000000015 /* AVPlayerController.swift */; };
 		E60000000000000000000006 /* ThreeDVideoComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60000000000000000000016 /* ThreeDVideoComposition.swift */; };
 		E60000000000000000000007 /* PlaybackInfrastructureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60000000000000000000017 /* PlaybackInfrastructureTests.swift */; };
+		F70000000000000000000001 /* BackdropVideoPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F70000000000000000000011 /* BackdropVideoPlayer.swift */; };
+		F70000000000000000000002 /* KinoPubImagePipeline in Frameworks */ = {isa = PBXBuildFile; productRef = F70000000000000000000012 /* KinoPubImagePipeline */; };
 		BBBBBBBB0000000000010003 /* MacNativePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000000003 /* MacNativePlayer.swift */; };
 		BBBBBBBB0000000000030002 /* StorageUsageRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000020002 /* StorageUsageRepositoryTests.swift */; };
 		BBBBBBBB0000000000030001 /* MediaDetailHierarchyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000020001 /* MediaDetailHierarchyTests.swift */; };
@@ -176,6 +178,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		F70000000000000000000011 /* BackdropVideoPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackdropVideoPlayer.swift; sourceTree = "<group>"; };
 		E60000000000000000000011 /* PlaybackSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackSession.swift; sourceTree = "<group>"; };
 		E60000000000000000000012 /* WatchProgressSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchProgressSync.swift; sourceTree = "<group>"; };
 		E60000000000000000000013 /* PlaybackSourceRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackSourceRepository.swift; sourceTree = "<group>"; };
@@ -376,6 +379,7 @@
 				CC71E7042A6DD119004AFB3F /* KinoPubBackend in Frameworks */,
 				CCF388352A71C83500242581 /* KeychainAccess in Frameworks */,
 				CC71E70A2A6DD119004AFB3F /* KinoPubUI in Frameworks */,
+				F70000000000000000000002 /* KinoPubImagePipeline in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -855,6 +859,7 @@
 		CCF388162A71817300242581 /* Player */ = {
 			isa = PBXGroup;
 			children = (
+				F70000000000000000000011 /* BackdropVideoPlayer.swift */,
 				E60000000000000000000011 /* PlaybackSession.swift */,
 				E60000000000000000000012 /* WatchProgressSync.swift */,
 				E60000000000000000000013 /* PlaybackSourceRepository.swift */,
@@ -1008,6 +1013,7 @@
 				D20000000000000000000012 /* KinoPubData */,
 				CC71E7072A6DD119004AFB3F /* KinoPubLogging */,
 				CC71E7092A6DD119004AFB3F /* KinoPubUI */,
+				F70000000000000000000012 /* KinoPubImagePipeline */,
 				CCF388342A71C83500242581 /* KeychainAccess */,
 			);
 			productName = KinoPubAppleClient;
@@ -1117,6 +1123,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F70000000000000000000001 /* BackdropVideoPlayer.swift in Sources */,
 				BBBBBBBB0000000000010003 /* MacNativePlayer.swift in Sources */,
 				BBBBBBBB0000000000010013 /* KinopoiskTextSanitizer.swift in Sources */,
 				BBBBBBBB0000000000010012 /* MediaCastCrewSheet.swift in Sources */,
@@ -1564,6 +1571,10 @@
 		CC71E7092A6DD119004AFB3F /* KinoPubUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = KinoPubUI;
+		};
+		F70000000000000000000012 /* KinoPubImagePipeline */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KinoPubImagePipeline;
 		};
 		F00000000000000000000002 /* ViewInspector */ = {
 			isa = XCSwiftPackageProductDependency;

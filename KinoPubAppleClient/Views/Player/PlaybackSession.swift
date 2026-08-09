@@ -45,6 +45,29 @@ enum PlaybackRecoverySource: String, CaseIterable, Equatable {
   case http
 }
 
+struct PlaybackQueueNavigator<Item: Identifiable> where Item.ID: Equatable {
+  let items: [Item]
+
+  func adjacent(to currentID: Item.ID, offset: Int) -> Item? {
+    guard let index = items.firstIndex(where: { $0.id == currentID }),
+          items.indices.contains(index + offset)
+    else { return nil }
+    return items[index + offset]
+  }
+
+  func availability(for currentID: Item.ID) -> (previous: Bool, next: Bool) {
+    guard let index = items.firstIndex(where: { $0.id == currentID }) else { return (false, false) }
+    return (index > 0, index + 1 < items.count)
+  }
+}
+
+enum PlaybackResumePosition {
+  static func best(remote: TimeInterval, local: TimeInterval) -> TimeInterval? {
+    let position = max(remote, local)
+    return position > 0 ? position : nil
+  }
+}
+
 actor PlaybackSession {
   private(set) var state: PlaybackState = .preparing
   private(set) var recoveryAttempt = 0

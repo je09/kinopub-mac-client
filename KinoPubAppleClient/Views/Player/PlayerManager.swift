@@ -179,8 +179,7 @@ final class PlayerManager: ObservableObject {
       forId: playItem.metadata.id,
       season: playItem.metadata.season,
       episode: playItem.metadata.video)?.position ?? 0
-    let best = max(remoteTime, localTime)
-    if best > 0 { continueTime = best }
+    continueTime = PlaybackResumePosition.best(remote: remoteTime, local: localTime)
   }
 
   func seekToContinueWatching() {
@@ -379,11 +378,11 @@ final class PlayerManager: ObservableObject {
   @discardableResult
   private func playAdjacentEpisode(offset: Int) -> Bool {
     guard let current = playItem as? Episode,
-          let index = episodeQueue.firstIndex(where: { $0.id == current.id }),
-          episodeQueue.indices.contains(index + offset)
+          let episode = PlaybackQueueNavigator(items: episodeQueue)
+            .adjacent(to: current.id, offset: offset)
     else { return false }
     player.pause()
-    playItem = episodeQueue[index + offset]
+    playItem = episode
     continueTime = nil
     seedContinueTime()
     updateEpisodeNavigation()
@@ -392,16 +391,15 @@ final class PlayerManager: ObservableObject {
   }
 
   private func updateEpisodeNavigation() {
-    guard let current = playItem as? Episode,
-          let index = episodeQueue.firstIndex(where: { $0.id == current.id })
-    else {
+    guard let current = playItem as? Episode else {
       hasPreviousEpisode = false
       hasNextEpisode = false
       remoteCommands.update(hasPrevious: false, hasNext: false)
       return
     }
-    hasPreviousEpisode = index > 0
-    hasNextEpisode = index + 1 < episodeQueue.count
+    let availability = PlaybackQueueNavigator(items: episodeQueue).availability(for: current.id)
+    hasPreviousEpisode = availability.previous
+    hasNextEpisode = availability.next
     remoteCommands.update(hasPrevious: hasPreviousEpisode, hasNext: hasNextEpisode)
   }
 
