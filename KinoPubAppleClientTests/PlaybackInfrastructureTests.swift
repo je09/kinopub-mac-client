@@ -39,6 +39,44 @@ final class PlaybackSessionTests: XCTestCase {
     XCTAssertEqual(third, .http)
     XCTAssertNil(exhausted)
   }
+
+  func testEpisodeTransitionsRespectQueueBounds() {
+    let episodes = [QueueItem(id: 10), QueueItem(id: 20), QueueItem(id: 30)]
+    let navigator = PlaybackQueueNavigator(items: episodes)
+
+    XCTAssertEqual(navigator.adjacent(to: 20, offset: -1), episodes[0])
+    XCTAssertEqual(navigator.adjacent(to: 20, offset: 1), episodes[2])
+    XCTAssertNil(navigator.adjacent(to: 10, offset: -1))
+    XCTAssertNil(navigator.adjacent(to: 30, offset: 1))
+    XCTAssertEqual(navigator.availability(for: 20).previous, true)
+    XCTAssertEqual(navigator.availability(for: 20).next, true)
+  }
+
+  func testResumeUsesNewestAvailablePosition() {
+    XCTAssertEqual(PlaybackResumePosition.best(remote: 40, local: 75), 75)
+    XCTAssertEqual(PlaybackResumePosition.best(remote: 90, local: 30), 90)
+    XCTAssertNil(PlaybackResumePosition.best(remote: 0, local: 0))
+  }
+}
+
+private struct QueueItem: Identifiable, Equatable {
+  let id: Int
+}
+
+final class WatchProgressSyncTests: XCTestCase {
+  func testFinalWatchMarkIsDelivered() async {
+    let service = ControlledUserActionsService()
+    let sync = WatchProgressSync(actionsService: service)
+    let finalMark = WatchProgressMark(id: 42, video: 3, season: 2, time: 3_600)
+
+    await sync.enqueue(finalMark)
+    await service.waitForCallCount(1)
+    await service.releaseFirstCall()
+    await sync.waitUntilIdle()
+
+    let calls = await service.recordedCalls()
+    XCTAssertEqual(calls.map(\.time), [3_600])
+  }
 }
 
 final class PlaybackSourceRepositoryTests: XCTestCase {
