@@ -8,7 +8,7 @@ value. SwiftUI receives only scoped `FeatureFactories` and intentionally shared 
 
 | Scope | Ownership | Examples |
 |---|---|---|
-| App | Created once by app bootstrap and retained for the process lifetime | download manager, repositories, preferences, `MediaLibraryStore`, navigation/error/network/sidebar state |
+| App | Created once by app bootstrap and retained for the process lifetime | download manager, repositories, preferences, `LibraryRepository` + `LibraryViewState`, navigation/error/network/sidebar state |
 | Session | Account data retained while a user is authorized and cleared or reconciled at logout | token state, authenticated response cache, bookmark-folder cache |
 | Feature | Created by one scoped factory and owned by a screen's `@StateObject` or sidebar screen cache | `SearchModel`, `HomeModel`, `MediaItemModel`, `PlayerManager` |
 | Transient view | Immutable values, bindings, and one-shot capabilities; never owns repositories | display rows, clipboard/open-URL actions, sheets |

@@ -25,22 +25,41 @@ final class AuthState: ObservableObject {
   private let authService: AuthorizationService
   private let accessTokenService: AccessTokenService
   private let deviceService: DeviceService
+  /// Fired when the session becomes authorized (app-start restore, offline keep, or fresh
+  /// activation) — used by the composition root to switch the library to that account's partition.
+  private let onAuthorized: (@MainActor () async -> Void)?
+  /// Fired at the end of logout — used by the composition root to clear the library partition.
+  private let onLogout: (@MainActor () async -> Void)?
   
   /// Initializes the `AuthState` with the provided services.
   /// - Parameters:
   ///   - authService: The authorization service used for authentication.
   ///   - accessTokenService: The access token service used for managing access tokens.
   ///   - deviceService: Used to deregister this device from the account on logout.
+  ///   - onAuthorized: Optional hook invoked whenever the session becomes authorized.
+  ///   - onLogout: Optional hook invoked after local session clearing on logout.
   init(
     authService: AuthorizationService,
     accessTokenService: AccessTokenService,
-    deviceService: DeviceService
+    deviceService: DeviceService,
+    onAuthorized: (@MainActor () async -> Void)? = nil,
+    onLogout: (@MainActor () async -> Void)? = nil
   ) {
     self.authService = authService
     self.accessTokenService = accessTokenService
     self.deviceService = deviceService
+    self.onAuthorized = onAuthorized
+    self.onLogout = onLogout
   }
   
+  /// Mark the session as authorized and run the composition-root account hook (library partition
+  /// switch). Used by the activation flow; startup restore/offline-keep route through `check()`.
+  func activate() async {
+    await onAuthorized?()
+    userState = .authorized
+    shouldShowAuthentication = false
+  }
+
   /// Checks the authentication state of the user.
   func check() async {
     Logger.app.debug("Start auth state checking...")
@@ -51,29 +70,34 @@ final class AuthState: ObservableObject {
       return
     }
     
-    await refreshToken()
-  }
-  
-  private func refreshToken() async {
-    Logger.app.debug("Refreshing token...")
-    do {
-      try await authService.refreshToken()
+    if await refreshTokenIsValid() {
+      // Switch/restore account-scoped state before publishing authorization, so no frame can render
+      // a legacy or previous-account library snapshot.
+      await onAuthorized?()
       userState = .authorized
       shouldShowAuthentication = false
       Logger.app.debug("Auth state: authorized")
+    } else {
+      userState = .unauthorized
+      shouldShowAuthentication = true
+      Logger.app.debug("Failed to refresh token, auth state: unauthorized")
+    }
+  }
+  
+  private func refreshTokenIsValid() async -> Bool {
+    Logger.app.debug("Refreshing token...")
+    do {
+      try await authService.refreshToken()
+      return true
     } catch {
       // We already have a stored token here. A connectivity failure (offline) must NOT drop us to the
       // activation screen — only a genuine server rejection of the token should. Otherwise an
       // already-activated device is asked to re-activate every time it's offline.
       if Self.isConnectivityError(error) {
-        userState = .authorized
-        shouldShowAuthentication = false
         Logger.app.debug("Token refresh skipped (offline); keeping existing session")
-      } else {
-        userState = .unauthorized
-        shouldShowAuthentication = true
-        Logger.app.debug("Failed to refresh token, auth state: unauthorized")
+        return true
       }
+      return false
     }
   }
   
@@ -103,5 +127,6 @@ final class AuthState: ObservableObject {
     authService.logout()
     userState = .unauthorized
     shouldShowAuthentication = true
+    await onLogout?()
   }
 }

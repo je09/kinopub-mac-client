@@ -36,9 +36,8 @@ enum BookmarkSort: CaseIterable, Identifiable {
 class BookmarkModel: ObservableObject {
   
   private let contentService: VideoContentService
-  private let actionsService: UserActionsService
   private let errorHandler: ErrorHandler
-  private let libraryState: MediaLibraryStore
+  private let libraryState: LibraryViewState
   
   public var bookmark: Bookmark
   @Published public var items: [MediaItem] = MediaItem.skeletonMock()
@@ -50,12 +49,10 @@ class BookmarkModel: ObservableObject {
   init(
     bookmark: Bookmark,
     itemsService: VideoContentService,
-    actionsService: UserActionsService,
-    libraryState: MediaLibraryStore,
+    libraryState: LibraryViewState,
     errorHandler: ErrorHandler
   ) {
     self.contentService = itemsService
-    self.actionsService = actionsService
     self.libraryState = libraryState
     self.bookmark = bookmark
     self.title = bookmark.title
@@ -82,6 +79,9 @@ class BookmarkModel: ObservableObject {
   func fetchItems() async {
     do {
       items = try await contentService.fetchBookmarkItems(id: "\(bookmark.id)").items
+      await libraryState.reconcileBookmarkFolder(
+        folderId: bookmark.id,
+        itemIds: items.map(\.id))
     } catch {
       Logger.app.debug("fetch bookmark items error: \(error)")
       errorHandler.setError(error)
@@ -102,13 +102,13 @@ class BookmarkModel: ObservableObject {
   func removeFromFolder(_ item: MediaItem) async {
     let previous = items
     items.removeAll { $0.id == item.id }  // optimistic
-    libraryState.setBookmark(itemId: item.id, folderId: bookmark.id, isOn: false)
     do {
-      try await actionsService.toggleBookmark(itemId: item.id, folderId: bookmark.id)
+      try await libraryState.setBookmark(itemId: item.id, folderId: bookmark.id, isOn: false)
       toastMessage = .info(String(format: "Removed from %@".localized, bookmark.title))
+    } catch is CancellationError {
+      items = previous  // revert
     } catch {
       items = previous  // revert
-      libraryState.setBookmark(itemId: item.id, folderId: bookmark.id, isOn: true)
       Logger.app.debug("remove from folder error: \(error)")
       errorHandler.setError(error)
     }
@@ -117,9 +117,7 @@ class BookmarkModel: ObservableObject {
   /// Delete the folder. Returns true on success so the view can dismiss back to the folders list.
   func delete() async -> Bool {
     do {
-      try await actionsService.removeBookmarkFolder(id: bookmark.id)
-      // Drop it from the shared cache so the Bookmarks list removes the folder immediately.
-      libraryState.removeCachedBookmarkFolder(id: bookmark.id)
+      try await libraryState.removeBookmarkFolder(id: bookmark.id)
       return true
     } catch {
       Logger.app.debug("remove bookmark folder error: \(error)")

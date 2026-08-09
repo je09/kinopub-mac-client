@@ -41,19 +41,20 @@ final class PlayerWatchMarkTests: XCTestCase {
     XCTAssertEqual(calls.map(\.video), [3, 3])
     XCTAssertEqual(calls.map(\.season), [2, 2])
   }
-  /// Builds an isolated `MediaLibraryStore` for the player test (temp file, no production state).
+  /// Builds an isolated `LibraryViewState` for the player test (in-memory repository, no
+  /// production state).
   private func makePreviewLibrary(
     database: DownloadedFilesDatabase<DownloadMeta>,
     actionsService: UserActionsService
-  ) -> MediaLibraryStore {
+  ) -> LibraryViewState {
     let manager = DownloadManager<DownloadMeta>(
       fileSaver: InMemoryFileSaver(), database: database)
-    return MediaLibraryStore(
+    let repository = LibraryRepository(actionsService: actionsService, persistenceFileURL: nil)
+    return LibraryViewState(
+      repository: repository,
       downloadManager: manager,
       downloadedFilesDatabase: database,
       progressStore: LocalWatchProgressStore(inMemoryWith: Date.init),
-      actionsService: actionsService,
-      persistence: .memory,
       fileMetadata: InMemoryFileMetadataReader())
   }
 }

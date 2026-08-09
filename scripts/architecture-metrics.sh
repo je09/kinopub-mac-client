@@ -23,6 +23,7 @@ transport_force_unwraps="$(count_matches '(as!|try!|[[:alnum:]_)\]]!)' Packages/
 production_force_operations="$(count_matches '(as!|try!|[[:alnum:]_)\]]!)' KinoPubAppleClient Packages/*/Sources -g '*.swift')"
 comments_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Comments -g '*.swift')"
 search_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Search -g '*.swift')"
+library_mutation_bypasses="$(count_matches '(actionsService|userActionsService)\.(toggleBookmark|toggleWatchlist|toggleWatching|createBookmarkFolder|removeBookmarkFolder|vote)\(' KinoPubAppleClient/Views KinoPubAppleClient/States -g '*.swift')"
 service_locator_violations="$(count_matches '(@Environment\(\\\.dependencies\)|AppContext\.shared|SectionVisibilityStore\.shared)' KinoPubAppleClient -g '*.swift')"
 feature_ambient_dependency_violations="$(count_matches '(UserDefaults\.standard|FileManager\.default|NSWorkspace\.shared|NSPasteboard\.general|MPRemoteCommandCenter\.shared|URLSession\.shared|NotificationCenter\.default|ImageCache\.shared|KinopoiskExtrasService\(\))' KinoPubAppleClient/Views -g '*Model.swift' -g '*Catalog.swift' -g '*Store.swift' -g 'PlayerManager.swift')"
 view_platform_dependency_violations="$(count_matches '(UserDefaults\.standard|FileManager\.default|NSWorkspace\.shared|NSPasteboard\.general|MPRemoteCommandCenter\.shared|URLSession\.shared|NotificationCenter\.default|ImageCache\.shared)' KinoPubAppleClient/Views -g '*.swift')"
@@ -51,6 +52,7 @@ cat <<REPORT
 | Production force casts/unwraps (blocking) | $production_force_operations |
 | Comments boundary violations (blocking) | $comments_boundary_violations |
 | Search boundary violations (blocking) | $search_boundary_violations |
+| Direct library mutation bypasses (blocking) | $library_mutation_bypasses |
 | Service-locator/environment-bag violations (blocking) | $service_locator_violations |
 | Ambient feature-model dependencies (blocking) | $feature_ambient_dependency_violations |
 | Ambient view platform dependencies (blocking) | $view_platform_dependency_violations |
@@ -80,6 +82,11 @@ fi
 
 if [[ "$search_boundary_violations" != "0" ]]; then
   echo "Search must not import KinoPubBackend or access AppContext.shared" >&2
+  exit 1
+fi
+
+if [[ "$library_mutation_bypasses" != "0" ]]; then
+  echo "Features must route bookmark/watch/watchlist/vote mutations through LibraryViewState" >&2
   exit 1
 fi
 

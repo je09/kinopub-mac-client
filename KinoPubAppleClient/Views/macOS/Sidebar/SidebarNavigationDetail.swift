@@ -13,7 +13,7 @@ struct SidebarNavigationDetail: View {
   @Environment(\.featureFactories) private var injectedFeatures
   private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   @EnvironmentObject var navigationState: NavigationState
-  @EnvironmentObject var libraryState: MediaLibraryStore
+  @EnvironmentObject var libraryState: LibraryViewState
   @StateObject private var screenCache = SidebarScreenCache()
   
   @Binding var selection: SidebarItem?

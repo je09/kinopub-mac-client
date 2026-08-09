@@ -182,7 +182,7 @@ struct LibraryFeatureFactory {
   private let contentService: VideoContentService
   private let actionsService: UserActionsService
   private let localProgressStore: LocalWatchProgressStore
-  private let libraryState: MediaLibraryStore
+  private let libraryState: LibraryViewState
   private let authState: AuthState
   private let errorHandler: ErrorHandler
 
@@ -190,7 +190,7 @@ struct LibraryFeatureFactory {
     contentService: VideoContentService,
     actionsService: UserActionsService,
     localProgressStore: LocalWatchProgressStore,
-    libraryState: MediaLibraryStore,
+    libraryState: LibraryViewState,
     authState: AuthState,
     errorHandler: ErrorHandler
   ) {
@@ -214,7 +214,6 @@ struct LibraryFeatureFactory {
     BookmarkModel(
       bookmark: bookmark,
       itemsService: contentService,
-      actionsService: actionsService,
       libraryState: libraryState,
       errorHandler: errorHandler)
   }
@@ -244,7 +243,7 @@ struct MediaFeatureFactory {
   private let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
   private let localProgressStore: LocalWatchProgressStore
   private let seasonDownloadManager: SeasonDownloadManager
-  private let libraryState: MediaLibraryStore
+  private let libraryState: LibraryViewState
   private let commentsRepository: any CommentsRepository
   private let extrasService: any MediaExtrasProviding
   private let preferences: any UserPreferences
@@ -261,7 +260,7 @@ struct MediaFeatureFactory {
     downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
     localProgressStore: LocalWatchProgressStore,
     seasonDownloadManager: SeasonDownloadManager,
-    libraryState: MediaLibraryStore,
+    libraryState: LibraryViewState,
     commentsRepository: any CommentsRepository,
     extrasService: any MediaExtrasProviding,
     preferences: any UserPreferences,
@@ -295,7 +294,6 @@ struct MediaFeatureFactory {
       downloadManager: downloadManager,
       linkProvider: RouteLinkProvider(),
       errorHandler: errorHandler,
-      actionsService: actionsService,
       libraryState: libraryState,
       localProgressStore: localProgressStore,
       seasonDownloadManager: seasonDownloadManager,

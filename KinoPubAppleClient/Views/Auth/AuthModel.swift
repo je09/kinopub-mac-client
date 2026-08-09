@@ -122,8 +122,7 @@ class AuthModel: ObservableObject {
           try Task.checkCancellation()
           Logger.app.debug("request token...")
           try await authService.fetchToken(by: response)
-          authState.userState = .authorized
-          authState.shouldShowAuthentication = false
+          await authState.activate()
           errorHandler.reset()
           Logger.app.debug("token requested")
           return
