@@ -1,0 +1,372 @@
+//
+//  LibraryViewState.swift
+//  KinoPubAppleClient
+//
+//  @MainActor UI projection of the library: screens read synchronous snapshots mirrored from the
+//  `LibraryRepository` actor and send intents through it. All mutation endpoints live behind the
+//  repository's command journal — views/models never call bookmark/watch mutations directly.
+//
+//  Preserves the previous store's synchronous read surface while mutations become async intents,
+//  and still owns the download-status façade (a live read over the existing download
+//  stores) and watch-progress delegation — those stay separate sources joined here, per the plan.
+//
+
+import Foundation
+import Combine
+@preconcurrency import KinoPubBackend
+import KinoPubKit
+
+@MainActor
+final class LibraryViewState: ObservableObject {
+
+  enum DownloadStatus: Equatable {
+    case none
+    case downloading(Double)  // 0...1
+    case downloaded
+  }
+
+  // MARK: - Mirrored authoritative state (from LibraryRepository snapshots)
+
+  @Published private(set) var bookmarkFolders: [Bookmark] = []
+  @Published private var bookmarkFolderIdsByItem: [Int: [Int]] = [:]
+  private var snapshotRevision = 0
+  @Published private var inWatchlistByItem: [Int: Bool] = [:]
+  @Published private var movieWatchedOverride: [Int: Bool] = [:]
+  @Published private var episodeWatchedOverride: [Int: Bool] = [:]
+  @Published private var audioPreferences: [Int: LibraryRepository.AudioPreference] = [:]
+  @Published private var subtitlePreferences: [Int: LibraryRepository.SubtitlePreference] = [:]
+  @Published private var userVotes: [Int: Bool] = [:]
+
+  // MARK: - Façade dependencies (not owned — queried live)
+
+  private let repository: LibraryRepository
+  private let downloadManager: DownloadManager<DownloadMeta>
+  private let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
+  private let progressStore: LocalWatchProgressStore
+  private let fileMetadata: any FileMetadataReading
+  private var cancellables = Set<AnyCancellable>()
+
+  /// In-memory index of completed downloads ("id|video|season") so per-card status checks are O(1)
+  /// instead of reading plists on every render. Rebuilt whenever the download managers change.
+  private var downloadedKeys: Set<String> = []
+
+  init(
+    repository: LibraryRepository,
+    downloadManager: DownloadManager<DownloadMeta>,
+    downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
+    progressStore: LocalWatchProgressStore,
+    fileMetadata: any FileMetadataReading
+  ) {
+    self.repository = repository
+    self.downloadManager = downloadManager
+    self.downloadedFilesDatabase = downloadedFilesDatabase
+    self.progressStore = progressStore
+    self.fileMetadata = fileMetadata
+    rebuildDownloadedIndex()
+
+    // Keep the synchronous mirror current with the authoritative actor state. The first snapshot
+    // arrives asynchronously right after init, so the mirror is fully populated before any screen
+    // reads it.
+    let repository = self.repository
+    Task { @MainActor in
+      await repository.setSnapshotHandler { [weak self] snapshot in
+        guard let self, snapshot.revision > self.snapshotRevision else { return }
+        self.snapshotRevision = snapshot.revision
+        self.bookmarkFolders = snapshot.bookmarkFolders
+        self.bookmarkFolderIdsByItem = snapshot.bookmarkFolderIdsByItem
+        self.inWatchlistByItem = snapshot.inWatchlistByItem
+        self.movieWatchedOverride = snapshot.movieWatched
+        self.episodeWatchedOverride = snapshot.episodeWatched
+        self.audioPreferences = snapshot.audioPreferences
+        self.subtitlePreferences = snapshot.subtitlePreferences
+        self.userVotes = snapshot.userVotes
+      }
+    }
+
+    // Republish the download managers' changes so any view observing the library updates live as
+    // downloads progress/complete — mirrors what DownloadsCatalog does for the Downloads tab. Also
+    // rebuild the completed-download index so per-card "downloaded" checks stay current and cheap.
+    downloadManager.$activeDownloads
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] _ in
+        guard let self else { return }
+        self.rebuildDownloadedIndex()
+        self.objectWillChange.send()
+      }
+      .store(in: &cancellables)
+  }
+
+  // MARK: - Bookmarks (folder membership) — reads
+
+  func bookmarkFolderIds(itemId: Int) -> Set<Int> {
+    Set(bookmarkFolderIdsByItem[itemId] ?? [])
+  }
+
+  func isBookmarked(itemId: Int, folderId: Int) -> Bool {
+    bookmarkFolderIds(itemId: itemId).contains(folderId)
+  }
+
+  func isInAnyBookmarkFolder(itemId: Int) -> Bool {
+    !(bookmarkFolderIdsByItem[itemId]?.isEmpty ?? true)
+  }
+
+  func bookmarkFolderIdsPublisher(itemId: Int) -> AnyPublisher<Set<Int>, Never> {
+    $bookmarkFolderIdsByItem
+      .map { Set($0[itemId] ?? []) }
+      .removeDuplicates()
+      .eraseToAnyPublisher()
+  }
+
+  // MARK: - Watchlist — reads
+
+  /// Optimistic watchlist membership, or nil if unknown (caller falls back to the server flag).
+  func inWatchlist(itemId: Int) -> Bool? {
+    inWatchlistByItem[itemId]
+  }
+
+  // MARK: - Watched (optimistic override over the server value) — reads
+
+  /// Effective watched state for a movie: optimistic override if present, else the server's value.
+  func movieWatched(itemId: Int, serverWatched: Bool) -> Bool {
+    movieWatchedOverride[itemId] ?? serverWatched
+  }
+
+  /// Effective watched state for an episode: optimistic override if present, else the server's value.
+  func episodeWatched(episodeId: Int, serverWatched: Bool) -> Bool {
+    episodeWatchedOverride[episodeId] ?? serverWatched
+  }
+
+  // MARK: - Intents (the only mutation path; endpoints stay behind the repository journal)
+
+  /// Optimistically flip folder membership; returns the new state (true = now in folder).
+  /// Throws after the remote call fails or is cancelled (optimistic state already rolled back).
+  @discardableResult
+  func toggleBookmark(itemId: Int, folderId: Int) async throws -> Bool {
+    let target = !isBookmarked(itemId: itemId, folderId: folderId)
+    try await setBookmark(itemId: itemId, folderId: folderId, isOn: target)
+    return target
+  }
+
+  /// Force a membership value (used to revert after a failed server call).
+  func setBookmark(itemId: Int, folderId: Int, isOn: Bool) async throws {
+    try await submit(LibraryCommand(itemId: itemId, kind: .bookmark(folderId: folderId),
+                                    target: .bookmark(isOn), before: nil))
+  }
+
+  /// Optimistically flip watchlist membership; returns the new state.
+  @discardableResult
+  func toggleWatchlist(itemId: Int) async throws -> Bool {
+    let target = !(inWatchlist(itemId: itemId) ?? false)
+    try await setWatchlist(itemId: itemId, value: target)
+    return target
+  }
+
+  func setWatchlist(itemId: Int, value: Bool) async throws {
+    try await submit(LibraryCommand(itemId: itemId, kind: .watchlist,
+                                    target: .watchlist(value), before: nil))
+  }
+
+  /// Optimistically flip movie watched state; returns the new state.
+  @discardableResult
+  func toggleMovieWatched(itemId: Int) async throws -> Bool {
+    let target = !(movieWatchedOverride[itemId] ?? false)
+    try await setMovieWatched(itemId: itemId, value: target)
+    return target
+  }
+
+  func setMovieWatched(itemId: Int, value: Bool) async throws {
+    try await submit(LibraryCommand(itemId: itemId, kind: .watched(.movie),
+                                    target: .watched(value), before: nil))
+  }
+
+  /// Optimistically flip episode watched state; returns the new state.
+  @discardableResult
+  func toggleEpisodeWatched(itemId: Int, episodeId: Int, video: Int, season: Int) async throws -> Bool {
+    let target = !(episodeWatchedOverride[episodeId] ?? false)
+    try await setEpisodeWatched(itemId: itemId, episodeId: episodeId, video: video, season: season, value: target)
+    return target
+  }
+
+  func setEpisodeWatched(itemId: Int, episodeId: Int, video: Int, season: Int, value: Bool) async throws {
+    try await submit(LibraryCommand(
+      itemId: itemId,
+      kind: .watched(.episode(video: video, season: season, episodeId: episodeId)),
+      target: .watched(value),
+      before: nil))
+  }
+
+  /// Cast a like (`up: true` → like=1) or dislike. kino.pub votes are one-time; returns the
+  /// server's response so the caller can adjust optimistic counts if the vote didn't count.
+  func vote(itemId: Int, up: Bool) async throws -> VoteData {
+    let outcome = await repository.submit(LibraryCommand(
+      itemId: itemId, kind: .vote, target: .vote(up), before: nil))
+    switch outcome {
+    case .voteCommitted(let data):
+      return data
+    case .failed(let error):
+      throw error
+    case .cancelled:
+      throw CancellationError()
+    case .committed:
+      throw LibraryError.unexpectedOutcome
+    }
+  }
+
+  private func submit(_ command: LibraryCommand) async throws {
+    let outcome = await repository.submit(command)
+    switch outcome {
+    case .committed, .voteCommitted:
+      return
+    case .failed(let error):
+      throw error
+    case .cancelled:
+      throw CancellationError()
+    }
+  }
+
+  enum LibraryError: Error {
+    case unexpectedOutcome
+  }
+
+  // MARK: - Account partitioning
+
+  /// Switch the library to `key`'s persisted partition (nil = anonymous). Called by the
+  /// composition root when the session becomes authorized.
+  func activateAccount(key: String?) async {
+    await repository.activate(accountKey: key)
+  }
+
+  /// Clear in-memory user state and switch to the anonymous partition. Called on logout.
+  func resetForLogout() async {
+    await repository.deactivate()
+  }
+
+  // MARK: - Remote synchronization
+
+  /// Seed an item's library state from authoritative server data the first time we see it.
+  func seedIfAbsent(itemId: Int, folderIds: [Int], inWatchlist: Bool) async {
+    await repository.seedIfAbsent(itemId: itemId, folderIds: folderIds, inWatchlist: inWatchlist)
+  }
+
+  func reconcileBookmarkMembership(itemId: Int, folderIds: [Int]) async {
+    await repository.reconcileBookmarkMembership(itemId: itemId, folderIds: folderIds)
+  }
+
+  func reconcileBookmarkFolder(folderId: Int, itemIds: [Int]) async {
+    await repository.reconcileBookmarkFolder(folderId: folderId, itemIds: itemIds)
+  }
+
+  /// Drop optimistic overrides that fresh server data now confirms.
+  func reconcileWatched(movieItemId: Int, serverMovieWatched: Bool?, episodes: [(id: Int, watched: Bool)]) async {
+    await repository.reconcileWatched(
+      movieItemId: movieItemId,
+      serverMovieWatched: serverMovieWatched,
+      episodes: episodes)
+  }
+
+  // MARK: - Bookmark folders (session cache)
+
+  func loadBookmarkFoldersIfNeeded() async {
+    await repository.loadBookmarkFoldersIfNeeded()
+  }
+
+  func removeCachedBookmarkFolder(id: Int) async {
+    await repository.removeCachedBookmarkFolder(id: id)
+  }
+
+  func reloadBookmarkFolders() async {
+    await repository.reloadBookmarkFolders()
+  }
+
+  func createBookmarkFolder(title: String) async throws -> Int {
+    try await repository.createBookmarkFolder(title: title)
+  }
+
+  func removeBookmarkFolder(id: Int) async throws {
+    try await repository.removeBookmarkFolder(id: id)
+  }
+
+  // MARK: - Audio track preference (озвучка) per item/series id
+
+  func audioPreference(itemId: Int) -> LibraryRepository.AudioPreference? {
+    audioPreferences[itemId]
+  }
+
+  func setAudioPreference(itemId: Int, _ preference: LibraryRepository.AudioPreference) async {
+    await repository.setAudioPreference(itemId: itemId, preference)
+  }
+
+  // MARK: - Subtitle preference per item/series id
+
+  func subtitlePreference(itemId: Int) -> LibraryRepository.SubtitlePreference? {
+    subtitlePreferences[itemId]
+  }
+
+  func setSubtitlePreference(itemId: Int, _ preference: LibraryRepository.SubtitlePreference) async {
+    await repository.setSubtitlePreference(itemId: itemId, preference)
+  }
+
+  // MARK: - Like / dislike (one-time vote, remembered locally)
+
+  /// The user's remembered vote for an item: `true` = liked, `false` = disliked, nil = not voted.
+  func userVote(itemId: Int) -> Bool? {
+    userVotes[itemId]
+  }
+
+  // MARK: - Downloads (façade over existing stores/managers)
+
+  func downloadStatus(itemId: Int, video: Int?, season: Int?) -> DownloadStatus {
+    if isDownloaded(itemId: itemId, video: video, season: season) { return .downloaded }
+    if let progress = activeDownloadProgress(itemId: itemId, video: video, season: season) {
+      return .downloading(progress)
+    }
+    return .none
+  }
+
+  func isDownloaded(itemId: Int, video: Int?, season: Int?) -> Bool {
+    downloadedKeys.contains(Self.downloadKey(itemId, video, season))
+  }
+
+  /// Whether the title has ANY completed download (any episode/video) — for poster cards in lists,
+  /// where the specific video/season isn't known.
+  func isDownloadedAny(itemId: Int) -> Bool {
+    let prefix = "\(itemId)|"
+    return downloadedKeys.contains { $0.hasPrefix(prefix) }
+  }
+
+  /// Whether the title has ANY in-flight download right now (any episode/video).
+  func isDownloadingAny(itemId: Int) -> Bool {
+    downloadManager.activeDownloads.values.contains(where: { $0.metadata.id == itemId })
+  }
+
+  private static func downloadKey(_ id: Int, _ video: Int?, _ season: Int?) -> String {
+    "\(id)|\(video.map(String.init) ?? "-")|\(season.map(String.init) ?? "-")"
+  }
+
+  /// Rebuild the completed-download index from the downloaded files database.
+  private func rebuildDownloadedIndex() {
+    var keys = Set<String>()
+    for file in (downloadedFilesDatabase.readData() ?? []) {
+      let localURL = downloadedFilesDatabase.localFileURL(for: file)
+      guard fileMetadata.fileExists(at: localURL) else { continue }
+      keys.insert(Self.downloadKey(file.metadata.id, file.metadata.metadata.video, file.metadata.metadata.season))
+    }
+    downloadedKeys = keys
+  }
+
+  /// Live progress [0,1] of an in-flight download for this item/episode, or nil if none.
+  func activeDownloadProgress(itemId: Int, video: Int?, season: Int?) -> Double? {
+    if let mp4 = downloadManager.activeDownloads.values.first(where: {
+      $0.metadata.id == itemId && $0.metadata.metadata.video == video && $0.metadata.metadata.season == season
+    }) {
+      return Double(mp4.progress)
+    }
+    return nil
+  }
+
+  // MARK: - Watch progress (delegated to LocalWatchProgressStore)
+
+  func watchProgress(itemId: Int, season: Int?, episode: Int?) -> Double? {
+    progressStore.entry(forId: itemId, season: season, episode: episode)?.progress
+  }
+}
