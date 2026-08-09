@@ -41,6 +41,6 @@ public struct Comment: Equatable, Hashable, Identifiable, Sendable {
   }
 }
 
-public protocol CommentsRepository {
+public protocol CommentsRepository: Sendable {
   func comments(for mediaID: Int) async throws -> [Comment]
 }

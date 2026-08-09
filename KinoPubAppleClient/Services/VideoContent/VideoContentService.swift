@@ -8,7 +8,7 @@
 import Foundation
 import KinoPubBackend
 
-protocol VideoContentService {
+nonisolated protocol VideoContentService: Sendable {
   func fetch(
     shortcut: MediaShortcut, contentType: MediaType, page: Int?, forceRefresh: Bool
   ) async throws -> PaginatedData<MediaItem>
@@ -46,7 +46,7 @@ extension VideoContentService {
   }
 }
 
-struct VideoContentServiceMock: VideoContentService {
+nonisolated struct VideoContentServiceMock: VideoContentService {
   
   func fetch(
     shortcut: MediaShortcut, contentType: MediaType, page: Int?, forceRefresh: Bool

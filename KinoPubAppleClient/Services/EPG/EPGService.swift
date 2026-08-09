@@ -9,7 +9,7 @@
 import Foundation
 import KinoPubBackend
 
-protocol EPGService {
+nonisolated protocol EPGService: Sendable {
   /// Programmes for each given channel, keyed by `TVChannel.id`. Channels with no EPG match are
   /// simply absent from the result. Implementations may serve cached data unless `forceRefresh` is set.
   func fetchGuide(for channels: [TVChannel], forceRefresh: Bool) async throws -> [Int: [EPGProgram]]
@@ -24,7 +24,7 @@ protocol EPGService {
 
 
 /// No-op guide for previews and tests (channels still list/play, just without programme info).
-struct EPGServiceMock: EPGService {
+nonisolated struct EPGServiceMock: EPGService {
   var stub: [Int: [EPGProgram]] = [:]
   func fetchGuide(for channels: [TVChannel], forceRefresh: Bool) async throws -> [Int: [EPGProgram]] {
     stub

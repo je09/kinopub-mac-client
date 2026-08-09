@@ -36,7 +36,7 @@ final class CommentsRepositoryAdapterTests: XCTestCase {
   }
 }
 
-private final class HTTPClientStub: HTTPClient {
+private final class HTTPClientStub: HTTPClient, @unchecked Sendable {
   private let response: CommentsData
   private(set) var requestCount = 0
 

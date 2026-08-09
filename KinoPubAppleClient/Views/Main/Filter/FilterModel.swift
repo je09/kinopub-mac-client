@@ -12,7 +12,7 @@ import OSLog
 import KinoPubLogging
 
 /// Lightweight value describing the active catalog filter consumed by `MediaCatalog`.
-struct MediaItemsFilter: Equatable, Hashable {
+nonisolated struct MediaItemsFilter: Equatable, Hashable, Sendable {
   var contentType: MediaType
   /// Raw `type` override for presets that span several types (e.g. Anime = "movie,serial").
   var rawType: String?

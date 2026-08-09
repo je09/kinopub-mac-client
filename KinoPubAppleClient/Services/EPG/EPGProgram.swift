@@ -8,7 +8,7 @@
 import Foundation
 
 /// One scheduled broadcast on a channel: a title and an absolute start/stop time.
-struct EPGProgram: Identifiable, Hashable, Codable {
+nonisolated struct EPGProgram: Identifiable, Hashable, Codable, Sendable {
   let title: String
   let start: Date
   let stop: Date

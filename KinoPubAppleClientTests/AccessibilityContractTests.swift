@@ -1,6 +1,7 @@
 import XCTest
 @testable import KinoPub
 
+@MainActor
 final class AccessibilityContractTests: XCTestCase {
   func testScreenStateIdentifiersAreStableAndUnique() {
     let identifiers = [

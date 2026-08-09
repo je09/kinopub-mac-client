@@ -8,9 +8,9 @@
 import Foundation
 import KinoPubBackend
 
-final class VideoContentServiceImpl: VideoContentService {
+nonisolated final class VideoContentServiceImpl: VideoContentService, Sendable {
   
-  private var apiClient: APIClient
+  private let apiClient: APIClient
   
   init(apiClient: APIClient) {
     self.apiClient = apiClient

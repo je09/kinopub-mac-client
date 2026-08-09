@@ -3,6 +3,7 @@ import XCTest
 
 /// Deterministic filesystem contracts for `StorageUsageRepository` (Phase 5): file/bundle sizes and
 /// the downloads bucket of the usage snapshot, computed off the main actor against temp files.
+@MainActor
 final class StorageUsageRepositoryTests: XCTestCase {
 
   func testByteSizeComputesRegularFilesExactly() async throws {

@@ -8,7 +8,7 @@
 import Foundation
 import KinoPubBackend
 
-struct BestVideoQualityFinder {
+nonisolated struct BestVideoQualityFinder {
   static func findBestURL(for files: [FileInfo]) -> String {
     files.first?.url.hls4 ?? ""
   }

@@ -21,7 +21,7 @@ import Foundation
 ///
 /// DownloadedFileInfo conforms to Codable so it can be encoded/decoded.
 /// The Meta generic type allows custom metadata types to be stored for each downloaded file.
-public struct DownloadedFileInfo<Meta: Codable & Equatable>: Codable {
+public struct DownloadedFileInfo<Meta: Codable & Equatable & Sendable>: Codable {
   public let originalURL: URL
   public let localFilename: String
   public let downloadDate: Date

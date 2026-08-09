@@ -56,14 +56,20 @@ class CollectionsModel: ObservableObject {
   private var pagination: Pagination?
   private var isLoadingMore: Bool = false
   private var loadGeneration = 0
+  private var loadTask: Task<Void, Never>?
+  private var previewTasks: [Int: Task<Void, Never>] = [:]
   
   init(collectionsService: CollectionsService, authState: AuthState, errorHandler: ErrorHandler) {
     self.collectionsService = collectionsService
     self.authState = authState
     self.errorHandler = errorHandler
     subscribe()
-    // Load on creation, not via the view's `.task` (unreliable in a compact split view / nested stack).
-    Task { await fetchCollections() }
+    loadTask = Task { await fetchCollections() }
+  }
+
+  deinit {
+    loadTask?.cancel()
+    previewTasks.values.forEach { $0.cancel() }
   }
   
   func fetchCollections() async {
@@ -74,6 +80,8 @@ class CollectionsModel: ObservableObject {
     
     loadGeneration &+= 1
     let generation = loadGeneration
+    previewTasks.values.forEach { $0.cancel() }
+    previewTasks.removeAll()
     isLoading = true
     pagination = nil
     collectionItems = [:]
@@ -91,28 +99,13 @@ class CollectionsModel: ObservableObject {
     if generation == loadGeneration { isLoading = false }
   }
   
-  /// Loads each collection's preview items in parallel (best-effort) so they fill in as they arrive,
-  /// each shelf showing placeholders until then — exactly like the Bookmarks folders.
   private func loadItems(for collections: [Collection], generation: Int) {
-    let service = collectionsService
-    Task {
-      await withTaskGroup(of: (Int, [MediaItem]).self) { group in
-        var iterator = collections.makeIterator()
-        func add(_ collection: Collection) {
-          group.addTask {
-            let items = (try? await service.fetchCollection(id: collection.id).1) ?? []
-            return (collection.id, items)
-          }
-        }
-        for _ in 0..<3 { if let collection = iterator.next() { add(collection) } }
-        while let (id, items) = await group.next() {
-          guard generation == loadGeneration else {
-            group.cancelAll()
-            return
-          }
-          collectionItems[id] = items
-          if let collection = iterator.next() { add(collection) }
-        }
+    for collection in collections {
+      previewTasks[collection.id] = Task { [weak self] in
+        guard let self else { return }
+        let items = (try? await collectionsService.fetchCollection(id: collection.id).1) ?? []
+        guard generation == loadGeneration else { return }
+        collectionItems[collection.id] = items
       }
     }
   }

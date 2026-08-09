@@ -19,7 +19,7 @@ import Foundation
 
 // MARK: - Policy
 
-public enum CachePolicy {
+public enum CachePolicy: Sendable {
   case noCache
   /// Kept in memory only; cleared on relaunch.
   case memory(ttl: TimeInterval)
@@ -59,14 +59,14 @@ public extension CacheableRequest where Self: Endpoint {
 
 // MARK: - Cache
 
-public protocol ResponseCaching: AnyObject {
+public protocol ResponseCaching: AnyObject, Sendable {
   func data(for key: String) -> Data?
   func store(_ data: Data, for key: String, ttl: TimeInterval, persist: Bool)
   func remove(for key: String)
   func clear()
 }
 
-public final class ResponseCache: ResponseCaching {
+public final class ResponseCache: ResponseCaching, @unchecked Sendable {
 
   private struct MemoryEntry {
     let data: Data

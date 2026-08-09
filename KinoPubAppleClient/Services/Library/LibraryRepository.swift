@@ -33,13 +33,13 @@ import Foundation
 import OSLog
 @preconcurrency import KinoPubBackend
 
-private let libraryLog = Logger(subsystem: "app.kinopub.client", category: "library")
+nonisolated private let libraryLog = Logger(subsystem: "app.kinopub.client", category: "library")
 
 // MARK: - Snapshot
 
 /// Immutable projection of everything the UI observes about library state. Emitted by the
 /// repository after every change so the @MainActor view state can keep its mirror current.
-struct LibrarySnapshot: Sendable {
+nonisolated struct LibrarySnapshot: Sendable {
   var revision: Int
   var bookmarkFolderIdsByItem: [Int: [Int]]
   var inWatchlistByItem: [Int: Bool]
@@ -55,7 +55,7 @@ struct LibrarySnapshot: Sendable {
 
 /// The mutation a caller wants applied. `target` is the desired end state; the repository
 /// records `before` itself at submit time so rollback is exact.
-struct LibraryCommand: Identifiable, Sendable {
+nonisolated struct LibraryCommand: Identifiable, Sendable {
   enum Kind: Hashable, Sendable {
     case bookmark(folderId: Int)
     case watchlist
@@ -81,7 +81,7 @@ struct LibraryCommand: Identifiable, Sendable {
     }
   }
 
-  enum Outcome {
+  enum Outcome: Sendable {
     case committed
     case voteCommitted(VoteData)
     case failed(Error)

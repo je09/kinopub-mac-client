@@ -1,6 +1,6 @@
 import Foundation
 
-enum ThreeDMode: String, CaseIterable, Identifiable {
+nonisolated enum ThreeDMode: String, CaseIterable, Identifiable, Sendable {
   case off
   case sbsMono
   case sbsAnaglyph
@@ -23,12 +23,12 @@ enum ThreeDMode: String, CaseIterable, Identifiable {
   var isAnaglyph: Bool { self == .sbsAnaglyph || self == .ouAnaglyph }
 }
 
-enum WatchMode {
+nonisolated enum WatchMode: Sendable {
   case media
   case trailer
 }
 
-enum PlaybackState: Equatable {
+nonisolated enum PlaybackState: Equatable, Sendable {
   case preparing
   case ready
   case playing
@@ -39,7 +39,7 @@ enum PlaybackState: Equatable {
   case finished
 }
 
-enum PlaybackRecoverySource: String, CaseIterable, Equatable {
+nonisolated enum PlaybackRecoverySource: String, CaseIterable, Equatable, Sendable {
   case hls4
   case hls2
   case http

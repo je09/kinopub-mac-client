@@ -9,8 +9,9 @@ import Foundation
 import OSLog
 import KinoPubLogging
 
+@MainActor
 public protocol DownloadManaging {
-  associatedtype Meta: Codable & Equatable
+  associatedtype Meta: Codable & Equatable & Sendable
 
   var session: URLSession { get }
   func startDownload(url: URL, withMetadata metadata: Meta) -> Download<Meta>
@@ -24,7 +25,8 @@ public protocol DownloadFileNaming {
   var downloadFileBaseName: String? { get }
 }
 
-public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDownloadDelegate, DownloadManaging {
+@MainActor
+public final class DownloadManager<Meta: Codable & Equatable & Sendable>: NSObject, @preconcurrency URLSessionDownloadDelegate, DownloadManaging {
   @Published public var activeDownloads: [URL: Download<Meta>] = [:]
   private let fileSaver: FileSaving
   private let database: DownloadedFilesDatabase<Meta>
@@ -109,12 +111,8 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
 
   /// Runs `work` synchronously if already on the main thread (keeps unit-test assertions simple),
   /// otherwise hops to the main queue.
-  private func onMain(_ work: @escaping () -> Void) {
-    if Thread.isMainThread {
-      work()
-    } else {
-      DispatchQueue.main.async(execute: work)
-    }
+  private func onMain(_ work: () -> Void) {
+    work()
   }
 
   /// Rebuilds `activeDownloads` from persisted control info as paused `Download` objects so the user

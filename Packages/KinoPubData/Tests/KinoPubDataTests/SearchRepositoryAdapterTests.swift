@@ -105,7 +105,7 @@ final class SearchRepositoryAdapterTests: XCTestCase {
   }
 }
 
-private final class HTTPClientStub<T: Decodable>: HTTPClient {
+private final class HTTPClientStub<T: Decodable>: HTTPClient, @unchecked Sendable {
   private let response: T
   private(set) var lastRequest: (any Endpoint)?
 

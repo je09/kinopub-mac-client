@@ -8,8 +8,8 @@
 
 import SwiftUI
 
-public protocol BackdropVideoProviding {
-  func video(url: URL, isPlaying: Bool, onReady: @escaping () -> Void) -> AnyView
+public protocol BackdropVideoProviding: Sendable {
+  @MainActor func video(url: URL, isPlaying: Bool, onReady: @escaping () -> Void) -> AnyView
 }
 
 public struct DisabledBackdropVideoProvider: BackdropVideoProviding {

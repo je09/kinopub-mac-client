@@ -9,18 +9,18 @@ import Foundation
 import KinoPubLogging
 import OSLog
 
-public protocol DownloadedFilesDataReading {
-  associatedtype Meta: Codable & Equatable
+public protocol DownloadedFilesDataReading: Sendable {
+  associatedtype Meta: Codable & Equatable & Sendable
   func readData() -> [DownloadedFileInfo<Meta>]?
 }
 
-public protocol DownloadedFilesDataWriting {
-  associatedtype Meta: Codable & Equatable
+public protocol DownloadedFilesDataWriting: Sendable {
+  associatedtype Meta: Codable & Equatable & Sendable
   func writeData(_ files: [DownloadedFileInfo<Meta>])
   func save(fileInfo: DownloadedFileInfo<Meta>)
 }
 
-public class DownloadedFilesDatabase<Meta: Codable & Equatable>: DownloadedFilesDataReading, DownloadedFilesDataWriting {
+public final class DownloadedFilesDatabase<Meta: Codable & Equatable & Sendable>: DownloadedFilesDataReading, DownloadedFilesDataWriting, @unchecked Sendable {
   private let fileSaver: FileSaving?
   private let dataFileURL: URL?
   private var inMemoryFiles: [DownloadedFileInfo<Meta>]?

@@ -7,20 +7,20 @@
 
 import Foundation
 
-protocol Token: Codable {
+nonisolated protocol Token: Codable, Sendable {
   var accessToken: String { get }
   var refreshToken: String { get }
   var expiresIn: Int { get }
 }
 
-protocol AccessTokenService {
+nonisolated protocol AccessTokenService: Sendable {
   func set<T>(token: T) where T: Token
   func token<T>() -> T? where T: Token
   func clear()
 }
 
 
-struct AccessTokenServiceMock: AccessTokenService {
+nonisolated struct AccessTokenServiceMock: AccessTokenService {
   
   func set<T>(token: T) where T: Token {
     

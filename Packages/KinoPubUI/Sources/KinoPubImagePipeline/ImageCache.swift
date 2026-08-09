@@ -43,7 +43,7 @@ public protocol ImageCacheMaintenanceStoring {
   func setLastMaintenanceDate(_ date: Date)
 }
 
-public final class ImageCache {
+public final class ImageCache: @unchecked Sendable {
   public static let shared = ImageCache(
     ttl: 60 * 60 * 24 * 182,
     loader: URLSessionImageDataLoader(session: .shared),

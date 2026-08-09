@@ -15,34 +15,21 @@ struct TestMeta: Codable, Equatable {
   var title: String
 }
 
-class DownloadManagerTests: XCTestCase {
+@MainActor
+final class DownloadManagerTests: XCTestCase {
 
   // MARK: - Test Variables
 
-  var downloadManager: DownloadManager<TestMeta>!
-  var fileSaverMock: FileSaverMock!
-  let metadata = TestMeta(title: "test")
-
-  // MARK: - Test Setup
-
-  override func setUp() {
-    super.setUp()
-
-    fileSaverMock = FileSaverMock()
+  private let fileSaverMock = FileSaverMock()
+  private lazy var downloadManager: DownloadManager<TestMeta> = {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [SuspendedURLProtocol.self]
-    downloadManager = DownloadManager(
+    return DownloadManager(
       fileSaver: fileSaverMock,
       database: DownloadedFilesDatabase(fileSaver: fileSaverMock),
       sessionConfiguration: configuration)
-  }
-
-  override func tearDown() {
-    downloadManager.session.invalidateAndCancel()
-    downloadManager = nil
-    fileSaverMock = nil
-    super.tearDown()
-  }
+  }()
+  let metadata = TestMeta(title: "test")
 
   // MARK: - Test Methods
 

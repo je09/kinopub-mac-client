@@ -23,7 +23,7 @@ public protocol DownloadsControlDataWriting {
 
 /// Persists in-progress / paused downloads (their resume data, progress and metadata) so they can be
 /// restored after the app is relaunched. Uses the same `FileSaver`/plist approach as `DownloadedFilesDatabase`.
-public class DownloadsControlDatabase<Meta: Codable & Equatable>: DownloadsControlDataReading, DownloadsControlDataWriting {
+public class DownloadsControlDatabase<Meta: Codable & Equatable & Sendable>: DownloadsControlDataReading, DownloadsControlDataWriting {
   private let fileSaver: FileSaving
   private let dataFileURL: URL
 

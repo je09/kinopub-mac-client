@@ -2,7 +2,7 @@ import Foundation
 @preconcurrency import KinoPubBackend
 @preconcurrency import KinoPubKit
 
-struct PlaybackSourceDescriptor {
+nonisolated struct PlaybackSourceDescriptor: Sendable {
   let itemID: Int
   let mediaID: Int
   let files: [FileInfo]
@@ -10,7 +10,7 @@ struct PlaybackSourceDescriptor {
   let isThreeDimensional: Bool
 }
 
-enum ResolvedPlaybackSource: Equatable {
+nonisolated enum ResolvedPlaybackSource: Equatable, Sendable {
   case local(URL)
   case remote(URL, PlaybackRecoverySource)
   case trailer(URL)
@@ -27,7 +27,7 @@ enum ResolvedPlaybackSource: Equatable {
   }
 }
 
-enum PlaybackSourceError: LocalizedError {
+nonisolated enum PlaybackSourceError: LocalizedError, Sendable {
   case unavailable
   case missingFilePath
   case invalidURL
@@ -41,12 +41,12 @@ enum PlaybackSourceError: LocalizedError {
   }
 }
 
-protocol PlaybackSourceRemote {
+nonisolated protocol PlaybackSourceRemote: Sendable {
   func files(mediaID: Int) async throws -> [FileInfo]
   func signedURL(file: String, type: String) async throws -> URL
 }
 
-struct VideoContentPlaybackSourceRemote: PlaybackSourceRemote {
+nonisolated struct VideoContentPlaybackSourceRemote: PlaybackSourceRemote {
   let contentService: any VideoContentService
 
   func files(mediaID: Int) async throws -> [FileInfo] {
@@ -147,12 +147,12 @@ actor PlaybackSourceRepository {
     return fileMetadata.fileExists(at: url) ? url : nil
   }
 
-  private func progressiveURL(in files: [FileInfo]) -> URL? {
+  nonisolated private func progressiveURL(in files: [FileInfo]) -> URL? {
     let value = BestVideoQualityFinder.bestProgressiveURL(for: files)
     return value.isEmpty ? nil : URL(string: value)
   }
 
-  private func preferredFile(in files: [FileInfo], maximumResolution: Int?) -> FileInfo? {
+  nonisolated private func preferredFile(in files: [FileInfo], maximumResolution: Int?) -> FileInfo? {
     let eligible = maximumResolution.map { limit in
       files.filter { max($0.resolution, $0.h) <= limit }
     } ?? files

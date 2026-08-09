@@ -232,7 +232,7 @@ public struct Page<Element: Hashable & Sendable>: Equatable, Hashable, Sendable 
 
 /// The search/catalog read surface used by the search feature. Hides request names, response
 /// envelopes, the person-field endpoint fallback, and pagination DTOs.
-public protocol SearchRepository {
+public protocol SearchRepository: Sendable {
   func search(query: String, field: SearchField, page: Int?) async throws -> Page<MediaSummary>
   func filter(_ query: CatalogQuery, page: Int?) async throws -> Page<MediaSummary>
   func genres() async throws -> [Genre]

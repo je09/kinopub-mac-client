@@ -8,9 +8,9 @@
 import Foundation
 import KinoPubBackend
 
-final class UserActionsServiceImpl: UserActionsService {
+nonisolated final class UserActionsServiceImpl: UserActionsService {
   
-  private var apiClient: APIClient
+  private let apiClient: APIClient
   
   init(apiClient: APIClient) {
     self.apiClient = apiClient

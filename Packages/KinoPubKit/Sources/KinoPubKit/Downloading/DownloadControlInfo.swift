@@ -23,7 +23,7 @@ import Foundation
 ///
 /// `DownloadControlInfo` conforms to Codable so it can be encoded/decoded with the same
 /// `FileSaver`/plist approach used by `DownloadedFilesDatabase`.
-public struct DownloadControlInfo<Meta: Codable & Equatable>: Codable {
+public struct DownloadControlInfo<Meta: Codable & Equatable & Sendable>: Codable {
   public let originalURL: URL
   public let resumeData: Data?
   public let progress: Float

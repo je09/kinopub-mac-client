@@ -7,7 +7,7 @@ import Foundation
 /// Clears watch history for a media / season / item — `POST /v1/history/clear-for-<scope>?id=<id>`.
 public struct ClearHistoryRequest: Endpoint {
 
-  public enum Scope: String {
+  public enum Scope: String, Sendable {
     case media = "clear-for-media"
     case season = "clear-for-season"
     case item = "clear-for-item"

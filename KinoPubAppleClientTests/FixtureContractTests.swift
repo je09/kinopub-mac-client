@@ -2,6 +2,7 @@ import XCTest
 import KinoPubBackend
 @testable import KinoPub
 
+@MainActor
 final class FixtureContractTests: XCTestCase {
   func testCatalogFixtureMatchesTransportContract() throws {
     let response = try decode(PaginatedData<MediaItem>.self, fixture: "catalog-page")

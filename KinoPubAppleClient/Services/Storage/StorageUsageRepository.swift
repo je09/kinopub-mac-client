@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct StorageUsage: Equatable {
+nonisolated struct StorageUsage: Equatable, Sendable {
   let total: Int64
   let downloads: Int64
   let imageCache: Int64

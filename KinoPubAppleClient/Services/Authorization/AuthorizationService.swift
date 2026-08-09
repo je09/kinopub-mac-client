@@ -12,7 +12,7 @@ enum MockError: Error {
   case mock
 }
 
-protocol AuthorizationService {
+nonisolated protocol AuthorizationService: Sendable {
   func fetchDeviceCode() async throws -> VerificationResponse
   func fetchToken(by verification: VerificationResponse) async throws
   func refreshToken() async throws
@@ -20,7 +20,7 @@ protocol AuthorizationService {
 }
 
 
-struct AuthorizationServiceMock: AuthorizationService {
+nonisolated struct AuthorizationServiceMock: AuthorizationService {
   
   func fetchDeviceCode() async throws -> VerificationResponse {
     throw MockError.mock
