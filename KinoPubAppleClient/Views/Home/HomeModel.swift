@@ -71,9 +71,11 @@ class HomeModel: ObservableObject {
     var finished: Bool { watch?.isFinished ?? false }
   }
   
-  private var authState: AuthState
-  private var errorHandler: ErrorHandler
-  private var itemsService: VideoContentService
+  private let authState: AuthState
+  private let errorHandler: ErrorHandler
+  private let itemsService: VideoContentService
+  private let localProgressStore: LocalWatchProgressStore
+  private let clock: AppClock
   private var bag = Set<AnyCancellable>()
   
   @Published public var shelves: [Shelf] = HomeModel.skeletonShelves()
@@ -87,10 +89,18 @@ class HomeModel: ObservableObject {
   private var lastContinueWatchingRefresh: Date?
   private var isFetchingData = false
   
-  init(itemsService: VideoContentService, authState: AuthState, errorHandler: ErrorHandler) {
+  init(
+    itemsService: VideoContentService,
+    localProgressStore: LocalWatchProgressStore,
+    authState: AuthState,
+    errorHandler: ErrorHandler,
+    clock: AppClock
+  ) {
     self.itemsService = itemsService
+    self.localProgressStore = localProgressStore
     self.authState = authState
     self.errorHandler = errorHandler
+    self.clock = clock
     // Load when the model is created, not on the view's `.task` (which doesn't reliably fire in a
     // compact split view / nested navigation stack). `fetchData` is idempotent + auth-gated.
     Task { await fetchData() }
@@ -211,7 +221,7 @@ class HomeModel: ObservableObject {
     
     // Locally-started titles (> 10s) the backend doesn't list yet, with their own update time.
     let backendIds = Set(enriched.map { $0.item.id })
-    let localOnly: [(item: ContinueItem, watchedAt: TimeInterval)] = AppContext.shared.localProgressStore.allEntries()
+    let localOnly: [(item: ContinueItem, watchedAt: TimeInterval)] = localProgressStore.allEntries()
       .filter { !backendIds.contains($0.id) }
       .map { entry in
         let subtitle: String?
@@ -234,7 +244,7 @@ class HomeModel: ObservableObject {
       .sorted { $0.watchedAt > $1.watchedAt }
       .map { $0.item }
     continueWatchingLoading = false
-    lastContinueWatchingRefresh = Date()
+    lastContinueWatchingRefresh = clock.now()
   }
   
   /// Refresh mutable Home data after returning to this cached sidebar screen, without repeatedly
@@ -267,7 +277,7 @@ class HomeModel: ObservableObject {
   
   func refreshContinueWatchingIfStale() async {
     guard didLoadShelves,
-          lastContinueWatchingRefresh.map({ Date().timeIntervalSince($0) >= 30 }) ?? true
+          lastContinueWatchingRefresh.map({ clock.now().timeIntervalSince($0) >= 30 }) ?? true
     else { return }
     continueWatchingLoading = true
     await fetchData()

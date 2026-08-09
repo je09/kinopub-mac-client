@@ -99,7 +99,7 @@ public final class APIClient: HTTPClient {
   /// source-compatible. The first request throws `invalidRequest` instead of crashing.
   public init(baseUrl: String,
               plugins: [APIClientPlugin] = [],
-              session: URLSessionProtocol = URLSessionImpl(session: .shared),
+              session: URLSessionProtocol,
               cache: ResponseCaching? = nil,
               minimumRequestInterval: TimeInterval = 0,
               clock: any APIClientClock = SystemAPIClientClock(),

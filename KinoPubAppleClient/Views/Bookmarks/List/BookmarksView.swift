@@ -12,7 +12,6 @@ struct BookmarksView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var authState: AuthState
   @EnvironmentObject var errorHandler: ErrorHandler
-  @Environment(\.appContext) var appContext
   @StateObject private var catalog: BookmarksCatalog
   @Environment(\.sectionEmbedded) private var sectionEmbedded
   
@@ -77,14 +76,8 @@ struct BookmarksView: View {
 
 struct BookmarksView_Previews: PreviewProvider {
   static var previews: some View {
-    BookmarksView(
-      catalog: BookmarksCatalog(
-        itemsService: VideoContentServiceMock(),
-        authState: AuthState(
-          authService: AuthorizationServiceMock(), accessTokenService: AccessTokenServiceMock(),
-          deviceService: DeviceServiceMock()),
-        errorHandler: ErrorHandler())
-    )
-    .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return BookmarksView(catalog: dependencies.featureFactories.library.makeBookmarksCatalog())
+      .appPreviewEnvironment(dependencies)
   }
 }

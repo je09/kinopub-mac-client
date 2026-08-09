@@ -8,19 +8,26 @@
 import Foundation
 import KinoPubLogging
 import OSLog
-import UserNotifications
+@preconcurrency import UserNotifications
 
 public extension Notification.Name {
   /// Posted when the user opens a download notification.
   static let openDownloads = Notification.Name("com.kinopub.openDownloads")
 }
 
+@MainActor
 public final class DownloadNotificationManager: NSObject, ObservableObject {
   @Published public private(set) var permissionGranted = false
 
-  private let center = UNUserNotificationCenter.current()
+  private let center: UNUserNotificationCenter
+  private let eventCenter: NotificationCenter
 
-  public override init() {
+  public init(
+    center: UNUserNotificationCenter,
+    eventCenter: NotificationCenter
+  ) {
+    self.center = center
+    self.eventCenter = eventCenter
     super.init()
     center.delegate = self
     refreshPermission()
@@ -30,7 +37,7 @@ public final class DownloadNotificationManager: NSObject, ObservableObject {
   public func requestPermission() async -> Bool {
     do {
       let granted = try await center.requestAuthorization(options: [.alert, .sound])
-      await MainActor.run { self.permissionGranted = granted }
+      permissionGranted = granted
       return granted
     } catch {
       Logger.kit.error("[NOTIFICATIONS] Authorization request failed: \(error)")
@@ -69,15 +76,14 @@ public final class DownloadNotificationManager: NSObject, ObservableObject {
 
   private func refreshPermission() {
     center.getNotificationSettings { [weak self] settings in
-      DispatchQueue.main.async {
-        self?.permissionGranted = settings.authorizationStatus == .authorized ||
-          settings.authorizationStatus == .provisional
-      }
+      let granted = settings.authorizationStatus == .authorized ||
+        settings.authorizationStatus == .provisional
+      Task { @MainActor [weak self] in self?.permissionGranted = granted }
     }
   }
 }
 
-extension DownloadNotificationManager: UNUserNotificationCenterDelegate {
+extension DownloadNotificationManager: @preconcurrency UNUserNotificationCenterDelegate {
   public func userNotificationCenter(
     _ center: UNUserNotificationCenter,
     willPresent notification: UNNotification
@@ -89,8 +95,6 @@ extension DownloadNotificationManager: UNUserNotificationCenterDelegate {
     _ center: UNUserNotificationCenter,
     didReceive response: UNNotificationResponse
   ) async {
-    await MainActor.run {
-      NotificationCenter.default.post(name: .openDownloads, object: nil)
-    }
+    eventCenter.post(name: .openDownloads, object: nil)
   }
 }

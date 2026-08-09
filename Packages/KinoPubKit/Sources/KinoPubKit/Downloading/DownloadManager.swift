@@ -26,9 +26,10 @@ public protocol DownloadFileNaming {
 
 public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDownloadDelegate, DownloadManaging {
   @Published public var activeDownloads: [URL: Download<Meta>] = [:]
-  private var fileSaver: FileSaving
-  private var database: DownloadedFilesDatabase<Meta>
-  private var controlDatabase: DownloadsControlDatabase<Meta>?
+  private let fileSaver: FileSaving
+  private let database: DownloadedFilesDatabase<Meta>
+  private let controlDatabase: DownloadsControlDatabase<Meta>?
+  private let injectedSessionConfiguration: URLSessionConfiguration?
 
   /// Completion handler stored by the app delegate when the system relaunches the app to finish
   /// background URLSession events. Invoked once the session reports it finished delivering events.
@@ -42,24 +43,36 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
   /// Invoked on the main thread when a download fails with an error.
   public var onDownloadFailed: ((_ url: URL, _ metadata: Meta, _ error: Error) -> Void)?
 
-  public init(fileSaver: FileSaving,
-              database: DownloadedFilesDatabase<Meta>,
-              controlDatabase: DownloadsControlDatabase<Meta>? = nil) {
+  public init(
+    fileSaver: FileSaving,
+    database: DownloadedFilesDatabase<Meta>,
+    controlDatabase: DownloadsControlDatabase<Meta>? = nil,
+    sessionConfiguration: URLSessionConfiguration? = nil
+  ) {
     self.fileSaver = fileSaver
     self.database = database
     self.controlDatabase = controlDatabase
+    self.injectedSessionConfiguration = sessionConfiguration
     super.init()
     restoreDownloads()
   }
 
   lazy public var session: URLSession = {
-    let identifier = "com.kinopub.backgroundDownloadSession"
-    let config = URLSessionConfiguration.background(withIdentifier: identifier)
-    // Without this the system treats background transfers as discretionary and may defer them
-    // indefinitely (downloads appear stuck / never start, especially in the simulator).
-    config.isDiscretionary = false
-    config.sessionSendsLaunchEvents = true
-    config.allowsCellularAccess = true
+    let config: URLSessionConfiguration
+    if let injectedSessionConfiguration {
+      // Tests/previews inject an ephemeral configuration whose URLProtocol rejects every request.
+      // Copy it so this manager cannot mutate configuration shared by another fixture.
+      config = (injectedSessionConfiguration.copy() as? URLSessionConfiguration)
+        ?? injectedSessionConfiguration
+    } else {
+      let identifier = "com.kinopub.backgroundDownloadSession"
+      config = URLSessionConfiguration.background(withIdentifier: identifier)
+      // Without this the system treats background transfers as discretionary and may defer them
+      // indefinitely (downloads appear stuck / never start, especially in the simulator).
+      config.isDiscretionary = false
+      config.sessionSendsLaunchEvents = true
+      config.allowsCellularAccess = true
+    }
     // All manager/download state is observed and mutated by the macOS UI on the main thread. A main
     // delegate queue prevents URLSession callbacks racing `activeDownloads` and @Published values.
     return URLSession(configuration: config, delegate: self, delegateQueue: OperationQueue.main)
@@ -79,6 +92,9 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
       return
     }
 
+    // Detach persistence before cancellation: URLSession may deliver resume data later, and that
+    // callback must not recreate the control record we are explicitly deleting.
+    download.onStateChange = nil
     download.pause()
     activeDownloads[url] = nil
     controlDatabase?.remove(url: url)

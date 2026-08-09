@@ -13,12 +13,15 @@ import OSLog
 @MainActor
 class ProfileModel: ObservableObject {
   
-  private var userService: UserService
-  private var errorHandler: ErrorHandler
-  private var authState: AuthState
+  private let userService: UserService
+  private let errorHandler: ErrorHandler
+  private let authState: AuthState
+  private let preferences: any UserPreferences
+  private let lifecycle: ApplicationLifecycleActions
   
   @Published public var userData: UserData = UserData.mock()
   @Published var selectedLanguage: String
+  @Published var streamQuality: StreamQuality
   @Published var shouldShowExitAlert: Bool = false
   /// True while the async logout (deregister device → clear session) is in flight, so the UI can
   /// disable the button and show a spinner.
@@ -48,14 +51,17 @@ class ProfileModel: ObservableObject {
   init(
     userService: UserService,
     errorHandler: ErrorHandler,
-    authState: AuthState
+    authState: AuthState,
+    preferences: any UserPreferences,
+    lifecycle: ApplicationLifecycleActions
   ) {
     self.userService = userService
     self.errorHandler = errorHandler
     self.authState = authState
-    self.selectedLanguage =
-    UserDefaults.standard.string(forKey: "selectedLanguage")
-    ?? (Locale.current.language.languageCode?.identifier ?? "en")
+    self.preferences = preferences
+    self.lifecycle = lifecycle
+    self.selectedLanguage = preferences.selectedLanguage
+    self.streamQuality = preferences.streamQuality
   }
   func fetch() {
     Task {
@@ -78,8 +84,17 @@ class ProfileModel: ObservableObject {
   }
   
   func changeLanguage(to language: String) {
-    UserDefaults.standard.setValue([language], forKey: "AppleLanguages")
-    UserDefaults.standard.synchronize()
+    selectedLanguage = language
+    preferences.setSelectedLanguage(language)
     shouldShowExitAlert = true
+  }
+
+  func changeStreamQuality(to quality: StreamQuality) {
+    streamQuality = quality
+    preferences.setStreamQuality(quality)
+  }
+
+  func restartApplication() {
+    lifecycle.restart()
   }
 }

@@ -50,7 +50,10 @@ final class SearchModelTests: XCTestCase {
   func testFieldSearchFailurePublishesEmptyErrorState() async {
     let repository = ControlledSearchRepository()
     let errorHandler = ErrorHandler()
-    let model = SearchModel(repository: repository, errorHandler: errorHandler)
+    let model = SearchModel(
+      repository: repository,
+      recentsRepository: InMemoryRecentSearchRepository(),
+      errorHandler: errorHandler)
 
     let search = Task { await model.performFieldSearch(query: "failure", field: nil) }
     await repository.waitForPendingRequestCount(1)
@@ -119,6 +122,7 @@ final class SearchModelTests: XCTestCase {
   func testPeopleMiningRecoversCanonicalNamesFromCredits() async {
     let model = SearchModel(
       repository: SearchRepositoryStub(),
+      recentsRepository: InMemoryRecentSearchRepository(),
       errorHandler: ErrorHandler())
     model.query = "джеки"
     model.castResults = [
@@ -139,7 +143,10 @@ final class SearchModelTests: XCTestCase {
   }
 
   private func makeModel(repository: ControlledSearchRepository) -> SearchModel {
-    SearchModel(repository: repository, errorHandler: ErrorHandler())
+    SearchModel(
+      repository: repository,
+      recentsRepository: InMemoryRecentSearchRepository(),
+      errorHandler: ErrorHandler())
   }
 
   private func eventually(

@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct SectionsSettingsView: View {
-  @ObservedObject private var visibility = SectionVisibilityStore.shared
+  @EnvironmentObject private var visibility: SectionVisibilityStore
   
   var body: some View {
     Form {

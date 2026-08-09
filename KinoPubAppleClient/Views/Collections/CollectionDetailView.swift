@@ -174,13 +174,12 @@ struct CollectionDetailView: View {
 
 struct CollectionDetailView_Previews: PreviewProvider {
   static var previews: some View {
-    NavigationStack {
+    let dependencies = AppDependencies.preview()
+    return NavigationStack {
       CollectionDetailView(
-        model: CollectionDetailModel(
-          collection: Collection.mock(title: "Best of 2026"),
-          collectionsService: CollectionsServiceMock(),
-          errorHandler: ErrorHandler()))
+        model: dependencies.featureFactories.browse.makeCollectionDetailModel(
+          Collection.mock(title: "Best of 2026")))
     }
-    .appPreviewEnvironment()
+    .appPreviewEnvironment(dependencies)
   }
 }

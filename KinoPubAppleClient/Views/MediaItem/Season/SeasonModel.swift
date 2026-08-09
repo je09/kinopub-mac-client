@@ -15,12 +15,12 @@ class SeasonModel: ObservableObject {
   
   public var season: Season
   public var linkProvider: NavigationLinkProvider
-  private var downloadManager: DownloadManager<DownloadMeta>
+  private let downloadManager: DownloadManager<DownloadMeta>
   
   init(
     season: Season,
     linkProvider: NavigationLinkProvider,
-    downloadManager: DownloadManager<DownloadMeta> = AppContext.shared.downloadManager
+    downloadManager: DownloadManager<DownloadMeta>
   ) {
     self.season = season
     self.linkProvider = linkProvider

@@ -13,8 +13,8 @@ import KinoPubLogging
 @MainActor
 class DeviceSettingsModel: ObservableObject {
   
-  private var deviceService: DeviceService
-  private var errorHandler: ErrorHandler
+  private let deviceService: DeviceService
+  private let errorHandler: ErrorHandler
   private var deviceId: Int?
   
   @Published var settings: DeviceSettings = DeviceSettings()

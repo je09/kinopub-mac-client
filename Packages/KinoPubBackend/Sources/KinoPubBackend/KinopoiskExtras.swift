@@ -87,7 +87,7 @@ public final class KinopoiskExtrasService {
   private let session: URLSession
   private let baseURL: String
 
-  public init(session: URLSession = .shared,
+  public init(session: URLSession,
               baseURL: String = "https://kpapp.link/kpapi/films") {
     self.session = session
     self.baseURL = baseURL

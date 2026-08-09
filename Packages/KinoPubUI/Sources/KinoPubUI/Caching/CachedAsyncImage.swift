@@ -8,13 +8,41 @@
 
 import SwiftUI
 
+/// Injectable image boundary. The environment defaults to a disabled loader so previews and tests
+/// cannot silently contact production hosts; the app bootstrap explicitly installs `ImageCache`.
+public protocol KinoImageLoading: Sendable {
+  func cachedImage(for url: URL) -> KinoPlatformImage?
+  func image(for url: URL) async -> KinoPlatformImage?
+}
+
+extension ImageCache: KinoImageLoading {}
+
+public struct DisabledImageLoader: KinoImageLoading {
+  public init() {}
+  public func cachedImage(for url: URL) -> KinoPlatformImage? { nil }
+  public func image(for url: URL) async -> KinoPlatformImage? { nil }
+}
+
+private struct KinoImageLoaderKey: EnvironmentKey {
+  static let defaultValue: any KinoImageLoading = DisabledImageLoader()
+}
+
+public extension EnvironmentValues {
+  var kinoImageLoader: any KinoImageLoading {
+    get { self[KinoImageLoaderKey.self] }
+    set { self[KinoImageLoaderKey.self] = newValue }
+  }
+}
+
 public struct CachedAsyncImage<Content: View, Placeholder: View>: View {
 
   private let url: URL?
   private let content: (Image) -> Content
   private let placeholder: () -> Placeholder
 
+  @Environment(\.kinoImageLoader) private var imageLoader
   @State private var image: Image?
+  @State private var imageURL: URL?
 
   public init(url: URL?,
               @ViewBuilder content: @escaping (Image) -> Content,
@@ -22,15 +50,11 @@ public struct CachedAsyncImage<Content: View, Placeholder: View>: View {
     self.url = url
     self.content = content
     self.placeholder = placeholder
-    // Seed synchronously from the memory cache so already-loaded images don't flash a placeholder.
-    if let url, let cached = ImageCache.shared.cachedImage(for: url) {
-      _image = State(initialValue: Image(platformImage: cached))
-    }
   }
 
   public var body: some View {
     Group {
-      if let image {
+      if imageURL == url, let image {
         content(image)
       } else {
         placeholder()
@@ -43,9 +67,23 @@ public struct CachedAsyncImage<Content: View, Placeholder: View>: View {
 
   @MainActor
   private func load() async {
-    guard image == nil else { return }
-    guard let url else { return }
-    if let loaded = await ImageCache.shared.image(for: url) {
+    guard let url else {
+      image = nil
+      imageURL = nil
+      return
+    }
+    guard imageURL != url || image == nil else { return }
+    image = nil
+    imageURL = nil
+
+    if let cached = imageLoader.cachedImage(for: url) {
+      guard !Task.isCancelled else { return }
+      imageURL = url
+      image = Image(platformImage: cached)
+      return
+    }
+    if let loaded = await imageLoader.image(for: url), !Task.isCancelled {
+      imageURL = url
       image = Image(platformImage: loaded)
     }
   }

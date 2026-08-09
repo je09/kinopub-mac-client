@@ -9,11 +9,14 @@ import Foundation
 import SwiftUI
 import AVKit
 import QuartzCore
+import KinoPubUI
 
 struct PlayerView: View {
   
   @StateObject private var playerManager: PlayerManager
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.appNotificationCenter) private var notificationCenter
+  @Environment(\.kinoRemoteVideoPlaybackEnabled) private var remoteVideoPlaybackEnabled
   @EnvironmentObject var navigationState: NavigationState
   @State private var columnVisibilityBeforePlayback: NavigationSplitViewVisibility?
   
@@ -23,17 +26,24 @@ struct PlayerView: View {
   
   var body: some View {
     // Native macOS player (AVKit): floating controls, scrubber, volume, fullscreen, and PiP.
-    MacNativePlayer(
-      player: playerManager.player,
-      streamQuality: playerManager.streamQuality,
-      maximumStreamResolution: playerManager.maximumStreamResolution,
-      showsQualityControl: playerManager.offersStreamQualitySelection,
-      onQualityChange: playerManager.setStreamQuality
-    )
+    Group {
+      if remoteVideoPlaybackEnabled {
+        MacNativePlayer(
+          player: playerManager.player,
+          streamQuality: playerManager.streamQuality,
+          maximumStreamResolution: playerManager.maximumStreamResolution,
+          showsQualityControl: playerManager.offersStreamQualitySelection,
+          notificationCenter: notificationCenter,
+          onQualityChange: playerManager.setStreamQuality)
+      } else {
+        Color.black
+      }
+    }
     // The window titlebar is a transient overlay; video fills its reserved safe area beneath it.
     .ignoresSafeArea(.all)
     .onExitCommand { closePlayer() }
     .onAppear {
+      guard remoteVideoPlaybackEnabled else { return }
       hideSidebarForPlayback()
       playerManager.player.play()
       Task {
@@ -81,6 +91,7 @@ private struct MacNativePlayer: NSViewRepresentable {
   let streamQuality: StreamQuality
   let maximumStreamResolution: Int?
   let showsQualityControl: Bool
+  let notificationCenter: NotificationCenter
   let onQualityChange: (StreamQuality) -> Void
   
   func makeNSView(context: Context) -> PlayerChromeView {
@@ -88,6 +99,7 @@ private struct MacNativePlayer: NSViewRepresentable {
     // itself is required: when it is nested below another representable view, AVKit instead tries
     // to insert that layer into NSHostingController.view, which AppKit explicitly rejects.
     let view = PlayerChromeView()
+    view.useNotificationCenter(notificationCenter)
     view.controlsStyle = .floating
     view.showsFullScreenToggleButton = true
     view.allowsPictureInPicturePlayback = true
@@ -134,6 +146,7 @@ private final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPicture
   private var chromeTransitionGeneration = 0
   private var mouseUpMonitor: Any?
   private var windowFocusObservers: [NSObjectProtocol] = []
+  private var notificationCenter: NotificationCenter?
   private var displaySleepActivity: NSObjectProtocol?
   private var insertedFullSizeContentView = false
   private var originalTitleVisibility: NSWindow.TitleVisibility?
@@ -152,11 +165,17 @@ private final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPicture
     hideWorkItem?.cancel()
     gestureSeekEndWorkItem?.cancel()
     if let mouseUpMonitor { NSEvent.removeMonitor(mouseUpMonitor) }
-    windowFocusObservers.forEach(NotificationCenter.default.removeObserver)
+    if let notificationCenter {
+      windowFocusObservers.forEach(notificationCenter.removeObserver)
+    }
     stopPreventingDisplaySleep()
   }
   
   override var acceptsFirstResponder: Bool { true }
+
+  func useNotificationCenter(_ notificationCenter: NotificationCenter) {
+    self.notificationCenter = notificationCenter
+  }
   
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
@@ -427,7 +446,7 @@ private final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPicture
   }
   
   private func observeWindowFocus(_ window: NSWindow) {
-    let center = NotificationCenter.default
+    guard let center = notificationCenter else { return }
     windowFocusObservers.append(
       center.addObserver(
         forName: NSWindow.didBecomeKeyNotification,

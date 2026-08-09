@@ -10,10 +10,9 @@ import SwiftUI
 import KinoPubBackend
 
 struct SidebarNavigationDetail: View {
-  @Environment(\.appContext) var appContext
+  @Environment(\.featureFactories) private var injectedFeatures
+  private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   @EnvironmentObject var navigationState: NavigationState
-  @EnvironmentObject var errorHandler: ErrorHandler
-  @EnvironmentObject var authState: AuthState
   @EnvironmentObject var libraryState: MediaLibraryStore
   @StateObject private var screenCache = SidebarScreenCache()
   
@@ -40,11 +39,7 @@ struct SidebarNavigationDetail: View {
     case .preset(let preset):
       FilteredCatalogView(
         catalog: screenCache.model(for: .preset(preset)) {
-          MediaCatalog(
-            itemsService: appContext.contentService,
-            authState: authState,
-            errorHandler: errorHandler,
-            filter: preset.filter)
+          features.browse.makeCatalog(filter: preset.filter)
         },
         title: preset.title.localized,
         linkProvider: RouteLinkProvider()
@@ -76,19 +71,14 @@ struct SidebarNavigationDetail: View {
   var search: some View {
     SearchView(
       model: screenCache.model(for: .search) {
-        SearchModel(
-          repository: appContext.searchRepository,
-          errorHandler: errorHandler)
+        features.browse.makeSearchModel()
       })
   }
   
   var home: some View {
     HomeView(
       model: screenCache.model(for: .new) {
-        HomeModel(
-          itemsService: appContext.contentService,
-          authState: authState,
-          errorHandler: errorHandler)
+        features.browse.makeHomeModel()
       })
   }
   
@@ -101,10 +91,7 @@ struct SidebarNavigationDetail: View {
     let key = SidebarItem.category(contentType)
     return MainView(
       catalog: screenCache.model(for: key) {
-        MediaCatalog(
-          itemsService: appContext.contentService,
-          authState: authState,
-          errorHandler: errorHandler,
+        features.browse.makeCatalog(
           contentType: contentType,
           shortcut: shortcut,
           filter: categoryFilter(for: contentType))
@@ -114,53 +101,35 @@ struct SidebarNavigationDetail: View {
   var sport: some View {
     SportView(
       model: screenCache.model(for: .sport) {
-        SportModel(
-          itemsService: appContext.contentService,
-          epgService: appContext.epgService,
-          authState: authState,
-          errorHandler: errorHandler)
+        features.browse.makeSportModel()
       })
   }
   
   var collections: some View {
     CollectionsView(
       model: screenCache.model(for: .collections) {
-        CollectionsModel(
-          collectionsService: appContext.collectionsService,
-          authState: authState,
-          errorHandler: errorHandler)
+        features.browse.makeCollectionsModel()
       })
   }
   
   var newEpisodes: some View {
     WatchingView(
       model: screenCache.model(for: .newEpisodes) {
-        WatchingModel(
-          itemsService: appContext.contentService,
-          authState: authState,
-          errorHandler: errorHandler,
-          tab: .newEpisodes)
+        features.browse.makeWatchingModel(tab: .newEpisodes)
       })
   }
   
   var watching: some View {
     WatchingView(
       model: screenCache.model(for: .watching) {
-        WatchingModel(
-          itemsService: appContext.contentService,
-          authState: authState,
-          errorHandler: errorHandler,
-          tab: .watchlist)
+        features.browse.makeWatchingModel(tab: .watchlist)
       })
   }
   
   var bookmarks: some View {
     BookmarksView(
       catalog: screenCache.model(for: .bookmarks) {
-        BookmarksCatalog(
-          itemsService: appContext.contentService,
-          authState: authState,
-          errorHandler: errorHandler)
+        features.library.makeBookmarksCatalog()
       })
   }
   
@@ -170,11 +139,7 @@ struct SidebarNavigationDetail: View {
       NavigationStack(path: $navigationState.bookmarksRoutes) {
         BookmarkView(
           model: screenCache.model(for: .bookmarkFolder(id)) {
-            BookmarkModel(
-              bookmark: bookmark,
-              itemsService: appContext.contentService,
-              actionsService: appContext.actionsService,
-              errorHandler: errorHandler)
+            features.library.makeBookmarkModel(bookmark)
           }
         )
         .routeDestinations()
@@ -188,29 +153,21 @@ struct SidebarNavigationDetail: View {
   var history: some View {
     HistoryView(
       catalog: screenCache.model(for: .history) {
-        HistoryModel(
-          itemsService: appContext.contentService,
-          authState: authState,
-          errorHandler: errorHandler)
+        features.library.makeHistoryModel()
       })
   }
   
   var downloads: some View {
     DownloadsView(
       catalog: screenCache.model(for: .downloads) {
-        DownloadsCatalog(
-          downloadsDatabase: appContext.downloadedFilesDatabase,
-          downloadManager: appContext.downloadManager)
+        features.downloads.makeCatalog()
       })
   }
   
   var profile: some View {
     ProfileView(
       model: screenCache.model(for: .profile) {
-        ProfileModel(
-          userService: appContext.userService,
-          errorHandler: errorHandler,
-          authState: authState)
+        features.profile.makeProfileModel()
       })
   }
 }
@@ -241,7 +198,8 @@ struct SidebarNavigationDetail_Previews: PreviewProvider {
     }
   }
   static var previews: some View {
-    Preview()
-      .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return Preview()
+      .appPreviewEnvironment(dependencies)
   }
 }

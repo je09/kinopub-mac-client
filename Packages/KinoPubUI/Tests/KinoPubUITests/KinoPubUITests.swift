@@ -33,6 +33,21 @@ final class KinoPubUITests: XCTestCase {
     XCTAssertEqual((0.0).scoreFormatted, "0.0")
   }
 
+  @MainActor
+  func testImageLoaderEnvironmentDefaultsToNetworkDisabled() async throws {
+    let loader = EnvironmentValues().kinoImageLoader
+    let url = try XCTUnwrap(URL(string: "https://production.invalid/image.jpg"))
+
+    XCTAssertNil(loader.cachedImage(for: url))
+    let loaded = await loader.image(for: url)
+    XCTAssertNil(loaded)
+  }
+
+  @MainActor
+  func testRemoteVideoPlaybackDefaultsToDisabled() {
+    XCTAssertFalse(EnvironmentValues().kinoRemoteVideoPlaybackEnabled)
+  }
+
   // MARK: - Color palette
 
   func testColorPalette_IsAccessible() {

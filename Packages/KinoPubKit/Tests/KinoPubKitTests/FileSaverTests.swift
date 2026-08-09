@@ -20,7 +20,9 @@ class FileSaverTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        fileSaver = FileSaver(fileManager: fileManagerMock)
+        fileSaver = FileSaver(
+            fileManager: fileManagerMock,
+            documentsDirectoryURL: URL(fileURLWithPath: "/documents", isDirectory: true))
     }
 
     override func tearDown() {

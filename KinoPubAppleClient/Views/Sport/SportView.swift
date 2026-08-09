@@ -13,7 +13,6 @@ struct SportView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var authState: AuthState
   @EnvironmentObject var errorHandler: ErrorHandler
-  @Environment(\.appContext) var appContext
   @StateObject private var model: SportModel
   // Shares the app-wide Route type so the detail column never mismatches path types on switch.
   @State private var path: [Route] = []
@@ -249,15 +248,8 @@ struct ChannelArtwork: View {
 
 struct SportView_Previews: PreviewProvider {
   static var previews: some View {
-    SportView(
-      model: SportModel(
-        itemsService: VideoContentServiceMock(),
-        epgService: EPGServiceMock(),
-        authState: AuthState(
-          authService: AuthorizationServiceMock(), accessTokenService: AccessTokenServiceMock(),
-          deviceService: DeviceServiceMock()),
-        errorHandler: ErrorHandler())
-    )
-    .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return SportView(model: dependencies.featureFactories.browse.makeSportModel())
+      .appPreviewEnvironment(dependencies)
   }
 }

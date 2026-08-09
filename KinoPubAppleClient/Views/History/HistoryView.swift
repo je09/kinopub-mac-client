@@ -13,7 +13,6 @@ struct HistoryView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var authState: AuthState
   @EnvironmentObject var errorHandler: ErrorHandler
-  @Environment(\.appContext) var appContext
   @StateObject private var catalog: HistoryModel
   
   init(catalog: @autoclosure @escaping () -> HistoryModel) {
@@ -189,14 +188,8 @@ struct HistoryItemCell: View {
 
 struct HistoryView_Previews: PreviewProvider {
   static var previews: some View {
-    HistoryView(
-      catalog: HistoryModel(
-        itemsService: VideoContentServiceMock(),
-        authState: AuthState(
-          authService: AuthorizationServiceMock(), accessTokenService: AccessTokenServiceMock(),
-          deviceService: DeviceServiceMock()),
-        errorHandler: ErrorHandler())
-    )
-    .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return HistoryView(catalog: dependencies.featureFactories.library.makeHistoryModel())
+      .appPreviewEnvironment(dependencies)
   }
 }

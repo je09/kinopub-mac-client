@@ -45,14 +45,4 @@ enum StreamQuality: String, CaseIterable, Identifiable {
     case .sd480: return "480p"
     }
   }
-  
-  /// The preference currently stored by the settings screen, for non-View consumers (PlayerManager).
-  static var current: StreamQuality {
-    guard let raw = UserDefaults.standard.string(forKey: userDefaultsKey),
-          let value = StreamQuality(rawValue: raw)
-    else {
-      return .auto
-    }
-    return value
-  }
 }

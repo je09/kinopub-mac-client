@@ -8,6 +8,7 @@
 import AppKit
 import SwiftUI
 import KinoPubKit
+import KinoPubUI
 
 enum WindowMetrics {
   static let minimum = CGSize(width: 900, height: 600)
@@ -16,49 +17,67 @@ enum WindowMetrics {
 
 @main
 struct KinoPubAppleClientApp: App {
-  
-  @StateObject var navigationState = NavigationState()
-  @StateObject var errorHandler = ErrorHandler()
-  @StateObject var authState = AuthState(
-    authService: AppContext.shared.authService,
-    accessTokenService: AppContext.shared.accessTokenService,
-    deviceService: AppContext.shared.deviceService)
-  @StateObject var networkMonitor = NetworkMonitor()
-  
-  @StateObject var windowSettings = WindowSettings()
-  @StateObject var appearanceSettings = AppearanceSettings()
+
+  @StateObject private var navigationState: NavigationState
+  @StateObject private var errorHandler: ErrorHandler
+  @StateObject private var authState: AuthState
+  @StateObject private var networkMonitor: NetworkMonitor
+  @StateObject private var sectionVisibility: SectionVisibilityStore
+  @StateObject private var windowSettings: WindowSettings
+  @StateObject private var appearanceSettings: AppearanceSettings
   @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
-  
+
+  /// Composition root: every service is created here once and injected into the view tree.
+  private let dependencies: AppDependencies
+
+  init() {
+    let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    let dependencies = isRunningTests ? AppDependencies.preview() : AppDependencies.make()
+    self.dependencies = dependencies
+    _navigationState = StateObject(wrappedValue: dependencies.navigationState)
+    _errorHandler = StateObject(wrappedValue: dependencies.errorHandler)
+    _authState = StateObject(wrappedValue: dependencies.authState)
+    _networkMonitor = StateObject(wrappedValue: dependencies.networkMonitor)
+    _appearanceSettings = StateObject(wrappedValue: dependencies.appearanceSettings)
+    _windowSettings = StateObject(wrappedValue: dependencies.windowSettings)
+    _sectionVisibility = StateObject(wrappedValue: dependencies.sectionVisibility)
+    delegate.imageCacheMaintenance = dependencies.imageCacheActions.purgeExpiredIfNeeded
+  }
+
   var body: some Scene {
     // A blank scene title falls back to the bundle name in AppKit. Use an invisible title so a
     // navigation destination without its own title never displays the default “KinoPub” label.
     WindowGroup("\u{200B}") {
       RootView()
-      // The app is dark-only; the color assets' "Any" (light) appearance is authored inconsistently
-      // (dark background but black text), so on a Light-mode Mac text/icons render invisible. Force
-      // dark so the assets always resolve their Dark variant.
+        // The app is dark-only; the color assets' "Any" (light) appearance is authored inconsistently
+        // (dark background but black text), so on a Light-mode Mac text/icons render invisible. Force
+        // dark so the assets always resolve their Dark variant.
         .preferredColorScheme(.dark)
-        .environment(\.appContext, AppContext.shared)
+        .environment(\.featureFactories, dependencies.featureFactories)
+        .environment(\.kinoImageLoader, dependencies.imageLoader)
+        .environment(
+          \.kinoRemoteVideoPlaybackEnabled,
+          dependencies.remoteVideoPlaybackEnabled)
+        .environment(\.appNotificationCenter, dependencies.notificationCenter)
         .environmentObject(navigationState)
         .environmentObject(authState)
         .environmentObject(errorHandler)
         .environmentObject(networkMonitor)
         .environmentObject(appearanceSettings)
-        .environmentObject(AppContext.shared.libraryState)
+        .environmentObject(sectionVisibility)
+        .environmentObject(dependencies.libraryState)
         .onAppear { windowSettings.updateWindowLevel() }
-      // Register this device's name once authorized, so it isn't listed as "unknown".
+        // Register this device's name once authorized, so it isn't listed as "unknown".
         .task(id: authState.userState) {
           if authState.userState == .authorized {
-            await AppContext.shared.deviceService.registerDeviceName()
-            // Advertise HEVC/4K so kino.pub serves HEVC + HDR10 streams to the native player.
-            await AppContext.shared.deviceService.syncCapabilities()
+            await dependencies.registerAuthorizedDevice()
           }
         }
-      // Ask once for permission to post download-complete notifications.
+        // Ask once for permission to post download-complete notifications.
         .task {
           // Hosted unit tests launch the app process; never prompt for system permissions there.
           guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
-          await AppContext.shared.downloadNotificationManager.requestPermission()
+          await dependencies.requestDownloadNotificationPermission()
         }
         .frame(
           minWidth: WindowMetrics.minimum.width,
@@ -73,11 +92,12 @@ struct KinoPubAppleClientApp: App {
       SidebarCommands()
       KinoPubCommands(navigationState: navigationState)
     }
-    
+
     Settings {
-      SettingsView()
+      SettingsView(imageCache: dependencies.imageCacheActions)
         .environmentObject(windowSettings)
         .environmentObject(appearanceSettings)
+        .environmentObject(sectionVisibility)
         .tint(appearanceSettings.accent.color)
         .accentColor(appearanceSettings.accent.color)
         .preferredColorScheme(.dark)
@@ -87,7 +107,7 @@ struct KinoPubAppleClientApp: App {
 
 private struct KinoPubCommands: Commands {
   @ObservedObject var navigationState: NavigationState
-  
+
   var body: some Commands {
     CommandMenu("Navigate") {
       Button("Home".localized) { navigationState.sidebarSelection = .new }

@@ -150,8 +150,35 @@ class DownloadedFilesDatabaseTests: XCTestCase {
     XCTAssertEqual(retrieved?.count, 1)
     XCTAssertEqual(retrieved?.first, keep)
     XCTAssertTrue(fileSaver.didRemoveFileCalled)
-    // Removing a download deletes the actual on-disk file (its localFileURL), not the remote URL.
-    XCTAssertEqual(fileSaver.removedFileURL, drop.localFileURL)
+    // Removing a download uses the database's injected file location, not a global documents path.
+    XCTAssertEqual(
+      fileSaver.removedFileURL,
+      fileSaver.getDocumentsDirectoryURL(forFilename: drop.localFilename))
+  }
+
+  func testInMemoryDatabaseRoundTripsWithoutFileSaver() {
+    let database = DownloadedFilesDatabase<TestMeta>(inMemoryFiles: [])
+    let info = makeFileInfo(filename: "memory.txt")
+
+    database.save(fileInfo: info)
+    XCTAssertEqual(database.readData(), [info])
+    XCTAssertEqual(
+      database.localFileURL(for: info),
+      URL(fileURLWithPath: "/in-memory/memory.txt"))
+
+    database.remove(fileInfo: info)
+    XCTAssertEqual(database.readData(), [])
+  }
+
+  func testInMemoryDatabaseUsesInjectedFileLocation() {
+    let info = makeFileInfo(filename: "memory.txt")
+    let database = DownloadedFilesDatabase<TestMeta>(
+      inMemoryFiles: [info],
+      fileLocation: fileSaver)
+
+    XCTAssertEqual(
+      database.localFileURL(for: info),
+      fileSaver.getDocumentsDirectoryURL(forFilename: info.localFilename))
   }
 
   func testReadData_WhenInvalidPlist_ReturnsNil() {

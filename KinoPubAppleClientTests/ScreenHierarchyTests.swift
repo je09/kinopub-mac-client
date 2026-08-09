@@ -1,9 +1,59 @@
 import XCTest
 import ViewInspector
+import KinoPubBackend
+import KinoPubDomain
 @testable import KinoPub
 
 @MainActor
 final class ScreenHierarchyTests: XCTestCase {
+  func testPreviewCompositionBuildsFeatureModelsWithoutLiveCapabilities() async throws {
+    let dependencies = AppDependencies.preview()
+    let features = dependencies.featureFactories
+
+    XCTAssertFalse(dependencies.notificationCenter === NotificationCenter.default)
+    XCTAssertEqual(dependencies.imageCacheActions.diskUsageBytes(), 0)
+    XCTAssertFalse(dependencies.remoteVideoPlaybackEnabled)
+
+    _ = features.auth.makeModel()
+    _ = features.browse.makeSearchModel()
+    _ = features.browse.makeHomeModel()
+    _ = features.browse.makeCatalog()
+    _ = features.browse.makeFilterModel(contentType: .movie, initialFilter: nil)
+    _ = features.browse.makeSportModel()
+    _ = features.browse.makeCollectionsModel()
+    _ = features.browse.makeCollectionDetailModel(Collection.mock())
+    _ = features.browse.makeWatchingModel(tab: .newEpisodes)
+    _ = features.library.makeBookmarksCatalog()
+    _ = features.library.makeBookmarkModel(Bookmark.mock())
+    _ = features.library.makeHistoryModel()
+    let summary = try XCTUnwrap(MediaSummary(
+      id: 1,
+      title: "Fixture",
+      year: 2026,
+      type: "movie",
+      cast: "",
+      director: "",
+      genres: [],
+      posters: PosterSet(small: "", medium: "")))
+    _ = features.library.makeBookmarkActionModel(item: summary)
+    _ = features.downloads.makeCatalog()
+    _ = features.downloads.makeStorageStore()
+    _ = features.profile.makeProfileModel()
+    _ = features.profile.makeDeviceSettingsModel()
+    _ = features.profile.makeDevicesModel()
+    _ = features.media.makeMediaItemModel(id: 1)
+    _ = features.media.makeCommentsStore(mediaID: 1)
+    let seasonJSON = Data(
+      #"{"id":1,"title":"Fixture","number":1,"watching":{"status":0},"episodes":[]}"#.utf8)
+    let season = try JSONDecoder().decode(Season.self, from: seasonJSON)
+    _ = features.media.makeSeasonModel(season)
+    _ = features.media.makePlayerManager(item: MediaItem.mock(), mode: .media)
+
+    let remoteURL = try XCTUnwrap(URL(string: "https://production.invalid/poster.jpg"))
+    let loadedImage = await dependencies.imageLoader.image(for: remoteURL)
+    XCTAssertNil(loadedImage)
+  }
+
   func testAuthLoadingHierarchyExposesScreenAndLoadingState() throws {
     let errorHandler = ErrorHandler()
     let model = makeAuthModel(errorHandler: errorHandler)
@@ -20,12 +70,17 @@ final class ScreenHierarchyTests: XCTestCase {
       accessTokenService: AccessTokenServiceMock(),
       deviceService: DeviceServiceMock()
     )
-    let view = HomeView(model: HomeModel(itemsService: VideoContentServiceMock(),
-                                         authState: authState,
-                                         errorHandler: errorHandler))
+    let view = HomeView(model: HomeModel(
+      itemsService: VideoContentServiceMock(),
+      localProgressStore: LocalWatchProgressStore(inMemoryWith: Date.init),
+      authState: authState,
+      errorHandler: errorHandler,
+      clock: .fixed(Date(timeIntervalSince1970: 1_700_000_000))))
       .environmentObject(NavigationState())
       .environmentObject(errorHandler)
       .environmentObject(authState)
+      .environmentObject(
+        SectionVisibilityStore(persistence: InMemorySectionVisibilityPersistence()))
     
     XCTAssertNoThrow(try view.inspect().find(text: "Popular Movies"))
     XCTAssertNoThrow(try view.inspect().find(text: "Popular Series"))
@@ -51,7 +106,9 @@ final class ScreenHierarchyTests: XCTestCase {
         accessTokenService: AccessTokenServiceMock(),
         deviceService: DeviceServiceMock()
       ),
-      errorHandler: errorHandler
+      errorHandler: errorHandler,
+      platform: .disabled,
+      pollingClock: .disabled(at: Date(timeIntervalSince1970: 1_700_000_000))
     )
   }
 }

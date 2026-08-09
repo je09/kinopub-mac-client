@@ -5,7 +5,6 @@
 //  Created by Kirill Kunst on 27.07.2023.
 //
 
-import AppKit
 import Foundation
 import SwiftUI
 import KinoPubBackend
@@ -20,14 +19,21 @@ struct AuthorizationPollingClock {
     now: Date.init,
     sleep: { try await Task.sleep(for: .seconds($0)) }
   )
+
+  static func disabled(at date: Date) -> AuthorizationPollingClock {
+    AuthorizationPollingClock(
+      now: { date },
+      sleep: { _ in throw CancellationError() })
+  }
 }
 
 @MainActor
 class AuthModel: ObservableObject {
   
-  private var authService: AuthorizationService
-  private var authState: AuthState
-  private var errorHandler: ErrorHandler
+  private let authService: AuthorizationService
+  private let authState: AuthState
+  private let errorHandler: ErrorHandler
+  private let platform: AuthorizationPlatformServices
   
   @Published var deviceCode: String = ""
   @Published var close: Bool = false
@@ -42,11 +48,13 @@ class AuthModel: ObservableObject {
     authService: AuthorizationService,
     authState: AuthState,
     errorHandler: ErrorHandler,
-    pollingClock: AuthorizationPollingClock = .continuous
+    platform: AuthorizationPlatformServices,
+    pollingClock: AuthorizationPollingClock
   ) {
     self.authService = authService
     self.authState = authState
     self.errorHandler = errorHandler
+    self.platform = platform
     self.pollingClock = pollingClock
   }
   
@@ -74,8 +82,7 @@ class AuthModel: ObservableObject {
   
   func copyCode() {
     guard !deviceCode.isEmpty else { return }
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(deviceCode, forType: .string)
+    platform.copyText(deviceCode)
   }
   
   /// Human-friendly activation page (host + path, without the scheme), e.g. "kino.pub/device".
@@ -92,7 +99,7 @@ class AuthModel: ObservableObject {
     
     Logger.app.debug("open activation url: \(url)")
     
-    NSWorkspace.shared.open(url)
+    platform.openURL(url)
   }
   
   private func startPolling(for response: VerificationResponse) {

@@ -136,6 +136,7 @@ final class AuthModelPollingTests: XCTestCase {
       authService: service,
       authState: authState,
       errorHandler: errorHandler,
+      platform: .disabled,
       pollingClock: clock
     )
     return Harness(model: model, authState: authState, errorHandler: errorHandler)

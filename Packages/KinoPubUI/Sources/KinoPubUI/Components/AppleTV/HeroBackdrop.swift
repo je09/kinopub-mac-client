@@ -10,6 +10,18 @@ import AppKit
 import AVFoundation
 import SwiftUI
 
+private struct RemoteVideoPlaybackEnabledKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
+public extension EnvironmentValues {
+  /// Remote AVPlayer construction is opt-in so previews and isolated view tests are network-proof.
+  var kinoRemoteVideoPlaybackEnabled: Bool {
+    get { self[RemoteVideoPlaybackEnabledKey.self] }
+    set { self[RemoteVideoPlaybackEnabledKey.self] = newValue }
+  }
+}
+
 public struct HeroBackdrop<Overlay: View>: View {
 
   private let imageURLs: [String]
@@ -23,6 +35,7 @@ public struct HeroBackdrop<Overlay: View>: View {
   private let overlay: Overlay
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.kinoRemoteVideoPlaybackEnabled) private var remoteVideoPlaybackEnabled
   @State private var imageIndex = 0
   @State private var isHoveringControls = false
   @State private var artworkScale: CGFloat = 1
@@ -142,7 +155,7 @@ public struct HeroBackdrop<Overlay: View>: View {
   }
 
   private var playableVideoURL: URL? {
-    guard !reduceMotion, let videoURL, !videoURL.isEmpty else { return nil }
+    guard remoteVideoPlaybackEnabled, !reduceMotion, let videoURL, !videoURL.isEmpty else { return nil }
     return URL(string: videoURL)
   }
 
@@ -172,9 +185,9 @@ public struct HeroBackdrop<Overlay: View>: View {
 
   @ViewBuilder
   private var carouselControls: some View {
-    if imageURLs.count > 1 || videoURL != nil {
+    if imageURLs.count > 1 || (remoteVideoPlaybackEnabled && videoURL != nil) {
       HStack(spacing: 10) {
-        if videoURL != nil, !reduceMotion {
+        if remoteVideoPlaybackEnabled, videoURL != nil, !reduceMotion {
           Button { videoPaused.toggle() } label: {
             Image(systemName: videoPaused ? "play.fill" : "pause.fill")
           }
@@ -241,6 +254,8 @@ public struct HeroBackdrop<Overlay: View>: View {
 
 /// A control-free, muted, looping video intended for a full-window cinematic backdrop.
 public struct CinematicBackdropVideo: View {
+  @Environment(\.kinoRemoteVideoPlaybackEnabled) private var remoteVideoPlaybackEnabled
+
   private let url: URL
   private let isPlaying: Bool
   private let onReady: () -> Void
@@ -251,8 +266,13 @@ public struct CinematicBackdropVideo: View {
     self.onReady = onReady
   }
 
+  @ViewBuilder
   public var body: some View {
-    LoopingBackdropVideo(url: url, isPlaying: isPlaying, onReady: onReady)
+    if remoteVideoPlaybackEnabled {
+      LoopingBackdropVideo(url: url, isPlaying: isPlaying, onReady: onReady)
+    } else {
+      Color.clear
+    }
   }
 }
 

@@ -69,9 +69,9 @@ enum WatchlistKind: String, CaseIterable, Identifiable {
 @MainActor
 class WatchingModel: ObservableObject {
   
-  private var authState: AuthState
-  private var errorHandler: ErrorHandler
-  private var contentService: VideoContentService
+  private let authState: AuthState
+  private let errorHandler: ErrorHandler
+  private let contentService: VideoContentService
   private var bag = Set<AnyCancellable>()
   private var loadGeneration = 0
   

@@ -14,7 +14,9 @@ import KinoPubKit
 
 struct SidebarView: View {
   
-  @Environment(\.appContext) var appContext
+  @Environment(\.featureFactories) private var injectedFeatures
+  @Environment(\.appNotificationCenter) private var notificationCenter
+  private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var errorHandler: ErrorHandler
   @EnvironmentObject var authState: AuthState
@@ -109,7 +111,7 @@ struct SidebarView: View {
       }
     }
     // Tapping a download notification selects the Downloads section.
-    .onReceive(NotificationCenter.default.publisher(for: .openDownloads)) { _ in
+    .onReceive(notificationCenter.publisher(for: .openDownloads)) { _ in
       navigationState.sidebarSelection = .downloads
     }
     .environmentObject(navigationState)
@@ -209,18 +211,15 @@ struct SidebarView: View {
   }
   
   var authSheet: some View {
-    AuthView(
-      model: AuthModel(
-        authService: appContext.authService,
-        authState: authState,
-        errorHandler: errorHandler))
+    AuthView(model: features.auth.makeModel())
   }
   
 }
 
 struct SideBarView_Previews: PreviewProvider {
   static var previews: some View {
-    SidebarView()
-      .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return SidebarView()
+      .appPreviewEnvironment(dependencies)
   }
 }

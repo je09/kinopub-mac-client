@@ -127,7 +127,12 @@
 		CCF3881E2A71885900242581 /* AuthorizationServiceImpl.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF3881D2A71885900242581 /* AuthorizationServiceImpl.swift */; };
 		CCF388212A718ADE00242581 /* VideoContentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388202A718ADE00242581 /* VideoContentService.swift */; };
 		CCF388252A718AF300242581 /* VideoContentServiceImpl.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388242A718AF300242581 /* VideoContentServiceImpl.swift */; };
-		CCF388282A718BB600242581 /* AppContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388272A718BB600242581 /* AppContext.swift */; };
+		CCF388282A718BB600242581 /* AppDependencies.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388272A718BB600242581 /* AppDependencies.swift */; };
+		B30000000000000000000101 /* PlatformServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000001 /* PlatformServices.swift */; };
+		B30000000000000000000102 /* FeatureFactories.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000002 /* FeatureFactories.swift */; };
+		B30000000000000000000103 /* RecentSearchRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000003 /* RecentSearchRepository.swift */; };
+		B30000000000000000000104 /* BookmarkActionModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000004 /* BookmarkActionModel.swift */; };
+		B30000000000000000000105 /* StorageBreakdownStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000005 /* StorageBreakdownStore.swift */; };
 		CCF3882B2A718E6300242581 /* Configuration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF3882A2A718E6300242581 /* Configuration.swift */; };
 		CCF3882F2A718EAA00242581 /* BundleConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF3882E2A718EAA00242581 /* BundleConfiguration.swift */; };
 		CCF388322A71C13900242581 /* MediaCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388312A71C13900242581 /* MediaCatalog.swift */; };
@@ -138,7 +143,6 @@
 		CCF388412A71C9CF00242581 /* AccessTokenServiceImpl.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388402A71C9CF00242581 /* AccessTokenServiceImpl.swift */; };
 		CCF388432A71CB3F00242581 /* AccessTokenPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388422A71CB3F00242581 /* AccessTokenPlugin.swift */; };
 		CCFBE1582A86BD91001CBEC1 /* Sidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCFBE1572A86BD91001CBEC1 /* Sidebar.swift */; };
-		CCFDF43E2A828B6B0035D8E0 /* Providers.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCFDF43D2A828B6B0035D8E0 /* Providers.swift */; };
 		DB63D35C0BF448DBBE343B62 /* LocalWatchProgressStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE2F22A1E0784EEEA12B9467 /* LocalWatchProgressStore.swift */; };
 		E9B23707EB014F078A5F0143 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A0D46F9D2449768FBBC265 /* HistoryView.swift */; };
 /* End PBXBuildFile section */
@@ -258,7 +262,12 @@
 		CCF3881D2A71885900242581 /* AuthorizationServiceImpl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthorizationServiceImpl.swift; sourceTree = "<group>"; };
 		CCF388202A718ADE00242581 /* VideoContentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoContentService.swift; sourceTree = "<group>"; };
 		CCF388242A718AF300242581 /* VideoContentServiceImpl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoContentServiceImpl.swift; sourceTree = "<group>"; };
-		CCF388272A718BB600242581 /* AppContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppContext.swift; sourceTree = "<group>"; };
+		CCF388272A718BB600242581 /* AppDependencies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDependencies.swift; sourceTree = "<group>"; };
+		B30000000000000000000001 /* PlatformServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformServices.swift; sourceTree = "<group>"; };
+		B30000000000000000000002 /* FeatureFactories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureFactories.swift; sourceTree = "<group>"; };
+		B30000000000000000000003 /* RecentSearchRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentSearchRepository.swift; sourceTree = "<group>"; };
+		B30000000000000000000004 /* BookmarkActionModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkActionModel.swift; sourceTree = "<group>"; };
+		B30000000000000000000005 /* StorageBreakdownStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageBreakdownStore.swift; sourceTree = "<group>"; };
 		CCF3882A2A718E6300242581 /* Configuration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Configuration.swift; sourceTree = "<group>"; };
 		CCF3882E2A718EAA00242581 /* BundleConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundleConfiguration.swift; sourceTree = "<group>"; };
 		CCF388302A718FED00242581 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -269,7 +278,6 @@
 		CCF388402A71C9CF00242581 /* AccessTokenServiceImpl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessTokenServiceImpl.swift; sourceTree = "<group>"; };
 		CCF388422A71CB3F00242581 /* AccessTokenPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessTokenPlugin.swift; sourceTree = "<group>"; };
 		CCFBE1572A86BD91001CBEC1 /* Sidebar.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Sidebar.swift; sourceTree = "<group>"; };
-		CCFDF43D2A828B6B0035D8E0 /* Providers.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Providers.swift; sourceTree = "<group>"; };
 		CD13911584DC413B9B356179 /* HistoryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryModel.swift; sourceTree = "<group>"; };
 		CE2F22A1E0784EEEA12B9467 /* LocalWatchProgressStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalWatchProgressStore.swift; path = KinoPubAppleClient/Services/LocalWatchProgress/LocalWatchProgressStore.swift; sourceTree = SOURCE_ROOT; };
 		D76E7607D577290118049B2C /* EPGService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EPGService.swift; sourceTree = "<group>"; };
@@ -438,7 +446,6 @@
 		CC44462F2A828B2F0017F499 /* Download */ = {
 			isa = PBXGroup;
 			children = (
-				CCFDF43D2A828B6B0035D8E0 /* Providers.swift */,
 				AAAAAAAA0000000000000012 /* SeasonDownloadManager.swift */,
 			);
 			path = Download;
@@ -535,6 +542,7 @@
 			isa = PBXGroup;
 			children = (
 				CC6025482AFE70F6003D8391 /* Models */,
+				B30000000000000000000005 /* StorageBreakdownStore.swift */,
 				CC78FC472A82CDF600C5BDFD /* DownloadsCatalog.swift */,
 				CC71E6FE2A6C069D004AFB3F /* DownloadsView.swift */,
 				CC78FC492A82D5D100C5BDFD /* DownloadedItemView.swift */,
@@ -823,7 +831,9 @@
 		CCF388262A718BAA00242581 /* Context */ = {
 			isa = PBXGroup;
 			children = (
-				CCF388272A718BB600242581 /* AppContext.swift */,
+				CCF388272A718BB600242581 /* AppDependencies.swift */,
+				B30000000000000000000002 /* FeatureFactories.swift */,
+				B30000000000000000000001 /* PlatformServices.swift */,
 			);
 			path = Context;
 			sourceTree = "<group>";
@@ -861,6 +871,8 @@
 			children = (
 				C3B23261BD364C4AB70324D7 /* SearchView.swift */,
 				666F16BFE884475FA5F41A69 /* SearchModel.swift */,
+				B30000000000000000000004 /* BookmarkActionModel.swift */,
+				B30000000000000000000003 /* RecentSearchRepository.swift */,
 			);
 			path = Search;
 			sourceTree = "<group>";
@@ -1018,7 +1030,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				CCF388282A718BB600242581 /* AppContext.swift in Sources */,
+				CCF388282A718BB600242581 /* AppDependencies.swift in Sources */,
+				B30000000000000000000101 /* PlatformServices.swift in Sources */,
+				B30000000000000000000102 /* FeatureFactories.swift in Sources */,
+				B30000000000000000000103 /* RecentSearchRepository.swift in Sources */,
+				B30000000000000000000104 /* BookmarkActionModel.swift in Sources */,
+				B30000000000000000000105 /* StorageBreakdownStore.swift in Sources */,
 				CCF388212A718ADE00242581 /* VideoContentService.swift in Sources */,
 				CCF3881A2A71882300242581 /* AuthorizationService.swift in Sources */,
 				CC09047F2A7BE95D00A71F53 /* AuthState.swift in Sources */,
@@ -1029,7 +1046,6 @@
 				CCF2ABB42AED39E0000448A8 /* WindowSettings.swift in Sources */,
 				CCF388252A718AF300242581 /* VideoContentServiceImpl.swift in Sources */,
 				CC0146352A78439600F858AF /* NavigationLinkProvider.swift in Sources */,
-				CCFDF43E2A828B6B0035D8E0 /* Providers.swift in Sources */,
 				AAAAAAAA0000000000000013 /* SeasonDownloadManager.swift in Sources */,
 				CCF388412A71C9CF00242581 /* AccessTokenServiceImpl.swift in Sources */,
 				CC71E7262A6DD643004AFB3F /* AppDelegate.swift in Sources */,

@@ -50,8 +50,13 @@ actor AccessTokenCredentialRefresher: CredentialRefreshing {
   private let accessTokenService: AccessTokenService
   private var inFlight: Task<Void, Error>?
 
-  init(baseURL: String, configuration: Configuration, accessTokenService: AccessTokenService) {
-    self.apiClient = APIClient(baseUrl: baseURL)
+  init(
+    baseURL: String,
+    configuration: Configuration,
+    accessTokenService: AccessTokenService,
+    session: URLSessionProtocol
+  ) {
+    self.apiClient = APIClient(baseUrl: baseURL, session: session)
     self.clientID = configuration.clientID
     self.clientSecret = configuration.clientSecret
     self.accessTokenService = accessTokenService

@@ -12,7 +12,6 @@ import KinoPubBackend
 import KinoPubKit
 import KinoPubUI
 import AVFoundation
-import MediaPlayer
 import CoreImage
 import KinoPubLogging
 import OSLog
@@ -127,7 +126,7 @@ class PlayerManager: ObservableObject {
   /// Signals the player route to pop after a movie or the final queued episode completes.
   @Published private(set) var shouldReturnToContent = false
   /// The HLS resolution cap shown by the in-player quality menu.
-  @Published private(set) var streamQuality: StreamQuality = .current
+  @Published private(set) var streamQuality: StreamQuality
   
   /// Whether the playing title is a 3D (stereoscopic) release, so the player offers 3D view modes.
   var is3D: Bool { FeatureFlags.threeDEnabled && (playItem as? MediaItem)?.type.lowercased() == "3d" }
@@ -143,15 +142,6 @@ class PlayerManager: ObservableObject {
   }
   /// Current 3D view mode (Off for non-3D titles).
   @Published var threeDMode: ThreeDMode = .off
-  
-  /// Last-used 3D view mode, persisted across launches and switched live in the player.
-  /// Defaults to Side-by-Side 2D — the common packing, shown
-  /// flat so it's watchable without glasses.
-  private static let threeDModeKey = "preferredThreeDMode"
-  static var preferredThreeDMode: ThreeDMode {
-    get { ThreeDMode(rawValue: UserDefaults.standard.string(forKey: threeDModeKey) ?? "") ?? .sbsMono }
-    set { UserDefaults.standard.set(newValue.rawValue, forKey: threeDModeKey) }
-  }
   
   lazy var player: AVPlayer = {
     guard let fileURL else { return AVPlayer() }
@@ -178,15 +168,23 @@ class PlayerManager: ObservableObject {
   
   private var playerTimeObserver: PlayerTimeObserver?
   private var playItem: any PlayableItem
-  private var watchMode: WatchMode
-  private var downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
+  private let watchMode: WatchMode
+  private let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
+  private let contentService: VideoContentService
+  private let localProgressStore: LocalWatchProgressStore
+  private let libraryState: MediaLibraryStore
   private var rateObservation: NSKeyValueObservation?
   private var seekObservation: NSKeyValueObservation?
   private var audioObservation: NSKeyValueObservation?
   private var failureObservation: NSKeyValueObservation?
   private var mediaSelectionObserver: NSObjectProtocol?
   private var endOfPlaybackObserver: NSObjectProtocol?
-  private var actionsService: UserActionsService
+  private let actionsService: UserActionsService
+  private let preferences: any UserPreferences
+  private let fileMetadata: any FileMetadataReading
+  private let playbackActivity: any PlaybackActivityCoordinating
+  private let remoteCommands: any PlayerRemoteCommandManaging
+  private let notificationCenter: NotificationCenter
   private let episodeQueue: [Episode]
   private var didHandlePlaybackEnd = false
   /// Recovery ladder for denied signed URLs: freshly minted HLS4 → HLS2 → one progressive file.
@@ -196,8 +194,6 @@ class PlayerManager: ObservableObject {
   private var playbackRecoveryAttempt = 0
   private var isRecoveringPlayback = false
   private var playbackRecoveryTask: Task<Void, Never>?
-  private var nextTrackCommandTarget: Any?
-  private var previousTrackCommandTarget: Any?
   
   /// Serial, coalescing queue for marktime calls. Independent detached requests can complete out of
   /// order, and an old tick used to read `playItem` after an episode switch. Snapshot every mark and
@@ -234,8 +230,11 @@ class PlayerManager: ObservableObject {
       // through to streaming instead of handing AVPlayer a missing file (the "crossed-out play" icon).
       let playURLs = Set(playItem.files.map { $0.url.http })
       let chosen = sameItem.first(where: { playURLs.contains($0.originalURL.absoluteString) }) ?? sameItem.first
-      if let chosen, FileManager.default.fileExists(atPath: chosen.localFileURL.path) {
-        return chosen.localFileURL
+      if let chosen {
+        let localURL = downloadedFilesDatabase.localFileURL(for: chosen)
+        if fileMetadata.fileExists(at: localURL) {
+          return localURL
+        }
       }
       // A 3D title needs a progressive (non-HLS) source: AVVideoComposition (the SBS/OU/anaglyph
       // reshaping) is ignored on HLS, so streaming via hls4 would just show the raw packed image.
@@ -269,26 +268,43 @@ class PlayerManager: ObservableObject {
     watchMode: WatchMode,
     downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
     actionsService: UserActionsService,
+    contentService: VideoContentService,
+    localProgressStore: LocalWatchProgressStore,
+    libraryState: MediaLibraryStore,
+    preferences: any UserPreferences,
+    fileMetadata: any FileMetadataReading,
+    playbackActivity: any PlaybackActivityCoordinating,
+    remoteCommands: any PlayerRemoteCommandManaging,
+    notificationCenter: NotificationCenter,
     episodeQueue: [Episode] = []
   ) {
     self.playItem = playItem
     self.watchMode = watchMode
     self.actionsService = actionsService
     self.downloadedFilesDatabase = downloadedFilesDatabase
+    self.contentService = contentService
+    self.localProgressStore = localProgressStore
+    self.libraryState = libraryState
+    self.preferences = preferences
+    self.fileMetadata = fileMetadata
+    self.playbackActivity = playbackActivity
+    self.remoteCommands = remoteCommands
+    self.notificationCenter = notificationCenter
     self.episodeQueue = episodeQueue
+    self.streamQuality = preferences.streamQuality
     // Release silent Home/detail previews before AVPlayer creates the real CDN session. Keeping a
     // trailer alive behind this route can consume the account's concurrent-stream allowance.
-    PreviewPlaybackCoordinator.shared.beginExclusivePlayback()
+    playbackActivity.beginExclusivePlayback()
     // A 3D title starts in the user's last-chosen mode (default: one eye as 2D, so it's watchable —
     // raw packed stereo would show a doubled image).
     if watchMode == .media, is3D {
-      threeDMode = PlayerManager.preferredThreeDMode
+      threeDMode = preferences.threeDMode
     }
     // Seed the resume point synchronously from the local store so the native "Continue" prompt can
     // appear the moment the player presents (no race with the async server fetch, which only
     // refines it). Covers the "open from Continue Watching" case that previously started at 0.
     if watchMode == .media,
-       let local = AppContext.shared.localProgressStore.entry(
+       let local = localProgressStore.entry(
         forId: playItem.metadata.id,
         season: playItem.metadata.season,
         episode: playItem.metadata.video),
@@ -336,7 +352,7 @@ class PlayerManager: ObservableObject {
     
     // Playing to the very end marks the title watched (see `markFinished`).
     if watchMode == .media {
-      endOfPlaybackObserver = NotificationCenter.default.addObserver(
+      endOfPlaybackObserver = notificationCenter.addObserver(
         forName: .AVPlayerItemDidPlayToEndTime, object: player.currentItem, queue: .main
       ) { [weak self] _ in
         Task { @MainActor in self?.playbackDidFinish() }
@@ -349,11 +365,12 @@ class PlayerManager: ObservableObject {
   deinit {
     watchMarkWorker?.cancel()
     playbackRecoveryTask?.cancel()
-    if let mediaSelectionObserver { NotificationCenter.default.removeObserver(mediaSelectionObserver) }
-    if let endOfPlaybackObserver { NotificationCenter.default.removeObserver(endOfPlaybackObserver) }
-    let commands = MPRemoteCommandCenter.shared()
-    if let nextTrackCommandTarget { commands.nextTrackCommand.removeTarget(nextTrackCommandTarget) }
-    if let previousTrackCommandTarget { commands.previousTrackCommand.removeTarget(previousTrackCommandTarget) }
+    if let mediaSelectionObserver { notificationCenter.removeObserver(mediaSelectionObserver) }
+    if let endOfPlaybackObserver { notificationCenter.removeObserver(endOfPlaybackObserver) }
+    MainActor.assumeIsolated {
+      remoteCommands.teardown()
+      playbackActivity.endExclusivePlayback()
+    }
   }
   
   // MARK: - Episode navigation
@@ -398,37 +415,26 @@ class PlayerManager: ObservableObject {
     else {
       hasNextEpisode = false
       hasPreviousEpisode = false
-      let commands = MPRemoteCommandCenter.shared()
-      commands.previousTrackCommand.isEnabled = false
-      commands.nextTrackCommand.isEnabled = false
+      remoteCommands.update(hasPrevious: false, hasNext: false)
       return
     }
     hasPreviousEpisode = index > 0
     hasNextEpisode = index + 1 < episodeQueue.count
-    let commands = MPRemoteCommandCenter.shared()
-    commands.previousTrackCommand.isEnabled = hasPreviousEpisode
-    commands.nextTrackCommand.isEnabled = hasNextEpisode
+    remoteCommands.update(hasPrevious: hasPreviousEpisode, hasNext: hasNextEpisode)
   }
   
   private func configureRemoteCommands() {
     guard !episodeQueue.isEmpty else { return }
-    let commands = MPRemoteCommandCenter.shared()
-    previousTrackCommandTarget = commands.previousTrackCommand.addTarget { [weak self] _ in
-      DispatchQueue.main.async { self?.playPreviousEpisode() }
-      return .success
-    }
-    nextTrackCommandTarget = commands.nextTrackCommand.addTarget { [weak self] _ in
-      DispatchQueue.main.async { self?.playNextEpisode() }
-      return .success
-    }
-    commands.previousTrackCommand.isEnabled = hasPreviousEpisode
-    commands.nextTrackCommand.isEnabled = hasNextEpisode
+    remoteCommands.configure(
+      onPrevious: { [weak self] in self?.playPreviousEpisode() },
+      onNext: { [weak self] in self?.playNextEpisode() })
+    remoteCommands.update(hasPrevious: hasPreviousEpisode, hasNext: hasNextEpisode)
   }
   
   /// Applies an HLS quality cap immediately and remembers it for later playback sessions.
   func setStreamQuality(_ quality: StreamQuality) {
     streamQuality = quality
-    UserDefaults.standard.set(quality.rawValue, forKey: StreamQuality.userDefaultsKey)
+    preferences.setStreamQuality(quality)
     guard watchMode == .media else { return }
     player.currentItem?.preferredMaximumResolution = quality.maxResolution ?? .zero
   }
@@ -439,7 +445,7 @@ class PlayerManager: ObservableObject {
     if watchMode == .media, let maxResolution = streamQuality.maxResolution {
       item.preferredMaximumResolution = maxResolution
     }
-    if let endOfPlaybackObserver { NotificationCenter.default.removeObserver(endOfPlaybackObserver) }
+    if let endOfPlaybackObserver { notificationCenter.removeObserver(endOfPlaybackObserver) }
     didHandlePlaybackEnd = false
     player.replaceCurrentItem(with: item)
     failureObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
@@ -457,7 +463,7 @@ class PlayerManager: ObservableObject {
       }
     }
     observeMediaSelection(on: item)
-    endOfPlaybackObserver = NotificationCenter.default.addObserver(
+    endOfPlaybackObserver = notificationCenter.addObserver(
       forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main
     ) { [weak self] _ in
       Task { @MainActor in self?.playbackDidFinish() }
@@ -471,7 +477,7 @@ class PlayerManager: ObservableObject {
     playbackRecoveryTask?.cancel()
     playbackRecoveryTask = nil
     player.pause()
-    PreviewPlaybackCoordinator.shared.endExclusivePlayback()
+    playbackActivity.endExclusivePlayback()
   }
   
   private func reportPlaybackFailure(_ item: AVPlayerItem) {
@@ -530,7 +536,7 @@ class PlayerManager: ObservableObject {
       try await Task.sleep(for: .seconds(delays[min(playbackRecoveryAttempt, delays.count - 1)]))
       if refreshedFiles == nil {
         let mediaID = (playItem as? MediaItem)?.videos?.first?.id ?? playItem.id
-        let links = try await AppContext.shared.contentService.fetchMediaLinks(mediaID: mediaID)
+        let links = try await contentService.fetchMediaLinks(mediaID: mediaID)
         guard !links.files.isEmpty else { throw PlaybackRefreshError.missingFiles }
         refreshedFiles = links.files
       }
@@ -551,7 +557,7 @@ class PlayerManager: ObservableObject {
         remoteStreamSource = .progressive
       }
       
-      let link = try await AppContext.shared.contentService
+      let link = try await contentService
         .fetchMediaVideoLink(file: rawPath, type: streamType)
       guard let freshURL = URL(string: link.url), !link.url.isEmpty else {
         throw PlaybackRefreshError.missingURL
@@ -610,7 +616,7 @@ class PlayerManager: ObservableObject {
     else { return }
     
     let options = group.options
-    let preference = AppContext.shared.libraryState.audioPreference(itemId: playItem.metadata.id)
+    let preference = libraryState.audioPreference(itemId: playItem.metadata.id)
     let desired: AVMediaSelectionOption?
     if let preference {
       desired =
@@ -641,7 +647,7 @@ class PlayerManager: ObservableObject {
           let group = try? await item.asset.loadMediaSelectionGroup(for: .legible)
     else { return }
     
-    let preference = AppContext.shared.libraryState.subtitlePreference(itemId: playItem.metadata.id)
+    let preference = libraryState.subtitlePreference(itemId: playItem.metadata.id)
     let desired: AVMediaSelectionOption?
     if let preference {
       if preference.isEnabled {
@@ -673,11 +679,11 @@ class PlayerManager: ObservableObject {
   
   private func observeMediaSelection(on item: AVPlayerItem?) {
     if let mediaSelectionObserver {
-      NotificationCenter.default.removeObserver(mediaSelectionObserver)
+      notificationCenter.removeObserver(mediaSelectionObserver)
       self.mediaSelectionObserver = nil
     }
     guard watchMode == .media, let item else { return }
-    mediaSelectionObserver = NotificationCenter.default.addObserver(
+    mediaSelectionObserver = notificationCenter.addObserver(
       forName: AVPlayerItem.mediaSelectionDidChangeNotification,
       object: item,
       queue: .main
@@ -706,7 +712,7 @@ class PlayerManager: ObservableObject {
       displayName: selected.displayName,
       languageTag: selected.extendedLanguageTag,
       index: index)
-    AppContext.shared.libraryState.setAudioPreference(itemId: playItem.metadata.id, preference)
+    libraryState.setAudioPreference(itemId: playItem.metadata.id, preference)
   }
   
   /// Remember the selected subtitle immediately; nil is a meaningful explicit Off selection.
@@ -727,7 +733,7 @@ class PlayerManager: ObservableObject {
     } else {
       preference = .init(isEnabled: false, displayName: nil, languageTag: nil, index: nil)
     }
-    AppContext.shared.libraryState.setSubtitlePreference(itemId: playItem.metadata.id, preference)
+    libraryState.setSubtitlePreference(itemId: playItem.metadata.id, preference)
   }
   
   // MARK: - Watch marks
@@ -737,7 +743,7 @@ class PlayerManager: ObservableObject {
     // started, independent of the backend (skips live/trailers via the non-finite duration).
     if watchMode == .media {
       let duration = player.currentItem?.duration.seconds ?? 0
-      AppContext.shared.localProgressStore.recordProgress(
+      localProgressStore.recordProgress(
         mediaId: playItem.metadata.id,
         position: time,
         duration: duration,
@@ -763,7 +769,7 @@ class PlayerManager: ObservableObject {
     let duration = player.currentItem?.duration.seconds ?? 0
     guard duration.isFinite, duration > 0 else { return }
     let metadata = playItem.metadata
-    AppContext.shared.localProgressStore.clear(id: metadata.id)
+    localProgressStore.clear(id: metadata.id)
     enqueueWatchMark(
       .init(
         id: metadata.id,
@@ -822,7 +828,7 @@ class PlayerManager: ObservableObject {
     // Fall back to the local resume point: a movie/episode watched in-app records its position
     // locally on every tick, so it resumes even when the server mark lags or the fetch fails.
     let localContinueTime =
-    AppContext.shared.localProgressStore
+    localProgressStore
       .entry(forId: playItem.metadata.id, season: playItem.metadata.season, episode: playItem.metadata.video)?
       .position ?? 0
     
@@ -866,7 +872,7 @@ class PlayerManager: ObservableObject {
   /// Switch the 3D rendering live (rebuilds the per-frame composition on the current item).
   func setThreeDMode(_ mode: ThreeDMode) {
     threeDMode = mode
-    PlayerManager.preferredThreeDMode = mode
+    preferences.setThreeDMode(mode)
     guard let item = player.currentItem else { return }
     item.videoComposition = ThreeDVideoComposition.make(for: item.asset, mode: mode)
   }

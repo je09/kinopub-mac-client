@@ -13,12 +13,9 @@ struct ProfileView: View {
   
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var errorHandler: ErrorHandler
-  @Environment(\.appContext) var appContext
+  @Environment(\.featureFactories) private var injectedFeatures
+  private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   @StateObject private var model: ProfileModel
-  @AppStorage("selectedLanguage") private var selectedLanguage: String =
-  (Locale.current.language.languageCode?.identifier ?? "en")
-  /// Caps streaming quality; read by PlayerManager when building the AVPlayerItem.
-  @AppStorage(StreamQuality.userDefaultsKey) private var streamQuality: StreamQuality = .auto
   
   @State private var showLogoutAlert: Bool = false
   @State private var showStorage: Bool = false
@@ -78,16 +75,10 @@ struct ProfileView: View {
               SectionsSettingsView()
             }
             NavigationLink("Device settings".localized) {
-              DeviceSettingsView(
-                model: DeviceSettingsModel(
-                  deviceService: appContext.deviceService,
-                  errorHandler: errorHandler))
+              DeviceSettingsView(model: features.profile.makeDeviceSettingsModel())
             }
             NavigationLink("Devices".localized) {
-              DevicesView(
-                model: DevicesListModel(
-                  deviceService: appContext.deviceService,
-                  errorHandler: errorHandler))
+              DevicesView(model: features.profile.makeDevicesModel())
             }
           }
           
@@ -129,7 +120,7 @@ struct ProfileView: View {
       if done { dismiss() }
     }
     .sheet(isPresented: $showStorage) {
-      StorageBreakdownView()
+      StorageBreakdownView(store: features.downloads.makeStorageStore())
     }
     .alert("Are you sure?", isPresented: $showLogoutAlert) {
       Button("Logout", role: .destructive) { model.logout() }
@@ -140,7 +131,7 @@ struct ProfileView: View {
         title: Text("Restarting the app"),
         message: Text("The app will restart to apply the language change."),
         primaryButton: .default(Text("OK")) {
-          exit(0)
+          model.restartApplication()
         },
         secondaryButton: .cancel()
       )
@@ -204,7 +195,12 @@ struct ProfileView: View {
       HStack {
         Text("Maximum Quality".localized).foregroundStyle(Color.KinoPub.text)
         Spacer()
-        Picker("", selection: $streamQuality) {
+        Picker(
+          "",
+          selection: Binding(
+            get: { model.streamQuality },
+            set: { model.changeStreamQuality(to: $0) })
+        ) {
           ForEach(StreamQuality.allCases) { quality in
             Text(quality.title).tag(quality)
           }
@@ -220,14 +216,14 @@ struct ProfileView: View {
       HStack {
         Text("Select Language".localized).foregroundStyle(Color.KinoPub.text)
         Spacer()
-        Picker("", selection: $selectedLanguage) {
+        Picker("", selection: $model.selectedLanguage) {
           ForEach(model.availableLanguages.keys.sorted(), id: \.self) { key in
             Text(model.availableLanguages[key, default: key]).tag(key)
           }
         }
         .labelsHidden()
         .pickerStyle(MenuPickerStyle())
-        .onChange(of: selectedLanguage) { newLanguage in
+        .onChange(of: model.selectedLanguage) { newLanguage in
           model.changeLanguage(to: newLanguage)
         }
       }
@@ -237,15 +233,8 @@ struct ProfileView: View {
 
 struct ProfileView_Previews: PreviewProvider {
   static var previews: some View {
-    ProfileView(
-      model: ProfileModel(
-        userService: UserServiceMock(),
-        errorHandler: ErrorHandler(),
-        authState: AuthState(
-          authService: AuthorizationServiceMock(),
-          accessTokenService: AccessTokenServiceMock(),
-          deviceService: DeviceServiceMock()))
-    )
-    .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return ProfileView(model: dependencies.featureFactories.profile.makeProfileModel())
+      .appPreviewEnvironment(dependencies)
   }
 }

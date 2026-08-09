@@ -11,8 +11,14 @@ import KinoPubUI
 struct SettingsView: View {
   @EnvironmentObject private var windowSettings: WindowSettings
   @EnvironmentObject private var appearance: AppearanceSettings
-  @State private var cacheSize = ImageCache.shared.formattedDiskUsage()
-  
+  @State private var cacheBytes = 0
+
+  private let imageCache: ImageCacheActions
+
+  init(imageCache: ImageCacheActions) {
+    self.imageCache = imageCache
+  }
+
   var body: some View {
     TabView {
       appearanceSettings
@@ -26,6 +32,7 @@ struct SettingsView: View {
     }
     .padding(20)
     .frame(width: 520, height: 390)
+    .onAppear { refreshCacheUsage() }
   }
   
   private var appearanceSettings: some View {
@@ -120,17 +127,25 @@ struct SettingsView: View {
   private var storageSettings: some View {
     Form {
       Section {
-        LabeledContent("Image cache".localized, value: cacheSize)
+        LabeledContent(
+          "Image cache".localized,
+          value: ByteCountFormatter.string(
+            fromByteCount: Int64(cacheBytes),
+            countStyle: .file))
         HStack {
           Spacer()
           Button("Clear image cache".localized) {
-            ImageCache.shared.clear()
-            cacheSize = ImageCache.shared.formattedDiskUsage()
+            imageCache.clear()
+            refreshCacheUsage()
           }
-          .disabled(ImageCache.shared.diskUsageBytes() == 0)
+          .disabled(cacheBytes == 0)
         }
       }
     }
     .formStyle(.grouped)
+  }
+
+  private func refreshCacheUsage() {
+    cacheBytes = imageCache.diskUsageBytes()
   }
 }

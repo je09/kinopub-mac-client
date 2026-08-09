@@ -16,7 +16,8 @@ struct MediaItemView: View {
   @EnvironmentObject var errorHandler: ErrorHandler
   @EnvironmentObject private var navigationState: NavigationState
   @EnvironmentObject private var libraryState: MediaLibraryStore
-  @Environment(\.appContext) private var appContext
+  @Environment(\.featureFactories) private var injectedFeatures
+  private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @StateObject private var itemModel: MediaItemModel
   
@@ -30,8 +31,7 @@ struct MediaItemView: View {
   @State private var stillSelection: StillSelection?
   @State private var showCreateFolder: Bool = false
   @State private var newFolderName: String = ""
-  /// Preferred 3D view mode (shared with the player via UserDefaults). Picked here for 3D titles.
-  @AppStorage("preferredThreeDMode") private var threeDModeRaw: String = ThreeDMode.sbsMono.rawValue
+  /// Preferred 3D view mode is owned by the injected preferences adapter in `MediaItemModel`.
   /// Person picked in the Cast & Crew modal — pushed onto this page's stack after the modal closes.
   @State private var pendingPersonRoute: Route?
   @State private var showPerson: Bool = false
@@ -115,10 +115,7 @@ struct MediaItemView: View {
     .preference(key: WindowHeroMediaPreferenceKey.self, value: windowBackdropMedia)
     .sheet(isPresented: $showComments) {
       CommentsView(
-        store: CommentsStore(
-          mediaID: mediaItem.id,
-          repository: appContext.commentsRepository
-        )
+        store: features.media.makeCommentsStore(mediaID: mediaItem.id)
       )
     }
     .sheet(
@@ -174,7 +171,7 @@ struct MediaItemView: View {
     // Cache artwork/title locally so a started title can resume in Continue Watching.
     .onChange(of: itemModel.itemLoaded) { loaded in
       if loaded {
-        appContext.localProgressStore.cacheItem(itemModel.mediaItem)
+        itemModel.cacheLoadedItem()
       }
     }
     .handleError(state: $errorHandler.state)
@@ -349,9 +346,9 @@ struct MediaItemView: View {
     Menu {
       ForEach(ThreeDMode.allCases) { mode in
         Button {
-          threeDModeRaw = mode.rawValue
+          itemModel.setPreferredThreeDMode(mode)
         } label: {
-          if threeDModeRaw == mode.rawValue {
+          if itemModel.preferredThreeDMode == mode {
             Label(mode.title.localized, systemImage: "checkmark")
           } else {
             Text(mode.title.localized)
@@ -2005,23 +2002,13 @@ enum KinopoiskText {
 }
 
 struct MediaItemView_Previews: PreviewProvider {
-  struct Preview: View {
-    var body: some View {
-      MediaItemView(
-        model: MediaItemModel(
-          mediaItemId: MediaItem.mock().id,
-          itemsService: VideoContentServiceMock(),
-          downloadManager: DownloadManager<DownloadMeta>(
-            fileSaver: FileSaver(),
-            database: DownloadedFilesDatabase<DownloadMeta>(fileSaver: FileSaver())),
-          linkProvider: RouteLinkProvider(),
-          errorHandler: ErrorHandler()))
-    }
-  }
   static var previews: some View {
-    NavigationStack {
-      Preview()
+    let dependencies = AppDependencies.preview()
+    return NavigationStack {
+      MediaItemView(
+        model: dependencies.featureFactories.media.makeMediaItemModel(
+          id: MediaItem.mock().id))
     }
-    .appPreviewEnvironment()
+    .appPreviewEnvironment(dependencies)
   }
 }

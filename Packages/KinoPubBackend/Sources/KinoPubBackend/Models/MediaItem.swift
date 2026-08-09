@@ -155,12 +155,12 @@ public extension MediaItem {
 
 public extension MediaItem {
 
-  var downloadableURL: URL {
-    URL(string: videos?.last?.files.first?.url.http ?? "")!
+  var downloadableURL: URL? {
+    videos?.last?.files.first.map(\.url.http).flatMap(URL.init(string:))
   }
-  
-  var watchableURL: URL {
-    URL(string: videos?.first?.files.first?.url.hls4 ?? "")!
+
+  var watchableURL: URL? {
+    videos?.first?.files.first.map(\.url.hls4).flatMap(URL.init(string:))
   }
   
 }

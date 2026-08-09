@@ -30,22 +30,14 @@ enum SearchScope: String, CaseIterable, Identifiable {
   }
 }
 
-/// A recently opened search result, shown as a card in the "Recent" section.
-struct RecentSearchItem: Codable, Identifiable, Hashable {
-  let id: Int
-  let title: String
-  let subtitle: String
-  let poster: String
-}
-
 @MainActor
 class SearchModel: ObservableObject {
 
-  private static let recentSearchesKey = "recentSearchItems"
   private static let recentSearchesLimit = 12
 
-  private var errorHandler: ErrorHandler
+  private let errorHandler: ErrorHandler
   private let repository: any SearchRepository
+  private let recentsRepository: any RecentSearchRepository
   private var bag = Set<AnyCancellable>()
 
   @Published public var query: String = ""
@@ -166,10 +158,15 @@ class SearchModel: ObservableObject {
   private var searchTask: Task<Void, Never>?
   private var isLoadingMore = false
 
-  init(repository: any SearchRepository, errorHandler: ErrorHandler) {
+  init(
+    repository: any SearchRepository,
+    recentsRepository: any RecentSearchRepository,
+    errorHandler: ErrorHandler
+  ) {
     self.repository = repository
+    self.recentsRepository = recentsRepository
     self.errorHandler = errorHandler
-    self.recentItems = Self.loadRecentItems()
+    self.recentItems = recentsRepository.load()
     subscribe()
   }
 
@@ -333,22 +330,11 @@ class SearchModel: ObservableObject {
 
   func clearRecents() {
     recentItems = []
-    UserDefaults.standard.removeObject(forKey: Self.recentSearchesKey)
+    recentsRepository.clear()
   }
 
   private func persistRecents() {
-    if let data = try? JSONEncoder().encode(recentItems) {
-      UserDefaults.standard.set(data, forKey: Self.recentSearchesKey)
-    }
-  }
-
-  private static func loadRecentItems() -> [RecentSearchItem] {
-    guard let data = UserDefaults.standard.data(forKey: recentSearchesKey),
-          let items = try? JSONDecoder().decode([RecentSearchItem].self, from: data)
-    else {
-      return []
-    }
-    return items
+    recentsRepository.save(recentItems)
   }
 
   // MARK: - Browse / genres

@@ -14,9 +14,10 @@ import Combine
 @MainActor
 class MediaCatalog: ObservableObject {
   
-  private var authState: AuthState
-  private var errorHandler: ErrorHandler
-  private var itemsService: VideoContentService
+  private let authState: AuthState
+  private let errorHandler: ErrorHandler
+  private let itemsService: VideoContentService
+  private let clock: AppClock
   private var bag = Set<AnyCancellable>()
   private var loadGeneration = 0
   private var pagesInFlight = Set<String>()
@@ -48,6 +49,7 @@ class MediaCatalog: ObservableObject {
     itemsService: VideoContentService,
     authState: AuthState,
     errorHandler: ErrorHandler,
+    clock: AppClock,
     contentType: MediaType = .movie,
     shortcut: MediaShortcut = .hot,
     filter: MediaItemsFilter? = nil
@@ -55,6 +57,7 @@ class MediaCatalog: ObservableObject {
     self.itemsService = itemsService
     self.authState = authState
     self.errorHandler = errorHandler
+    self.clock = clock
     self.contentType = filter?.contentType ?? contentType
     self.shortcut = shortcut
     self.activeFilter = filter
@@ -105,7 +108,7 @@ class MediaCatalog: ObservableObject {
       let data = try await itemsService.filter(filter: f, page: page, forceRefresh: forceRefresh)
       // Apply the facets the mobile API ignores (rating/HD/4K/AC3/period) on the results, so the
       // in-app filter matches the website (see MediaItemsFilter.clientSideMatches).
-      let now = Date().timeIntervalSince1970
+      let now = clock.now().timeIntervalSince1970
       let incoming = f.hasClientSideFacets ? data.items.filter { f.clientSideMatches($0, now: now) } : data.items
       guard generation == loadGeneration else { return }
       handleData(items: incoming, pagination: data.pagination)

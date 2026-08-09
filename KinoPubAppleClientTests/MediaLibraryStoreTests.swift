@@ -72,7 +72,8 @@ final class MediaLibraryStoreTests: XCTestCase {
       downloadedFilesDatabase: database,
       progressStore: LocalWatchProgressStore(fileURL: directory.appendingPathComponent("progress.json")),
       actionsService: UserActionsServiceStub(),
-      fileURL: directory.appendingPathComponent("library.json")
+      persistence: .file(directory.appendingPathComponent("library.json")),
+      fileMetadata: SystemFileMetadataReader()
     )
   }
 }

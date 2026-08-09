@@ -120,7 +120,7 @@ class FilterModel: ObservableObject {
   /// (you can't switch type from inside a section — that was the bug).
   let contentType: MediaType
   
-  private let filterDataService: VideoContentService?
+  private let filterDataService: VideoContentService
   
   @Published var genres: [MediaGenre] = []
   @Published var countries: [Country] = []
@@ -155,7 +155,7 @@ class FilterModel: ObservableObject {
   
   init(
     contentType: MediaType = .movie,
-    filterDataService: VideoContentService? = nil,
+    filterDataService: VideoContentService,
     initialFilter: MediaItemsFilter? = nil
   ) {
     self.contentType = contentType
@@ -191,7 +191,6 @@ class FilterModel: ObservableObject {
   
   /// Loads genres (scoped to the section type) and countries for the pickers.
   func loadOptions() async {
-    guard let filterDataService else { return }
     do {
       genres = try await filterDataService.fetchGenres(type: contentType)
     } catch {

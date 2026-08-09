@@ -13,6 +13,25 @@ import KinoPubKit
 import OSLog
 import KinoPubLogging
 
+@MainActor
+protocol DownloadNotifying: AnyObject {
+  func requestPermission() async -> Bool
+  func notifyFinished(title: String, identifier: String)
+  func notifyFailed(title: String, identifier: String)
+  func notifySeasonFinished(title: String, identifier: String)
+}
+
+extension DownloadNotificationManager: DownloadNotifying {}
+
+@MainActor
+final class NoopDownloadNotifications: DownloadNotifying {
+  func requestPermission() async -> Bool { false }
+  func notifyFinished(title: String, identifier: String) {}
+  func notifyFailed(title: String, identifier: String) {}
+  func notifySeasonFinished(title: String, identifier: String) {}
+}
+
+@MainActor
 final class SeasonDownloadManager: ObservableObject {
   
   /// In-progress (or just-finished) bulk season download.
@@ -31,9 +50,9 @@ final class SeasonDownloadManager: ObservableObject {
   @Published private(set) var groups: [String: Group] = [:]
   
   private let downloadManager: DownloadManager<DownloadMeta>
-  private let notifications: DownloadNotificationManager
+  private let notifications: any DownloadNotifying
   
-  init(downloadManager: DownloadManager<DownloadMeta>, notifications: DownloadNotificationManager) {
+  init(downloadManager: DownloadManager<DownloadMeta>, notifications: any DownloadNotifying) {
     self.downloadManager = downloadManager
     self.notifications = notifications
   }

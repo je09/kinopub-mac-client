@@ -26,10 +26,6 @@ public struct LocalWatchEntry: Codable, Identifiable {
   public var finished: Bool { watch.isFinished }
 }
 
-protocol LocalWatchProgressProvider {
-  var localProgressStore: LocalWatchProgressStore { get }
-}
-
 /// Thread-safe, file-backed store of local resume points.
 final class LocalWatchProgressStore {
   
@@ -37,7 +33,7 @@ final class LocalWatchProgressStore {
   /// `WatchProgress` floor, so the local store and the classifier never disagree.
   static let minimumSeconds: Double = WatchProgress.startedSeconds
   
-  private let fileURL: URL
+  private let fileURL: URL?
   private let now: () -> Date
   private let lock = NSLock()
   /// In-memory snapshots of items the user has opened this session (so episode playback,
@@ -45,11 +41,16 @@ final class LocalWatchProgressStore {
   private var snapshots: [Int: MediaItem] = [:]
   private var entries: [Int: LocalWatchEntry] = [:]
   
-  init(fileURL: URL? = nil, now: @escaping () -> Date = Date.init) {
-    let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    self.fileURL = fileURL ?? directory.appendingPathComponent("local_watch_progress.json")
+  init(fileURL: URL, now: @escaping () -> Date = Date.init) {
+    self.fileURL = fileURL
     self.now = now
     load()
+  }
+
+  /// Side-effect-free store for previews and feature tests.
+  init(inMemoryWith now: @escaping () -> Date = Date.init) {
+    self.fileURL = nil
+    self.now = now
   }
   
   /// Remember the artwork/title for an item the user is browsing (cheap, in-memory only).
@@ -104,7 +105,8 @@ final class LocalWatchProgressStore {
   // MARK: - Persistence
   
   private func load() {
-    guard let data = try? Data(contentsOf: fileURL),
+    guard let fileURL,
+          let data = try? Data(contentsOf: fileURL),
           let decoded = try? JSONDecoder().decode([LocalWatchEntry].self, from: data)
     else { return }
     entries = Dictionary(decoded.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -112,7 +114,9 @@ final class LocalWatchProgressStore {
   
   /// Must be called with `lock` held.
   private func persist() {
-    guard let data = try? JSONEncoder().encode(Array(entries.values)) else { return }
+    guard let fileURL,
+          let data = try? JSONEncoder().encode(Array(entries.values))
+    else { return }
     try? data.write(to: fileURL, options: .atomic)
   }
 }
