@@ -7,6 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E60000000000000000000001 /* PlaybackSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60000000000000000000011 /* PlaybackSession.swift */; };
+		E60000000000000000000002 /* WatchProgressSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60000000000000000000012 /* WatchProgressSync.swift */; };
+		E60000000000000000000003 /* PlaybackSourceRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60000000000000000000013 /* PlaybackSourceRepository.swift */; };
+		E60000000000000000000004 /* MediaPreferenceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60000000000000000000014 /* MediaPreferenceStore.swift */; };
+		E60000000000000000000005 /* AVPlayerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60000000000000000000015 /* AVPlayerController.swift */; };
+		E60000000000000000000006 /* ThreeDVideoComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60000000000000000000016 /* ThreeDVideoComposition.swift */; };
+		E60000000000000000000007 /* PlaybackInfrastructureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60000000000000000000017 /* PlaybackInfrastructureTests.swift */; };
 		BBBBBBBB0000000000010003 /* MacNativePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000000003 /* MacNativePlayer.swift */; };
 		BBBBBBBB0000000000030002 /* StorageUsageRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000020002 /* StorageUsageRepositoryTests.swift */; };
 		BBBBBBBB0000000000030001 /* MediaDetailHierarchyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000020001 /* MediaDetailHierarchyTests.swift */; };
@@ -169,6 +176,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		E60000000000000000000011 /* PlaybackSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackSession.swift; sourceTree = "<group>"; };
+		E60000000000000000000012 /* WatchProgressSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchProgressSync.swift; sourceTree = "<group>"; };
+		E60000000000000000000013 /* PlaybackSourceRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackSourceRepository.swift; sourceTree = "<group>"; };
+		E60000000000000000000014 /* MediaPreferenceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPreferenceStore.swift; sourceTree = "<group>"; };
+		E60000000000000000000015 /* AVPlayerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVPlayerController.swift; sourceTree = "<group>"; };
+		E60000000000000000000016 /* ThreeDVideoComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreeDVideoComposition.swift; sourceTree = "<group>"; };
+		E60000000000000000000017 /* PlaybackInfrastructureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackInfrastructureTests.swift; sourceTree = "<group>"; };
 		BBBBBBBB0000000000000003 /* MacNativePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacNativePlayer.swift; sourceTree = "<group>"; };
 		BBBBBBBB0000000000020002 /* StorageUsageRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageUsageRepositoryTests.swift; sourceTree = "<group>"; };
 		BBBBBBBB0000000000020001 /* MediaDetailHierarchyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaDetailHierarchyTests.swift; sourceTree = "<group>"; };
@@ -657,6 +671,7 @@
 				D00000000000000000000019 /* LibraryRepositoryTests.swift */,
 				D00000000000000000000016 /* SearchModelTests.swift */,
 				D00000000000000000000017 /* PlayerWatchMarkTests.swift */,
+				E60000000000000000000017 /* PlaybackInfrastructureTests.swift */,
 				D00000000000000000000018 /* FixtureContractTests.swift */,
 				D00000000000000000000051 /* AccessibilityContractTests.swift */,
 				F00000000000000000000011 /* ScreenHierarchyTests.swift */,
@@ -840,6 +855,12 @@
 		CCF388162A71817300242581 /* Player */ = {
 			isa = PBXGroup;
 			children = (
+				E60000000000000000000011 /* PlaybackSession.swift */,
+				E60000000000000000000012 /* WatchProgressSync.swift */,
+				E60000000000000000000013 /* PlaybackSourceRepository.swift */,
+				E60000000000000000000014 /* MediaPreferenceStore.swift */,
+				E60000000000000000000015 /* AVPlayerController.swift */,
+				E60000000000000000000016 /* ThreeDVideoComposition.swift */,
 				BBBBBBBB0000000000000003 /* MacNativePlayer.swift */,
 				CC0904802A7C34D200A71F53 /* PlayerView.swift */,
 				CC0904822A7C353200A71F53 /* PlayerManager.swift */,
@@ -1084,6 +1105,7 @@
 				D0000000000000000000000A /* LibraryRepositoryTests.swift in Sources */,
 				D00000000000000000000007 /* SearchModelTests.swift in Sources */,
 				D00000000000000000000008 /* PlayerWatchMarkTests.swift in Sources */,
+				E60000000000000000000007 /* PlaybackInfrastructureTests.swift in Sources */,
 				D00000000000000000000009 /* FixtureContractTests.swift in Sources */,
 				D00000000000000000000050 /* AccessibilityContractTests.swift in Sources */,
 				F00000000000000000000010 /* ScreenHierarchyTests.swift in Sources */,
@@ -1210,6 +1232,12 @@
 				CC8203022A86BB0F0041079A /* SidebarView.swift in Sources */,
 				CC2C35DF2AFD6722009B8CF1 /* SeasonItemView.swift in Sources */,
 				CC0904832A7C353200A71F53 /* PlayerManager.swift in Sources */,
+				E60000000000000000000001 /* PlaybackSession.swift in Sources */,
+				E60000000000000000000002 /* WatchProgressSync.swift in Sources */,
+				E60000000000000000000003 /* PlaybackSourceRepository.swift in Sources */,
+				E60000000000000000000004 /* MediaPreferenceStore.swift in Sources */,
+				E60000000000000000000005 /* AVPlayerController.swift in Sources */,
+				E60000000000000000000006 /* ThreeDVideoComposition.swift in Sources */,
 				CCF388322A71C13900242581 /* MediaCatalog.swift in Sources */,
 				CCF388382A71C87E00242581 /* KeychainStorage.swift in Sources */,
 				CC88E1E52A6586E600E9387F /* KinoPubAppleClientApp.swift in Sources */,

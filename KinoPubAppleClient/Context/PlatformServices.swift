@@ -106,6 +106,12 @@ protocol FileMetadataReading: Sendable {
 }
 
 struct SystemFileMetadataReader: FileMetadataReading {
+  private let storageRoots: [URL]?
+
+  init(storageRoots: [URL]? = nil) {
+    self.storageRoots = storageRoots
+  }
+
   func fileExists(at url: URL) -> Bool {
     FileManager.default.fileExists(atPath: url.path)
   }
@@ -143,6 +149,7 @@ struct SystemFileMetadataReader: FileMetadataReading {
   }
 
   func appStorageRoots() -> [URL] {
+    if let storageRoots { return storageRoots }
     let home = URL(fileURLWithPath: NSHomeDirectory())
     return ["Documents", "Library", "tmp"].map { home.appendingPathComponent($0) }
   }

@@ -42,14 +42,10 @@ struct PlayerView: View {
     // The window titlebar is a transient overlay; video fills its reserved safe area beneath it.
     .ignoresSafeArea(.all)
     .onExitCommand { closePlayer() }
-    .onAppear {
+    .task {
       guard remoteVideoPlaybackEnabled else { return }
       hideSidebarForPlayback()
-      playerManager.player.play()
-      Task {
-        await playerManager.fetchWatchMark()
-        playerManager.seekToContinueWatching()
-      }
+      await playerManager.startPlayback()
     }
     .onChange(of: playerManager.shouldReturnToContent) { shouldReturn in
       if shouldReturn { closePlayer() }

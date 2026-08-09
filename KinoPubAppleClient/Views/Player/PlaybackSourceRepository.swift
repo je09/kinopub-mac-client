@@ -1,0 +1,162 @@
+import Foundation
+@preconcurrency import KinoPubBackend
+@preconcurrency import KinoPubKit
+
+struct PlaybackSourceDescriptor {
+  let itemID: Int
+  let mediaID: Int
+  let files: [FileInfo]
+  let trailerURL: String?
+  let isThreeDimensional: Bool
+}
+
+enum ResolvedPlaybackSource: Equatable {
+  case local(URL)
+  case remote(URL, PlaybackRecoverySource)
+  case trailer(URL)
+
+  var url: URL {
+    switch self {
+    case .local(let url), .remote(let url, _), .trailer(let url): return url
+    }
+  }
+
+  var isRemoteMedia: Bool {
+    if case .remote = self { return true }
+    return false
+  }
+}
+
+enum PlaybackSourceError: LocalizedError {
+  case unavailable
+  case missingFilePath
+  case invalidURL
+
+  var errorDescription: String? {
+    switch self {
+    case .unavailable: return "No playable source is available."
+    case .missingFilePath: return "The media file does not include a path."
+    case .invalidURL: return "The playback service returned an invalid URL."
+    }
+  }
+}
+
+protocol PlaybackSourceRemote {
+  func files(mediaID: Int) async throws -> [FileInfo]
+  func signedURL(file: String, type: String) async throws -> URL
+}
+
+struct VideoContentPlaybackSourceRemote: PlaybackSourceRemote {
+  let contentService: any VideoContentService
+
+  func files(mediaID: Int) async throws -> [FileInfo] {
+    try await contentService.fetchMediaLinks(mediaID: mediaID).files
+  }
+
+  func signedURL(file: String, type: String) async throws -> URL {
+    let value = try await contentService.fetchMediaVideoLink(file: file, type: type).url
+    guard let url = URL(string: value), !value.isEmpty else { throw PlaybackSourceError.invalidURL }
+    return url
+  }
+}
+
+actor PlaybackSourceRepository {
+  private let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
+  private let remote: any PlaybackSourceRemote
+  private let fileMetadata: any FileMetadataReading
+  private var refreshedFiles: [Int: [FileInfo]] = [:]
+
+  init(
+    downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
+    remote: any PlaybackSourceRemote,
+    fileMetadata: any FileMetadataReading
+  ) {
+    self.downloadedFilesDatabase = downloadedFilesDatabase
+    self.remote = remote
+    self.fileMetadata = fileMetadata
+  }
+
+  func resolveInitialSource(
+    for descriptor: PlaybackSourceDescriptor,
+    mode: WatchMode
+  ) throws -> ResolvedPlaybackSource {
+    if mode == .trailer {
+      guard let value = descriptor.trailerURL,
+            let url = URL(string: value),
+            !value.isEmpty
+      else { throw PlaybackSourceError.unavailable }
+      return .trailer(url)
+    }
+
+    if let localURL = localURL(for: descriptor) {
+      return .local(localURL)
+    }
+
+    if descriptor.isThreeDimensional,
+       let url = progressiveURL(in: descriptor.files)
+    {
+      return .remote(url, .http)
+    }
+
+    guard let value = descriptor.files.first?.url.hls4,
+          let url = URL(string: value),
+          !value.isEmpty
+    else { throw PlaybackSourceError.unavailable }
+    return .remote(url, .hls4)
+  }
+
+  func refreshedSource(
+    for descriptor: PlaybackSourceDescriptor,
+    source: PlaybackRecoverySource,
+    maximumResolution: Int?
+  ) async throws -> ResolvedPlaybackSource {
+    let files: [FileInfo]
+    if let cached = refreshedFiles[descriptor.mediaID] {
+      files = cached
+    } else {
+      let loadedFiles = try await remote.files(mediaID: descriptor.mediaID)
+      guard !loadedFiles.isEmpty else { throw PlaybackSourceError.unavailable }
+      refreshedFiles[descriptor.mediaID] = loadedFiles
+      files = loadedFiles
+    }
+
+    guard let file = preferredFile(in: files, maximumResolution: maximumResolution),
+          let path = file.file,
+          !path.isEmpty
+    else { throw PlaybackSourceError.missingFilePath }
+
+    let url = try await remote.signedURL(file: path, type: source.rawValue)
+    return .remote(url, source)
+  }
+
+  func sourceStillExists(_ source: ResolvedPlaybackSource) -> Bool {
+    guard case .local(let url) = source else { return true }
+    return fileMetadata.fileExists(at: url)
+  }
+
+  private func localURL(for descriptor: PlaybackSourceDescriptor) -> URL? {
+    let contentIDs = Set([descriptor.itemID, descriptor.mediaID])
+    let matches = (downloadedFilesDatabase.readData() ?? []).filter {
+      contentIDs.contains($0.metadata.id)
+    }
+    let sourceURLs = Set(descriptor.files.map(\.url.http))
+    let match = matches.first(where: { sourceURLs.contains($0.originalURL.absoluteString) })
+      ?? matches.first
+    guard let match else { return nil }
+    let url = downloadedFilesDatabase.localFileURL(for: match)
+    return fileMetadata.fileExists(at: url) ? url : nil
+  }
+
+  private func progressiveURL(in files: [FileInfo]) -> URL? {
+    let value = BestVideoQualityFinder.bestProgressiveURL(for: files)
+    return value.isEmpty ? nil : URL(string: value)
+  }
+
+  private func preferredFile(in files: [FileInfo], maximumResolution: Int?) -> FileInfo? {
+    let eligible = maximumResolution.map { limit in
+      files.filter { max($0.resolution, $0.h) <= limit }
+    } ?? files
+    let candidates = eligible.isEmpty ? files : eligible
+    return candidates.max { max($0.resolution, $0.h) < max($1.resolution, $1.h) }
+  }
+}
