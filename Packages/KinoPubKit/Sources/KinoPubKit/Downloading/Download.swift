@@ -11,7 +11,8 @@ import OSLog
 
 /// `Download` represents a downloadable resource. It provides methods for controlling the download,
 /// such as pausing and resuming, and notifies about the progress through a progress handler.
-public class Download<Meta: Codable & Equatable>: ObservableObject {
+@MainActor
+public final class Download<Meta: Codable & Equatable & Sendable>: ObservableObject {
   /// The state of the download, such as not started, queued, in progress, or paused.
   public enum State: String {
     case notStarted
@@ -89,9 +90,11 @@ public class Download<Meta: Codable & Equatable>: ObservableObject {
     Logger.kit.debug("[DOWNLOAD] Download for url: \(self.url.absoluteString) is paused")
     onStateChange?(self)
     task.cancel(byProducingResumeData: { [weak self] data in
-      guard let self else { return }
-      self.resumeData = data
-      self.onStateChange?(self)
+      Task { @MainActor in
+        guard let self else { return }
+        self.resumeData = data
+        self.onStateChange?(self)
+      }
     })
   }
 

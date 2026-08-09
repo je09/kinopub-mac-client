@@ -8,7 +8,7 @@
 import Foundation
 import KinoPubBackend
 
-protocol UserActionsService {
+nonisolated protocol UserActionsService: Sendable {
   func markWatch(id: Int, time: Int, video: Int?, season: Int?) async throws
   func toggleWatching(id: Int, video: Int?, season: Int?) async throws
   func toggleWatchlist(id: Int) async throws
@@ -27,7 +27,7 @@ protocol UserActionsService {
 }
 
 
-struct UserActionsServiceMock: UserActionsService {
+nonisolated struct UserActionsServiceMock: UserActionsService {
   func markWatch(id: Int, time: Int, video: Int?, season: Int?) async throws {
     
   }

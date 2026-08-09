@@ -2,6 +2,7 @@ import XCTest
 import SwiftUI
 @testable import KinoPubUI
 
+@MainActor
 final class KinoPubUITests: XCTestCase {
 
   // MARK: - KinoPubButton

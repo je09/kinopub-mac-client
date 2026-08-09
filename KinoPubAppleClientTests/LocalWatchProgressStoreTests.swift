@@ -2,22 +2,15 @@ import XCTest
 import KinoPubBackend
 @testable import KinoPub
 
+@MainActor
 final class LocalWatchProgressStoreTests: XCTestCase {
-  private var directory: URL!
-  private var fileURL: URL!
-  
-  override func setUpWithError() throws {
-    directory = FileManager.default.temporaryDirectory
+  private lazy var directory: URL = {
+    let dir = FileManager.default.temporaryDirectory
       .appendingPathComponent("LocalWatchProgressStoreTests-\(UUID().uuidString)", isDirectory: true)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    fileURL = directory.appendingPathComponent("progress.json")
-  }
-  
-  override func tearDownWithError() throws {
-    try? FileManager.default.removeItem(at: directory)
-    directory = nil
-    fileURL = nil
-  }
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    return dir
+  }()
+  private lazy var fileURL: URL = directory.appendingPathComponent("progress.json")
   
   func testBelowMinimumAndUnknownItemsAreNotRecorded() {
     let store = LocalWatchProgressStore(fileURL: fileURL)

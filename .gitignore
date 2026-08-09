@@ -2,6 +2,7 @@
 build/
 build-ipad/
 build-macos/
+build-phase8/
 dist/
 DerivedData/
 *.xcarchive

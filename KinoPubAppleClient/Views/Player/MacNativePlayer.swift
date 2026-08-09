@@ -87,7 +87,7 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
   private var qualityMenuItems: [NSMenuItem] = []
   private var onQualityChange: ((StreamQuality) -> Void)?
 
-  deinit {
+  isolated deinit {
     hideWorkItem?.cancel()
     gestureSeekEndWorkItem?.cancel()
     if let mouseUpMonitor { NSEvent.removeMonitor(mouseUpMonitor) }
@@ -379,7 +379,9 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
         object: window,
         queue: .main
       ) { [weak self] _ in
-        self?.updateDisplaySleepPrevention()
+        Task { @MainActor [weak self] in
+          self?.updateDisplaySleepPrevention()
+        }
       })
     windowFocusObservers.append(
       center.addObserver(
@@ -387,12 +389,14 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
         object: window,
         queue: .main
       ) { [weak self] _ in
-        guard let self else { return }
-        self.updateDisplaySleepPrevention()
-        if self.isMouseInsidePlayer(in: window) {
-          self.showWindowChrome(scheduleHide: false)
-        } else {
-          self.hideWindowChrome(requiresActivePlayback: false)
+        Task { @MainActor [weak self, weak window] in
+          guard let self, let window else { return }
+          updateDisplaySleepPrevention()
+          if isMouseInsidePlayer(in: window) {
+            showWindowChrome(scheduleHide: false)
+          } else {
+            hideWindowChrome(requiresActivePlayback: false)
+          }
         }
       })
   }

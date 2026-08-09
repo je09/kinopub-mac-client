@@ -5,6 +5,7 @@ import KinoPubKit
 import XCTest
 @testable import KinoPub
 
+@MainActor
 final class PlaybackSessionTests: XCTestCase {
   func testStateTransitionsDoNotRequireAVPlayer() async {
     let session = PlaybackSession()
@@ -63,6 +64,7 @@ private struct QueueItem: Identifiable, Equatable {
   let id: Int
 }
 
+@MainActor
 final class WatchProgressSyncTests: XCTestCase {
   func testFinalWatchMarkIsDelivered() async {
     let service = ControlledUserActionsService()
@@ -79,6 +81,7 @@ final class WatchProgressSyncTests: XCTestCase {
   }
 }
 
+@MainActor
 final class PlaybackSourceRepositoryTests: XCTestCase {
   func testSignedURLFallbackUsesRequestedRecoverySource() async throws {
     let file = makeFile()
@@ -181,6 +184,7 @@ final class AVPlayerControllerTests: XCTestCase {
   }
 }
 
+@MainActor
 final class ThreeDVideoCompositionTests: XCTestCase {
   func testEyeExtractionRestoresFullFrameExtent() {
     let image = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 1920, height: 1080))

@@ -145,12 +145,14 @@ final class AuthModelPollingTests: XCTestCase {
   }
   
   private func eventually(
-    iterations: Int = 1_000,
+    timeout: Swift.Duration = .seconds(2),
     _ condition: @escaping @MainActor () -> Bool
   ) async {
-    for _ in 0..<iterations {
+    let clock = ContinuousClock()
+    let deadline = clock.now.advanced(by: timeout)
+    while clock.now < deadline {
       if condition() { return }
-      await Task.yield()
+      try? await clock.sleep(for: .milliseconds(1))
     }
     XCTFail("Condition was not satisfied")
   }

@@ -7,7 +7,7 @@
 
 import Foundation
 
-public enum DeviceCodeGrantType: String {
+public enum DeviceCodeGrantType: String, Sendable {
   case deviceCode = "device_code"
   case deviceToken = "device_token"
 }

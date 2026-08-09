@@ -10,9 +10,9 @@ import KinoPubBackend
 import KinoPubLogging
 import OSLog
 
-struct AuthorizationPollingClock {
-  var now: () -> Date
-  var sleep: (_ seconds: TimeInterval) async throws -> Void
+nonisolated struct AuthorizationPollingClock: Sendable {
+  var now: @Sendable () -> Date
+  var sleep: @Sendable (_ seconds: TimeInterval) async throws -> Void
 
   static let continuous = AuthorizationPollingClock(
     now: Date.init,
@@ -26,7 +26,7 @@ struct AuthorizationPollingClock {
 }
 
 actor DeviceAuthorizationCoordinator {
-  enum State: Equatable {
+  nonisolated enum State: Equatable, Sendable {
     case idle
     case requestingCode
     case awaitingApproval
@@ -36,7 +36,7 @@ actor DeviceAuthorizationCoordinator {
     case failed
   }
 
-  enum Event {
+  nonisolated enum Event: Sendable {
     case stateChanged(State)
     case codeReceived(VerificationResponse)
     case authorized

@@ -7,7 +7,7 @@
 
 import Foundation
 
-final class BundleConfiguration: Configuration {
+nonisolated final class BundleConfiguration: Configuration, Sendable {
   
   var clientID: String {
     value(for: "ClientID")

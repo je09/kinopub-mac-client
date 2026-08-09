@@ -10,7 +10,7 @@ import KinoPubBackend
 
 extension AccessToken: Token {}
 
-struct AccessTokenPlugin: APIClientPlugin {
+nonisolated struct AccessTokenPlugin: APIClientPlugin {
   
   private let accessTokenService: AccessTokenService
   
@@ -89,7 +89,7 @@ actor AccessTokenCredentialRefresher: CredentialRefreshing {
 }
 
 /// The token hash avoids putting credentials in cache keys while partitioning cached responses.
-struct AccessTokenCachePartitionProvider: CachePartitionProviding, @unchecked Sendable {
+nonisolated struct AccessTokenCachePartitionProvider: CachePartitionProviding {
   let accessTokenService: AccessTokenService
 
   var cachePartition: String {

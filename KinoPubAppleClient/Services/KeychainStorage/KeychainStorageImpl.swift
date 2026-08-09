@@ -8,11 +8,10 @@
 import Foundation
 import KeychainAccess
 
-final class KeychainStorageImpl: KeychainStorage {
-  
-  private lazy var keychain: Keychain = {
-    return Keychain(service: "com.kunst.kinopub")
-  }()
+nonisolated final class KeychainStorageImpl: KeychainStorage, @unchecked Sendable {
+
+  private let lock = NSLock()
+  private let keychain: Keychain
   
   // On macOS the legacy keychain prompts "… wants to use the keychain" on EVERY launch: the item's
   // ACL is tied to the app's code signature, which changes between (dev) builds, so "Always Allow"
@@ -24,35 +23,41 @@ final class KeychainStorageImpl: KeychainStorage {
 
   init(defaults: UserDefaults) {
     self.defaults = defaults
+    self.keychain = Keychain(service: "com.kunst.kinopub")
   }
   
   func object<Value>(for key: Key<Value>) -> Value? where Value: Decodable, Value: Encodable {
-    if let data = defaults.data(forKey: prefix + key.rawValue) {
-      return try? JSONDecoder().decode(Value.self, from: data)
+    lock.withLock {
+      if let data = defaults.data(forKey: prefix + key.rawValue) {
+        return try? JSONDecoder().decode(Value.self, from: data)
+      }
+      if let data = try? keychain.getData(key.rawValue),
+         let value = try? JSONDecoder().decode(Value.self, from: data)
+      {
+        defaults.set(data, forKey: prefix + key.rawValue)
+        try? keychain.remove(key.rawValue)
+        return value
+      }
+      return nil
     }
-    // One-time migration from the legacy keychain (this read may prompt once, then never again).
-    if let data = try? keychain.getData(key.rawValue),
-       let value = try? JSONDecoder().decode(Value.self, from: data)
-    {
-      defaults.set(data, forKey: prefix + key.rawValue)
-      try? keychain.remove(key.rawValue)
-      return value
-    }
-    return nil
   }
-  
+
   func setObject<Value>(_ object: Value?, for key: Key<Value>) where Value: Decodable, Value: Encodable {
-    guard let object, let data = try? JSONEncoder().encode(object) else {
-      defaults.removeObject(forKey: prefix + key.rawValue)
-      return
+    lock.withLock {
+      guard let object, let data = try? JSONEncoder().encode(object) else {
+        defaults.removeObject(forKey: prefix + key.rawValue)
+        return
+      }
+      defaults.set(data, forKey: prefix + key.rawValue)
     }
-    defaults.set(data, forKey: prefix + key.rawValue)
   }
-  
+
   func clear() {
-    for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
-      defaults.removeObject(forKey: key)
+    lock.withLock {
+      for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
+        defaults.removeObject(forKey: key)
+      }
+      try? keychain.removeAll()
     }
-    try? keychain.removeAll()
   }
 }

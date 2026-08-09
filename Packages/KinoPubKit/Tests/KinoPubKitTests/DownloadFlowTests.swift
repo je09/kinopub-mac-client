@@ -15,30 +15,29 @@ import XCTest
 @MainActor
 final class DownloadFlowTests: XCTestCase {
 
-  var manager: DownloadManager<TestMeta>!
-  var fileSaver: FileSaverMock!
+  private let fileSaver = FileSaverMock()
+  private lazy var manager: DownloadManager<TestMeta> = {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [SuspendedURLProtocol.self]
+    return DownloadManager(
+      fileSaver: fileSaver,
+      database: DownloadedFilesDatabase(fileSaver: fileSaver),
+      sessionConfiguration: configuration)
+  }()
   let url = URL(string: "http://example.com/movie.mp4")!
   let metadata = TestMeta(title: "movie")
 
-  override func setUp() {
-    super.setUp()
-    fileSaver = FileSaverMock()
-    manager = DownloadManager(fileSaver: fileSaver,
-                              database: DownloadedFilesDatabase(fileSaver: fileSaver))
-  }
-
-  override func tearDown() {
-    manager.session.invalidateAndCancel()
-    manager = nil
-    fileSaver = nil
-    super.tearDown()
-  }
-
   /// Regression guard for the fix: background transfers must NOT be discretionary (otherwise the
-  /// system can defer them indefinitely and downloads never appear to start).
+  /// system can defer them indefinitely and downloads never appear to start). Uses a dedicated
+  /// manager without an injected configuration (production background-session branch); no task is
+  /// created here, so the real session cannot race any assertion.
   func testSession_IsNotDiscretionary() {
-    XCTAssertFalse(manager.session.configuration.isDiscretionary)
-    XCTAssertTrue(manager.session.configuration.sessionSendsLaunchEvents)
+    let backgroundManager = DownloadManager<TestMeta>(
+      fileSaver: fileSaver,
+      database: DownloadedFilesDatabase(fileSaver: fileSaver))
+    defer { backgroundManager.session.invalidateAndCancel() }
+    XCTAssertFalse(backgroundManager.session.configuration.isDiscretionary)
+    XCTAssertTrue(backgroundManager.session.configuration.sessionSendsLaunchEvents)
   }
 
   /// Full pipeline: start → byte progress → finish → file saved and removed from the active list.

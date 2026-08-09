@@ -88,6 +88,8 @@ class HomeModel: ObservableObject {
   private var didLoadShelves = false
   private var lastContinueWatchingRefresh: Date?
   private var isFetchingData = false
+  private var loadTask: Task<Void, Never>?
+  private var featuredTask: Task<Void, Never>?
   
   init(
     itemsService: VideoContentService,
@@ -101,9 +103,12 @@ class HomeModel: ObservableObject {
     self.authState = authState
     self.errorHandler = errorHandler
     self.clock = clock
-    // Load when the model is created, not on the view's `.task` (which doesn't reliably fire in a
-    // compact split view / nested navigation stack). `fetchData` is idempotent + auth-gated.
-    Task { await fetchData() }
+    loadTask = Task { await fetchData() }
+  }
+
+  deinit {
+    loadTask?.cancel()
+    featuredTask?.cancel()
   }
   
   func fetchData(forceRefresh: Bool = false) async {
@@ -116,51 +121,34 @@ class HomeModel: ObservableObject {
     isFetchingData = true
     defer { isFetchingData = false }
     
-    // The watch history powers the "Continue Watching" shelf. Fetch it alongside the other
-    // shelves, but isolate failures so a history error can't take down the whole Home screen.
-    async let history = itemsService.fetchHistory(page: nil)
+    let historyEntries = (try? await itemsService.fetchHistory(page: nil).history) ?? []
     
     // Build the shelves from the kino.pub web sections (each with its own order/period),
     // fetched in parallel. A failed shelf is simply dropped rather than failing the screen.
     // Only build them once: returning from a pushed detail must not rebuild the list (which
     // would reset the scroll position). Pull-to-refresh goes through `refresh()` instead.
     if !didLoadShelves {
-      let specs = HomeModel.shelfSpecs
-      let shelfService = itemsService
-      // The website's Новинки → Популярные feed is the source of truth for the Home carousel.
-      // Keep it separate from the shelves so carousel ordering exactly follows `/items/popular`.
-      async let popularCarouselRequest = shelfService.fetch(
-        shortcut: .popular,
-        contentType: .movie,
-        page: nil,
-        forceRefresh: forceRefresh)
-      let loaded: [Shelf] = await withTaskGroup(of: (Int, Shelf?).self) { group in
-        var iterator = Array(specs.enumerated()).makeIterator()
-        func add(_ entry: (offset: Int, element: ShelfSpec)) {
-          group.addTask {
-            let items =
-            (try? await shelfService.filter(
-              filter: entry.element.filter,
-              page: nil,
-              forceRefresh: forceRefresh))?.items ?? []
-            let shelf =
-            items.isEmpty
-            ? nil
-            : Shelf(
-              title: entry.element.title.localized,
+      let popularItems =
+        (try? await itemsService.fetch(
+          shortcut: .popular,
+          contentType: .movie,
+          page: nil,
+          forceRefresh: forceRefresh))?.items ?? []
+      var loaded: [Shelf] = []
+      for spec in HomeModel.shelfSpecs {
+        let items =
+          (try? await itemsService.filter(
+            filter: spec.filter,
+            page: nil,
+            forceRefresh: forceRefresh))?.items ?? []
+        if !items.isEmpty {
+          loaded.append(
+            Shelf(
+              title: spec.title.localized,
               items: items,
-              ranked: entry.element.title.hasPrefix("Popular"),
-              filter: entry.element.filter)
-            return (entry.offset, shelf)
-          }
+              ranked: spec.title.hasPrefix("Popular"),
+              filter: spec.filter))
         }
-        for _ in 0..<3 { if let entry = iterator.next() { add(entry) } }
-        var slots = [Shelf?](repeating: nil, count: specs.count)
-        while let (index, shelf) = await group.next() {
-          slots[index] = shelf
-          if let entry = iterator.next() { add(entry) }
-        }
-        return slots.compactMap { $0 }
       }
       
       // Only commit (and stop reloading) once something actually came back, so a transient
@@ -169,7 +157,6 @@ class HomeModel: ObservableObject {
         didLoadShelves = true
         shelves = loaded
         
-        let popularItems = (try? await popularCarouselRequest)?.items ?? []
         // Fall back to loaded shelves only if the dedicated website feed is unavailable.
         let fallbackItems = loaded.flatMap(\.items)
         var heroSeen = Set<Int>()
@@ -180,12 +167,11 @@ class HomeModel: ObservableObject {
         featured = featuredItems
         // Catalog rows frequently omit the playable trailer URL. Enrich this small hero set from
         // item details so Home can show real muted Apple TV-style previews without a large fan-out.
-        Task { await loadFeaturedPreviews(for: featuredItems) }
+        featuredTask?.cancel()
+        featuredTask = Task { await loadFeaturedPreviews(for: featuredItems) }
       }
     }
     
-    // Best-effort: a history failure should never surface an error on Home.
-    let historyEntries = (try? await history)?.history ?? []
     // Deduplicate by id (a series shows up once), keeping the most-recent occurrence and its
     // real "last watched" timestamp so we can order against locally-tracked items below.
     var seen = Set<Int>()
@@ -197,26 +183,11 @@ class HomeModel: ObservableObject {
     
     // Enrich each entry with its watch progress + last-watched episode (details carry the
     // per-episode watching positions that the history list does not), keeping the timestamp.
-    let service = itemsService
-    let enriched: [(item: ContinueItem, watchedAt: TimeInterval)] = await withTaskGroup(of: (Int, ContinueItem).self) {
-      group in
-      var iterator = Array(candidates.enumerated()).makeIterator()
-      func add(_ entry: (offset: Int, element: (item: MediaItem, watchedAt: TimeInterval))) {
-        group.addTask {
-          let candidate = entry.element
-          let full = (try? await service.fetchDetails(for: "\(candidate.item.id)").item) ?? candidate.item
-          return (entry.offset, HomeModel.continueItem(from: full))
-        }
-      }
-      for _ in 0..<3 { if let entry = iterator.next() { add(entry) } }
-      var slots = [ContinueItem?](repeating: nil, count: candidates.count)
-      while let (index, value) = await group.next() {
-        slots[index] = value
-        if let entry = iterator.next() { add(entry) }
-      }
-      return slots.enumerated().compactMap { index, item in
-        item.map { ($0, candidates[index].watchedAt) }
-      }
+    var enriched: [(item: ContinueItem, watchedAt: TimeInterval)] = []
+    for candidate in candidates {
+      let full =
+        (try? await itemsService.fetchDetails(for: "\(candidate.item.id)").item) ?? candidate.item
+      enriched.append((Self.continueItem(from: full), candidate.watchedAt))
     }
     
     // Locally-started titles (> 10s) the backend doesn't list yet, with their own update time.
@@ -250,29 +221,13 @@ class HomeModel: ObservableObject {
   /// Refresh mutable Home data after returning to this cached sidebar screen, without repeatedly
   /// rebuilding the catalog shelves during quick navigation.
   private func loadFeaturedPreviews(for items: [MediaItem]) async {
-    let service = itemsService
-    let enriched: [(Int, MediaItem)] = await withTaskGroup(of: (Int, MediaItem).self) { group in
-      var iterator = Array(items.enumerated()).makeIterator()
-      func add(_ entry: (offset: Int, element: MediaItem)) {
-        group.addTask {
-          let detail = try? await service.fetchDetails(for: "\(entry.element.id)").item
-          return (entry.offset, detail ?? entry.element)
-        }
-      }
-      
-      // Two detail requests at a time keep preview loading below the API's rate-limit threshold.
-      for _ in 0..<2 { if let entry = iterator.next() { add(entry) } }
-      var result: [(Int, MediaItem)] = []
-      while let entry = await group.next() {
-        result.append(entry)
-        if let next = iterator.next() { add(next) }
-      }
-      return result
+    var enriched: [MediaItem] = []
+    for item in items {
+      guard !Task.isCancelled else { return }
+      enriched.append((try? await itemsService.fetchDetails(for: "\(item.id)").item) ?? item)
     }
-    
-    // Ignore completion if a refresh replaced the featured set while details were loading.
     guard featured.map(\.id) == items.map(\.id) else { return }
-    featured = enriched.sorted { $0.0 < $1.0 }.map(\.1)
+    featured = enriched
   }
   
   func refreshContinueWatchingIfStale() async {
@@ -295,7 +250,7 @@ class HomeModel: ObservableObject {
   
   /// Builds a Continue Watching entry from a fully-loaded media item. Series use the same
   /// `MediaItem.continueEpisode()` logic as the detail page so the two stay in sync (DRY).
-  nonisolated private static func continueItem(from item: MediaItem) -> ContinueItem {
+  private static func continueItem(from item: MediaItem) -> ContinueItem {
     if item.isSeries, let target = item.continueEpisode() ?? item.orderedEpisodes.last {
       let episode = target.episode
       let watch = WatchProgress(position: Double(episode.watching.time), duration: Double(episode.duration))

@@ -76,9 +76,12 @@ private final class BackdropVideoView: NSView {
     playerLayer.backgroundColor = NSColor.clear.cgColor
     layer?.addSublayer(playerLayer)
     readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.new]) { [weak self] layer, _ in
-      guard layer.isReadyForDisplay, let self, !self.didReportReady else { return }
-      self.didReportReady = true
-      DispatchQueue.main.async { [weak self] in self?.onReady() }
+      guard layer.isReadyForDisplay else { return }
+      Task { @MainActor [weak self] in
+        guard let self, !didReportReady else { return }
+        didReportReady = true
+        onReady()
+      }
     }
   }
 

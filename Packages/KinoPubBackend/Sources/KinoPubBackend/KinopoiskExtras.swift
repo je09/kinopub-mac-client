@@ -83,7 +83,7 @@ private struct KpImagesResponse: Decodable {
 
 // MARK: - Service
 
-public final class KinopoiskExtrasService {
+public final class KinopoiskExtrasService: Sendable {
   private let session: URLSession
   private let baseURL: String
 

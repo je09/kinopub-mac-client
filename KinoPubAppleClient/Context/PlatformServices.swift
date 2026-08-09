@@ -15,7 +15,7 @@ import KinoPubKit
 import KinoPubImagePipeline
 import KinoPubUI
 
-protocol MediaExtrasProviding {
+nonisolated protocol MediaExtrasProviding: Sendable {
   func facts(filmId: Int) async throws -> [KpFact]
   func reviews(filmId: Int) async throws -> KpReviewsPage
   func staff(filmId: Int) async throws -> [KpStaffMember]
@@ -76,7 +76,7 @@ struct ImagePipelineLoader: KinoImageLoading {
   }
 }
 
-struct ImageCacheActions: Sendable {
+nonisolated struct ImageCacheActions: Sendable {
   let diskUsageBytes: @Sendable () -> Int
   let clear: @Sendable () -> Void
   let purgeExpiredIfNeeded: @Sendable () -> Void
@@ -112,13 +112,13 @@ struct ApplicationLifecycleActions {
   static let disabled = ApplicationLifecycleActions(restart: {})
 }
 
-protocol FileMetadataReading: Sendable {
+nonisolated protocol FileMetadataReading: Sendable {
   func fileExists(at url: URL) -> Bool
   func byteSize(of url: URL) -> Int64
   func appStorageRoots() -> [URL]
 }
 
-struct SystemFileMetadataReader: FileMetadataReading {
+nonisolated struct SystemFileMetadataReader: FileMetadataReading {
   private let storageRoots: [URL]?
 
   init(storageRoots: [URL]? = nil) {
@@ -168,7 +168,7 @@ struct SystemFileMetadataReader: FileMetadataReading {
   }
 }
 
-struct InMemoryFileMetadataReader: FileMetadataReading {
+nonisolated struct InMemoryFileMetadataReader: FileMetadataReading {
   var sizes: [URL: Int64] = [:]
   var roots: [URL] = []
 
@@ -274,7 +274,9 @@ final class NoopPlaybackActivityCoordinator: PlaybackActivityCoordinating {
 
 @MainActor
 protocol PlayerRemoteCommandManaging: AnyObject {
-  func configure(onPrevious: @escaping () -> Void, onNext: @escaping () -> Void)
+  func configure(
+    onPrevious: @escaping @MainActor () -> Void,
+    onNext: @escaping @MainActor () -> Void)
   func update(hasPrevious: Bool, hasNext: Bool)
   func teardown()
 }
@@ -289,14 +291,17 @@ final class SystemPlayerRemoteCommands: PlayerRemoteCommandManaging {
     self.commands = commands
   }
 
-  func configure(onPrevious: @escaping () -> Void, onNext: @escaping () -> Void) {
+  func configure(
+    onPrevious: @escaping @MainActor () -> Void,
+    onNext: @escaping @MainActor () -> Void
+  ) {
     teardown()
     previousTarget = commands.previousTrackCommand.addTarget { _ in
-      DispatchQueue.main.async(execute: onPrevious)
+      Task { @MainActor in onPrevious() }
       return .success
     }
     nextTarget = commands.nextTrackCommand.addTarget { _ in
-      DispatchQueue.main.async(execute: onNext)
+      Task { @MainActor in onNext() }
       return .success
     }
   }
@@ -318,14 +323,17 @@ final class SystemPlayerRemoteCommands: PlayerRemoteCommandManaging {
 
 @MainActor
 final class NoopPlayerRemoteCommands: PlayerRemoteCommandManaging {
-  func configure(onPrevious: @escaping () -> Void, onNext: @escaping () -> Void) {}
+  func configure(
+    onPrevious: @escaping @MainActor () -> Void,
+    onNext: @escaping @MainActor () -> Void
+  ) {}
   func update(hasPrevious: Bool, hasNext: Bool) {}
   func teardown() {}
 }
 
 /// Rejects every URLSession request locally. Preview download managers use this protocol, making an
 /// accidental remote URL a deterministic failure rather than a production request.
-final class PreviewBlockingURLProtocol: URLProtocol {
+nonisolated final class PreviewBlockingURLProtocol: URLProtocol {
   override class func canInit(with request: URLRequest) -> Bool { true }
   override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 

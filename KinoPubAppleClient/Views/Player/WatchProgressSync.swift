@@ -3,7 +3,7 @@ import KinoPubBackend
 import KinoPubLogging
 import OSLog
 
-struct WatchProgressMark: Equatable, Sendable {
+nonisolated struct WatchProgressMark: Equatable, Sendable {
   let id: Int
   let video: Int?
   let season: Int?

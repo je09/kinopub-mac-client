@@ -11,7 +11,7 @@ extension Key where Value: Token {
   static var token: Key { .init(rawValue: "com.kunst.kinopub.token") }
 }
 
-public final class AccessTokenServiceImpl: AccessTokenService {
+nonisolated public final class AccessTokenServiceImpl: AccessTokenService, Sendable {
   
   private let storage: KeychainStorage
   

@@ -68,19 +68,10 @@ class BookmarksCatalog: ObservableObject {
     await loadFolderItems(bookmarks)
   }
   
-  /// Loads each folder's contents concurrently so every shelf can show its posters.
   private func loadFolderItems(_ bookmarks: [Bookmark]) async {
-    let service = contentService
-    await withTaskGroup(of: (Int, [MediaItem]).self) { group in
-      for bookmark in bookmarks {
-        group.addTask {
-          let items = (try? await service.fetchBookmarkItems(id: "\(bookmark.id)").items) ?? []
-          return (bookmark.id, items)
-        }
-      }
-      for await (id, items) in group {
-        folderItems[id] = items
-      }
+    for bookmark in bookmarks {
+      folderItems[bookmark.id] =
+        (try? await contentService.fetchBookmarkItems(id: "\(bookmark.id)").items) ?? []
     }
   }
   

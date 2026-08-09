@@ -46,13 +46,13 @@ actor EPGServiceImpl: EPGService {
   // MARK: - Cache location / size / clearing (used by the Storage screen)
   
   /// Directory holding the per-source guide caches.
-  static var cacheDirectory: URL {
+  nonisolated static var cacheDirectory: URL {
     FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
     ?? FileManager.default.temporaryDirectory
   }
   
   /// All on-disk guide cache files (one `epg-cache-<source>.json` per source).
-  static func cacheFileURLs() -> [URL] {
+  nonisolated static func cacheFileURLs() -> [URL] {
     let files =
     (try? FileManager.default.contentsOfDirectory(
       at: cacheDirectory,
@@ -61,7 +61,7 @@ actor EPGServiceImpl: EPGService {
   }
   
   /// Total bytes used by the guide caches on disk.
-  static func diskUsageBytes() -> Int64 {
+  nonisolated static func diskUsageBytes() -> Int64 {
     cacheFileURLs().reduce(Int64(0)) { acc, url in
       acc + Int64((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
     }
@@ -216,16 +216,16 @@ actor EPGServiceImpl: EPGService {
   }
 }
 
-private extension JSONEncoder {
-  static let epg: JSONEncoder = {
+nonisolated extension JSONEncoder {
+  nonisolated static let epg: JSONEncoder = {
     let encoder = JSONEncoder()
     encoder.dateEncodingStrategy = .secondsSince1970
     return encoder
   }()
 }
 
-private extension JSONDecoder {
-  static let epg: JSONDecoder = {
+nonisolated extension JSONDecoder {
+  nonisolated static let epg: JSONDecoder = {
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .secondsSince1970
     return decoder
@@ -236,7 +236,7 @@ private extension JSONDecoder {
 
 /// Streams the XMLTV document: records `<channel>` definitions, then keeps only the `<programme>`
 /// entries that (a) belong to a channel matching one of ours and (b) fall inside the time window.
-private final class EPGParserDelegate: NSObject, XMLParserDelegate {
+nonisolated private final class EPGParserDelegate: NSObject, XMLParserDelegate {
   
   private(set) var programs: [Int: [EPGProgram]] = [:]
   

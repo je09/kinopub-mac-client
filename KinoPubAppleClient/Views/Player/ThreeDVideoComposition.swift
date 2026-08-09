@@ -1,7 +1,7 @@
 import AVFoundation
 import CoreImage
 
-enum ThreeDVideoComposition {
+nonisolated enum ThreeDVideoComposition {
   static func make(for asset: AVAsset, mode: ThreeDMode) -> AVVideoComposition? {
     guard mode != .off else { return nil }
     return AVMutableVideoComposition(asset: asset) { request in

@@ -8,7 +8,8 @@
 import Foundation
 import AVFoundation
 
-class PlayerTimeObserver {
+@MainActor
+final class PlayerTimeObserver {
   private weak var player: AVPlayer?
   private var timeObserverToken: Any?
   private var timeUpdateHandler: ((TimeInterval) -> Void)?
@@ -27,15 +28,16 @@ class PlayerTimeObserver {
     let timeScale = CMTimeScale(NSEC_PER_SEC)
     let time = CMTime(seconds: period, preferredTimescale: timeScale)
     
-    timeObserverToken = player.addPeriodicTimeObserver(forInterval: time, queue: .global(qos: .userInteractive)) {
+    timeObserverToken = player.addPeriodicTimeObserver(forInterval: time, queue: .main) {
       [weak self] time in
-      if time.seconds > 60.0 {
+      guard time.seconds > 60 else { return }
+      Task { @MainActor [weak self] in
         self?.timeUpdateHandler?(time.seconds)
       }
     }
   }
   
-  deinit {
+  isolated deinit {
     if let timeObserverToken = timeObserverToken, let player = player {
       player.removeTimeObserver(timeObserverToken)
     }

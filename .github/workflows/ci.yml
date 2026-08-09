@@ -52,9 +52,9 @@ jobs:
           sudo xcode-select -s "$XC"
           xcodebuild -version
 
-      - name: Test ${{ matrix.package }} with targeted concurrency diagnostics
+      - name: Test ${{ matrix.package }} in Swift 6 mode (complete concurrency)
         working-directory: ${{ matrix.package }}
-        run: swift test -Xswiftc -strict-concurrency=targeted
+        run: swift test
 
   build:
     # Anti-spam: PRs opened from forks do NOT auto-run CI (which would burn Actions minutes). Only

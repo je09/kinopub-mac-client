@@ -27,7 +27,7 @@ public protocol CachePartitionProviding: Sendable {
 
 /// A narrow seam for services. Existing services can continue accepting `APIClient` until they are
 /// migrated to this protocol.
-public protocol HTTPClient {
+public protocol HTTPClient: Sendable {
   func performRequest<T: Decodable>(with requestData: Endpoint,
                                     decodingType: T.Type,
                                     forceRefresh: Bool) async throws -> T
@@ -83,7 +83,7 @@ private actor APIRequestGate {
   }
 }
 
-public final class APIClient: HTTPClient {
+public final class APIClient: HTTPClient, Sendable {
   private let session: URLSessionProtocol
   private let requestBuilder: RequestBuilder?
   private let plugins: [APIClientPlugin]

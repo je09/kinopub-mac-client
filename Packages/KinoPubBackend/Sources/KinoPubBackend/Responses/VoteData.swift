@@ -5,7 +5,7 @@
 import Foundation
 
 /// `/v1/items/vote` → `{voted, total, positive, negative, rating}` (counts arrive as strings).
-public struct VoteData: Codable {
+public struct VoteData: Codable, Sendable {
   public let voted: Bool
   public let total: String?
   public let positive: String?

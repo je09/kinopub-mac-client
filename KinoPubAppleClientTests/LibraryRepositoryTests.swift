@@ -9,18 +9,12 @@ import KinoPubKit
 /// (success, failure, cancellation, blocking, offline queue) is reproducible without real I/O.
 @MainActor
 final class LibraryRepositoryTests: XCTestCase {
-  private var directory: URL!
-
-  override func setUpWithError() throws {
-    directory = FileManager.default.temporaryDirectory
+  private lazy var directory: URL = {
+    let dir = FileManager.default.temporaryDirectory
       .appendingPathComponent("LibraryRepositoryTests-\(UUID().uuidString)", isDirectory: true)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-  }
-
-  override func tearDownWithError() throws {
-    try? FileManager.default.removeItem(at: directory)
-    directory = nil
-  }
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    return dir
+  }()
 
   // MARK: - Helpers
 

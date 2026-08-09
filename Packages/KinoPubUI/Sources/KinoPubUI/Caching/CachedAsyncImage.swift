@@ -13,9 +13,9 @@ public typealias KinoPlatformImage = NSImage
 
 /// Injectable image boundary. The environment defaults to a disabled loader so previews and tests
 /// cannot silently contact production hosts; the app bootstrap explicitly installs a loader.
-public protocol KinoImageLoading {
-  func cachedImage(for url: URL) -> KinoPlatformImage?
-  func image(for url: URL) async -> KinoPlatformImage?
+public protocol KinoImageLoading: Sendable {
+  @MainActor func cachedImage(for url: URL) -> KinoPlatformImage?
+  @MainActor func image(for url: URL) async -> KinoPlatformImage?
 }
 
 public struct DisabledImageLoader: KinoImageLoading {

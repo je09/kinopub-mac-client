@@ -9,7 +9,7 @@ import Foundation
 import KinoPubBackend
 import KinoPubKit
 
-public struct DownloadMeta: PlayableItem, Codable, Equatable {
+nonisolated public struct DownloadMeta: PlayableItem, Codable, Equatable, Sendable {
   public var id: Int
   public var files: [FileInfo]
   public var trailer: Trailer? { nil }
@@ -24,7 +24,7 @@ public struct DownloadMeta: PlayableItem, Codable, Equatable {
   public var episode: String?
 }
 
-extension DownloadMeta: DownloadFileNaming {
+nonisolated extension DownloadMeta: DownloadFileNaming {
   /// Human-readable base filename for the saved file, e.g. "Бесстыжие S10E1 (480p)".
   public var downloadFileBaseName: String? {
     var name = localizedTitle
@@ -40,7 +40,7 @@ extension DownloadMeta: DownloadFileNaming {
   }
 }
 
-extension DownloadMeta {
+nonisolated extension DownloadMeta {
   /// Human-readable label for download notifications, e.g. "S1E3 · Title" or just "Title".
   var notificationTitle: String {
     [episode, localizedTitle]

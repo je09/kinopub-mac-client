@@ -1,6 +1,6 @@
 import Foundation
 
-public protocol APIClientPlugin {
+public protocol APIClientPlugin: Sendable {
   func prepare(_ request: URLRequest) -> URLRequest
   /// Receives a redacted request. Plugins must not be an escape hatch for credentials.
   func willSend(_ request: URLRequest)

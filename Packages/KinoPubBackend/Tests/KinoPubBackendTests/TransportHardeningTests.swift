@@ -144,13 +144,27 @@ private final class MutableCachePartition: CachePartitionProviding, @unchecked S
   var cachePartition: String { value }
 }
 
-private final class MemoryResponseCache: ResponseCaching {
+private final class MemoryResponseCache: ResponseCaching, @unchecked Sendable {
+  private let lock = NSLock()
   private var values: [String: Data] = [:]
-  var keys: [String] { Array(values.keys) }
-  func data(for key: String) -> Data? { values[key] }
-  func store(_ data: Data, for key: String, ttl: TimeInterval, persist: Bool) { values[key] = data }
-  func remove(for key: String) { values[key] = nil }
-  func clear() { values.removeAll() }
+
+  var keys: [String] { lock.withLock { Array(values.keys) } }
+
+  func data(for key: String) -> Data? {
+    lock.withLock { values[key] }
+  }
+
+  func store(_ data: Data, for key: String, ttl: TimeInterval, persist: Bool) {
+    lock.withLock { values[key] = data }
+  }
+
+  func remove(for key: String) {
+    lock.withLock { values[key] = nil }
+  }
+
+  func clear() {
+    lock.withLock { values.removeAll() }
+  }
 }
 
 private struct CacheProbe: Endpoint, CacheableRequest {

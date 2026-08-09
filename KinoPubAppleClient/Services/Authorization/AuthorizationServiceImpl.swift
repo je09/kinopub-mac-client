@@ -8,7 +8,7 @@
 import Foundation
 import KinoPubBackend
 
-final class AuthorizationServiceImpl: AuthorizationService {
+nonisolated final class AuthorizationServiceImpl: AuthorizationService, Sendable {
   
   private let apiClient: APIClient
   private let configuration: Configuration

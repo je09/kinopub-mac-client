@@ -10,30 +10,20 @@ import Combine
 import XCTest
 @testable import KinoPubKit
 
+@MainActor
 final class DownloadTests: XCTestCase {
 
-  var downloadManager: DownloadManager<TestMeta>!
-  var fileSaverMock: FileSaverMock!
-  let url = URL(string: "http://example.com/file.txt")!
-  let metadata = TestMeta(title: "movie")
-
-  override func setUp() {
-    super.setUp()
-    fileSaverMock = FileSaverMock()
+  private let fileSaverMock = FileSaverMock()
+  private lazy var downloadManager: DownloadManager<TestMeta> = {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [SuspendedURLProtocol.self]
-    downloadManager = DownloadManager(
+    return DownloadManager(
       fileSaver: fileSaverMock,
       database: DownloadedFilesDatabase(fileSaver: fileSaverMock),
       sessionConfiguration: configuration)
-  }
-
-  override func tearDown() {
-    downloadManager.session.invalidateAndCancel()
-    downloadManager = nil
-    fileSaverMock = nil
-    super.tearDown()
-  }
+  }()
+  let url = URL(string: "http://example.com/file.txt")!
+  let metadata = TestMeta(title: "movie")
 
   func testInitialState_IsQueued() {
     let download = Download(url: url, metadata: metadata, manager: downloadManager)
