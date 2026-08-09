@@ -15,11 +15,11 @@ import Combine
 @MainActor
 class HistoryModel: ObservableObject {
   
-  private var authState: AuthState
-  private var errorHandler: ErrorHandler
-  private var contentService: VideoContentService
-  private var actionsService: UserActionsService
-  private var localProgressStore: LocalWatchProgressStore
+  private let authState: AuthState
+  private let errorHandler: ErrorHandler
+  private let contentService: VideoContentService
+  private let actionsService: UserActionsService
+  private let localProgressStore: LocalWatchProgressStore
   private var bag = Set<AnyCancellable>()
   private var loadGeneration = 0
   private var pagesInFlight = Set<String>()
@@ -81,8 +81,7 @@ class HistoryModel: ObservableObject {
       buckets[day]?.append(historyItem)
     }
     
-    return
-    order
+    return order
       .sorted(by: >)
       .map { day in
         HistorySection(day: day, items: buckets[day] ?? [])

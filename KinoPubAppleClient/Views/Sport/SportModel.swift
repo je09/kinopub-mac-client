@@ -14,10 +14,11 @@ import Combine
 @MainActor
 class SportModel: ObservableObject {
   
-  private var authState: AuthState
-  private var errorHandler: ErrorHandler
-  private var contentService: VideoContentService
-  private var epgService: EPGService
+  private let authState: AuthState
+  private let errorHandler: ErrorHandler
+  private let contentService: VideoContentService
+  private let epgService: EPGService
+  private let clock: AppClock
   private var bag = Set<AnyCancellable>()
   
   @Published public var channels: [TVChannel] = []
@@ -35,12 +36,14 @@ class SportModel: ObservableObject {
     itemsService: VideoContentService,
     epgService: EPGService,
     authState: AuthState,
-    errorHandler: ErrorHandler
+    errorHandler: ErrorHandler,
+    clock: AppClock
   ) {
     self.contentService = itemsService
     self.epgService = epgService
     self.authState = authState
     self.errorHandler = errorHandler
+    self.clock = clock
     // Load on creation, not via the view's `.task` (unreliable in a compact split view / nested stack).
     Task { await fetchChannels() }
   }
@@ -73,7 +76,7 @@ class SportModel: ObservableObject {
     do {
       epgByChannel = try await epgService.fetchGuide(for: channels, forceRefresh: forceRefresh)
       // Real download time (from the cache), not the moment of this cache hit.
-      guideUpdatedAt = await epgService.lastUpdated() ?? Date()
+      guideUpdatedAt = await epgService.lastUpdated() ?? clock.now()
     } catch {
       Logger.app.debug("fetch epg error: \(error)")
     }

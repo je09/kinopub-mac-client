@@ -41,9 +41,9 @@ enum CollectionsSort: CaseIterable, Identifiable {
 @MainActor
 class CollectionsModel: ObservableObject {
   
-  private var authState: AuthState
-  private var errorHandler: ErrorHandler
-  private var collectionsService: CollectionsService
+  private let authState: AuthState
+  private let errorHandler: ErrorHandler
+  private let collectionsService: CollectionsService
   private var bag = Set<AnyCancellable>()
   
   @Published public var collections: [Collection] = []

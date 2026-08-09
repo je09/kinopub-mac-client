@@ -14,10 +14,10 @@ import Combine
 @MainActor
 class BookmarksCatalog: ObservableObject {
   
-  private var authState: AuthState
-  private var contentService: VideoContentService
-  private var errorHandler: ErrorHandler
-  private var libraryState: MediaLibraryStore
+  private let authState: AuthState
+  private let contentService: VideoContentService
+  private let errorHandler: ErrorHandler
+  private let libraryState: MediaLibraryStore
   private var bag = Set<AnyCancellable>()
   
   @Published public var items: [Bookmark] = Bookmark.skeletonMock()

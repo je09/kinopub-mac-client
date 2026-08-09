@@ -2,264 +2,464 @@
 //  AppDependencies.swift
 //  KinoPubAppleClient
 //
-//  Immutable composition root for the app. Every service is created here once (in
-//  `AppDependencies.make()`), injected into the view tree via `\.dependencies`, and consumed by
-//  feature models through required initializer parameters. There is deliberately no `shared`
-//  singleton and no live `EnvironmentKey` default: a missing injection fails loudly instead of
-//  silently starting production behavior in a preview or test.
+//  The app composition root. It is created once by `KinoPubAppleClientApp`, never placed in the
+//  SwiftUI environment, and never exposed as a singleton. Views receive only `FeatureFactories`
+//  plus intentionally shared observable state.
 //
-//  Dependency lifecycle (see plans/refactor.md Phase 3):
-//   - App: `AppDependencies` itself, `MediaLibraryStore`, `DownloadManager`, session caches.
-//   - Session: `AuthState`, `AccessTokenService`, account-scoped caches.
-//   - Feature: each feature model/store, owned by its screen (`@StateObject`) or the sidebar cache.
-//   - Transient: views and presentation-only helpers.
+//  Dependency lifecycle:
+//   - App: this root, shared UI state, preferences, library projection, downloads, and repositories.
+//   - Session: authorization/token state and account-scoped caches, cleared or reconciled at logout.
+//   - Feature: models/stores returned by a feature factory and owned by a screen `@StateObject`.
+//   - Transient view: display values, bindings, and one-shot platform actions.
 //
 
 import Foundation
-import SwiftUI
 import KinoPubBackend
 import KinoPubData
 import KinoPubDomain
 import KinoPubKit
-
-// MARK: - Environment key
-
-private struct AppDependenciesKey: EnvironmentKey {
-  // No LIVE default: the fallback is an in-memory preview fixture, never the production
-  // composition root, so a missing injection can never silently start production services or
-  // make a production network request. (SwiftUI materializes this value during window setup,
-  // before per-view `.environment()` modifiers apply, so the fallback must be a real value.)
-  // Every real app view is under `.environment(\.dependencies, AppDependencies.make())`.
-  static let defaultValue: AppDependencies = AppDependencies.preview()
-}
-
-extension EnvironmentValues {
-  var dependencies: AppDependencies {
-    get { self[AppDependenciesKey.self] }
-    set { self[AppDependenciesKey.self] = newValue }
-  }
-}
-
-// MARK: - AppDependencies
+import KinoPubUI
+import UserNotifications
 
 struct AppDependencies {
-  let configuration: Configuration
-  let authService: AuthorizationService
-  let contentService: VideoContentService
-  let epgService: EPGService
-  let collectionsService: CollectionsService
-  let deviceService: DeviceService
-  let accessTokenService: AccessTokenService
-  let userService: UserService
-  let keychainStorage: KeychainStorage
-  let fileSaver: FileSaving
-  let downloadManager: DownloadManager<DownloadMeta>
-  let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
-  let downloadNotificationManager: DownloadNotificationManager
-  let seasonDownloadManager: SeasonDownloadManager
-  let actionsService: UserActionsService
-  let localProgressStore: LocalWatchProgressStore
+  let navigationState: NavigationState
+  let errorHandler: ErrorHandler
+  let authState: AuthState
+  let networkMonitor: NetworkMonitor
+  let appearanceSettings: AppearanceSettings
+  let windowSettings: WindowSettings
+  let sectionVisibility: SectionVisibilityStore
   let libraryState: MediaLibraryStore
-  let commentsRepository: any CommentsRepository
-  let searchRepository: any SearchRepository
+  let featureFactories: FeatureFactories
+  let imageLoader: any KinoImageLoading
+  let imageCacheActions: ImageCacheActions
+  let remoteVideoPlaybackEnabled: Bool
+  let notificationCenter: NotificationCenter
 
-  // MARK: - Production factory
+  private let deviceService: DeviceService
+  private let downloadNotifications: any DownloadNotifying
 
+  @MainActor
   static func make() -> AppDependencies {
     let configuration = BundleConfiguration()
-    let keychainStorage = KeychainStorageImpl()
+    let defaults = UserDefaults.standard
+    let keychainStorage = KeychainStorageImpl(defaults: defaults)
     let accessTokenService = AccessTokenServiceImpl(storage: keychainStorage)
+    let preferences = UserDefaultsPreferences(defaults: defaults)
+    let fileMetadata = SystemFileMetadataReader()
+    let imageCache = ImageCache.shared
+    let imageCacheActions = ImageCacheActions.live(cache: imageCache)
+    let notificationCenter = NotificationCenter.default
+    let clock = AppClock.continuous
 
-    // Downloads
-
-    let fileSaver = FileSaver()
+    let fileManager = FileManager.default
+    let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first
+      ?? fileManager.temporaryDirectory
+    let fileSaver = FileSaver(
+      fileManager: fileManager,
+      documentsDirectoryURL: documents)
     let downloadedFilesDatabase = DownloadedFilesDatabase<DownloadMeta>(fileSaver: fileSaver)
     let downloadsControlDatabase = DownloadsControlDatabase<DownloadMeta>(fileSaver: fileSaver)
     let downloadManager = DownloadManager<DownloadMeta>(
       fileSaver: fileSaver,
       database: downloadedFilesDatabase,
       controlDatabase: downloadsControlDatabase)
-    let downloadNotificationManager = DownloadNotificationManager()
+    let downloadNotifications = DownloadNotificationManager(
+      center: .current(),
+      eventCenter: notificationCenter)
     let seasonDownloadManager = SeasonDownloadManager(
       downloadManager: downloadManager,
-      notifications: downloadNotificationManager)
-    // Post a local notification when a download finishes/fails. Episodes that belong to a bulk
-    // season download are folded into a single "season downloaded" notification instead.
-    downloadManager.onDownloadFinished = { [weak seasonDownloadManager, weak downloadNotificationManager] url, meta in
-      let handledBySeason = seasonDownloadManager?.handleFinished(url: url) ?? false
-      if !handledBySeason {
-        downloadNotificationManager?.notifyFinished(title: meta.notificationTitle, identifier: "\(meta.id)")
-      }
-    }
-    downloadManager.onDownloadFailed = { [weak downloadNotificationManager] _, meta, _ in
-      downloadNotificationManager?.notifyFailed(title: meta.notificationTitle, identifier: "\(meta.id)")
-    }
-    // API client. Token refresh uses a separate unauthenticated transport to avoid replay loops;
-    // both startup refresh and 401 recovery share the same single-flight refresher.
+      notifications: downloadNotifications)
+    connectDownloadCallbacks(
+      downloadManager: downloadManager,
+      seasonDownloadManager: seasonDownloadManager,
+      notifications: downloadNotifications)
+
+    let apiSession = URLSessionImpl(session: URLSession(configuration: .default))
     let credentialRefresher = AccessTokenCredentialRefresher(
       baseURL: configuration.baseURL,
       configuration: configuration,
-      accessTokenService: accessTokenService)
-    let apiClient = makeApiClient(
-      with: configuration.baseURL,
       accessTokenService: accessTokenService,
+      session: apiSession)
+    let apiClient = makeAPIClient(
+      baseURL: configuration.baseURL,
+      accessTokenService: accessTokenService,
+      session: apiSession,
       credentialRefresher: credentialRefresher)
     let actionsService = UserActionsServiceImpl(apiClient: apiClient)
-
-    // Single client-side library state: optimistic bookmarks/watchlist/watched + cached bookmark
-    // folders + audio-track prefs + a façade over downloads and watch progress — one source of truth.
-    let localProgressStore = LocalWatchProgressStore()
-    let libraryState = MediaLibraryStore(
-      downloadManager: downloadManager,
-      downloadedFilesDatabase: downloadedFilesDatabase,
-      progressStore: localProgressStore,
-      actionsService: actionsService)
-
+    let contentService = VideoContentServiceImpl(apiClient: apiClient)
+    let auxiliarySession = URLSession(configuration: .default)
+    let epgService = EPGServiceImpl(session: auxiliarySession)
+    let collectionsService = CollectionsServiceImpl(apiClient: apiClient)
+    let deviceService = DeviceServiceImpl(apiClient: apiClient)
+    let userService = UserServiceImpl(apiClient: apiClient)
     let authService = AuthorizationServiceImpl(
       apiClient: apiClient,
       configuration: configuration,
       accessTokenService: accessTokenService,
       credentialRefresher: credentialRefresher)
-    return AppDependencies(
-      configuration: configuration,
-      authService: authService,
-      contentService: VideoContentServiceImpl(apiClient: apiClient),
-      epgService: EPGServiceImpl(),
-      collectionsService: CollectionsServiceImpl(apiClient: apiClient),
-      deviceService: DeviceServiceImpl(apiClient: apiClient),
-      accessTokenService: accessTokenService,
-      userService: UserServiceImpl(apiClient: apiClient),
-      keychainStorage: keychainStorage,
-      fileSaver: fileSaver,
-      downloadManager: downloadManager,
-      downloadedFilesDatabase: downloadedFilesDatabase,
-      downloadNotificationManager: downloadNotificationManager,
-      seasonDownloadManager: seasonDownloadManager,
-      actionsService: actionsService,
-      localProgressStore: localProgressStore,
-      libraryState: libraryState,
-      commentsRepository: CommentsRepositoryAdapter(client: apiClient),
-      searchRepository: SearchRepositoryAdapter(client: apiClient))
-  }
 
-  // MARK: - Preview fixture factory
-
-  /// In-memory dependency set for previews and feature tests. Never performs a production network
-  /// request: services are mocks and persisted stores are backed by the temporary directory.
-  static func preview() -> AppDependencies {
-    let configuration = BundleConfiguration()
-    let fileSaver = PreviewFileSaver()
-    let downloadedFilesDatabase = DownloadedFilesDatabase<DownloadMeta>(fileSaver: fileSaver)
-    let downloadManager = DownloadManager<DownloadMeta>(
-      fileSaver: fileSaver,
-      database: downloadedFilesDatabase)
-    let downloadNotificationManager = DownloadNotificationManager()
-    let seasonDownloadManager = SeasonDownloadManager(
-      downloadManager: downloadManager,
-      notifications: downloadNotificationManager)
-    let actionsService = UserActionsServiceMock()
-    let localProgressStore = LocalWatchProgressStore(fileURL: PreviewURLs.progress)
+    let localProgressStore = LocalWatchProgressStore(
+      fileURL: documents.appendingPathComponent("local_watch_progress.json"))
     let libraryState = MediaLibraryStore(
       downloadManager: downloadManager,
       downloadedFilesDatabase: downloadedFilesDatabase,
       progressStore: localProgressStore,
       actionsService: actionsService,
-      fileURL: PreviewURLs.library)
-    return AppDependencies(
-      configuration: configuration,
-      authService: AuthorizationServiceMock(),
-      contentService: VideoContentServiceMock(),
-      epgService: EPGServiceMock(),
-      collectionsService: CollectionsServiceMock(),
-      deviceService: DeviceServiceMock(),
-      accessTokenService: AccessTokenServiceMock(),
-      userService: UserServiceMock(),
-      keychainStorage: PreviewKeychainStorage(),
-      fileSaver: fileSaver,
-      downloadManager: downloadManager,
-      downloadedFilesDatabase: downloadedFilesDatabase,
-      downloadNotificationManager: downloadNotificationManager,
-      seasonDownloadManager: seasonDownloadManager,
+      persistence: .file(documents.appendingPathComponent("media_library.json")),
+      fileMetadata: fileMetadata)
+
+    let navigationState = NavigationState()
+    let errorHandler = ErrorHandler()
+    let authState = AuthState(
+      authService: authService,
+      accessTokenService: accessTokenService,
+      deviceService: deviceService)
+    let networkMonitor = NetworkMonitor(isOnline: true, startMonitoring: true)
+    let settingsPersistence = UserDefaultsAppearanceSettingsPersistence(defaults: defaults)
+    let appearanceSettings = AppearanceSettings(persistence: settingsPersistence)
+    let windowSettings = WindowSettings(
+      persistence: settingsPersistence,
+      windowLevel: .live)
+    let sectionVisibility = SectionVisibilityStore(
+      persistence: UserDefaultsSectionVisibilityPersistence(defaults: defaults))
+
+    let storageService = makeStorageUsageService(
+      database: downloadedFilesDatabase,
+      fileMetadata: fileMetadata,
+      imageCache: imageCacheActions,
+      epgService: epgService)
+    let featureFactories = makeFeatureFactories(
+      authService: authService,
+      contentService: contentService,
+      epgService: epgService,
+      collectionsService: collectionsService,
+      deviceService: deviceService,
+      userService: userService,
       actionsService: actionsService,
+      searchRepository: SearchRepositoryAdapter(client: apiClient),
+      recentsRepository: UserDefaultsRecentSearchRepository(defaults: defaults),
+      commentsRepository: CommentsRepositoryAdapter(client: apiClient),
+      extrasService: KinopoiskExtrasService(session: auxiliarySession),
+      downloadedFilesDatabase: downloadedFilesDatabase,
+      downloadManager: downloadManager,
+      seasonDownloadManager: seasonDownloadManager,
       localProgressStore: localProgressStore,
       libraryState: libraryState,
-      commentsRepository: PreviewCommentsRepository(),
-      searchRepository: SearchRepositoryStub())
+      preferences: preferences,
+      fileMetadata: fileMetadata,
+      storageService: storageService,
+      authState: authState,
+      errorHandler: errorHandler,
+      clock: clock,
+      authorizationPollingClock: .continuous,
+      authorizationPlatform: .live,
+      lifecycle: .live,
+      playbackActivity: LivePlaybackActivityCoordinator(),
+      makeRemoteCommands: { SystemPlayerRemoteCommands(commands: .shared()) },
+      makeNotificationCenter: { notificationCenter })
+
+    return AppDependencies(
+      navigationState: navigationState,
+      errorHandler: errorHandler,
+      authState: authState,
+      networkMonitor: networkMonitor,
+      appearanceSettings: appearanceSettings,
+      windowSettings: windowSettings,
+      sectionVisibility: sectionVisibility,
+      libraryState: libraryState,
+      featureFactories: featureFactories,
+      imageLoader: imageCache,
+      imageCacheActions: imageCacheActions,
+      remoteVideoPlaybackEnabled: true,
+      notificationCenter: notificationCenter,
+      deviceService: deviceService,
+      downloadNotifications: downloadNotifications)
   }
 
-  // MARK: - API Client building
+  /// Fully isolated fixture graph: in-memory persistence, no-op platform adapters, disabled path
+  /// monitoring/notifications, blocked downloads, mock repositories, and a fixed clock.
+  @MainActor
+  static func preview() -> AppDependencies {
+    let accessTokenService = AccessTokenServiceMock()
+    let preferences = InMemoryUserPreferences()
+    let fileMetadata = InMemoryFileMetadataReader()
+    let notificationCenter = NotificationCenter()
+    let clock = AppClock.fixed(Date(timeIntervalSince1970: 1_700_000_000))
 
-  private static func makeApiClient(
-    with baseURL: String,
+    let fileSaver = InMemoryFileSaver()
+    let downloadedFilesDatabase = DownloadedFilesDatabase<DownloadMeta>(
+      inMemoryFiles: [],
+      fileLocation: fileSaver)
+    let sessionConfiguration = URLSessionConfiguration.ephemeral
+    sessionConfiguration.urlCache = nil
+    sessionConfiguration.protocolClasses = [PreviewBlockingURLProtocol.self]
+    let downloadManager = DownloadManager<DownloadMeta>(
+      fileSaver: fileSaver,
+      database: downloadedFilesDatabase,
+      sessionConfiguration: sessionConfiguration)
+    let downloadNotifications = NoopDownloadNotifications()
+    let seasonDownloadManager = SeasonDownloadManager(
+      downloadManager: downloadManager,
+      notifications: downloadNotifications)
+    connectDownloadCallbacks(
+      downloadManager: downloadManager,
+      seasonDownloadManager: seasonDownloadManager,
+      notifications: downloadNotifications)
+
+    let actionsService = UserActionsServiceMock()
+    let contentService = VideoContentServiceMock()
+    let epgService = EPGServiceMock()
+    let collectionsService = CollectionsServiceMock()
+    let deviceService = DeviceServiceMock()
+    let userService = UserServiceMock()
+    let authService = AuthorizationServiceMock()
+    let localProgressStore = LocalWatchProgressStore(inMemoryWith: clock.now)
+    let libraryState = MediaLibraryStore(
+      downloadManager: downloadManager,
+      downloadedFilesDatabase: downloadedFilesDatabase,
+      progressStore: localProgressStore,
+      actionsService: actionsService,
+      persistence: .memory,
+      fileMetadata: fileMetadata)
+
+    let navigationState = NavigationState()
+    let errorHandler = ErrorHandler()
+    let authState = AuthState(
+      authService: authService,
+      accessTokenService: accessTokenService,
+      deviceService: deviceService)
+    let networkMonitor = NetworkMonitor(isOnline: true, startMonitoring: false)
+    let settingsPersistence = InMemoryAppearanceSettingsPersistence()
+    let appearanceSettings = AppearanceSettings(persistence: settingsPersistence)
+    let windowSettings = WindowSettings(
+      persistence: settingsPersistence,
+      windowLevel: .disabled)
+    let sectionVisibility = SectionVisibilityStore(
+      persistence: InMemorySectionVisibilityPersistence())
+
+    let featureFactories = makeFeatureFactories(
+      authService: authService,
+      contentService: contentService,
+      epgService: epgService,
+      collectionsService: collectionsService,
+      deviceService: deviceService,
+      userService: userService,
+      actionsService: actionsService,
+      searchRepository: SearchRepositoryStub(),
+      recentsRepository: InMemoryRecentSearchRepository(),
+      commentsRepository: PreviewCommentsRepository(),
+      extrasService: EmptyMediaExtrasService(),
+      downloadedFilesDatabase: downloadedFilesDatabase,
+      downloadManager: downloadManager,
+      seasonDownloadManager: seasonDownloadManager,
+      localProgressStore: localProgressStore,
+      libraryState: libraryState,
+      preferences: preferences,
+      fileMetadata: fileMetadata,
+      storageService: .inMemory,
+      authState: authState,
+      errorHandler: errorHandler,
+      clock: clock,
+      authorizationPollingClock: .disabled(at: clock.now()),
+      authorizationPlatform: .disabled,
+      lifecycle: .disabled,
+      playbackActivity: NoopPlaybackActivityCoordinator(),
+      makeRemoteCommands: { NoopPlayerRemoteCommands() },
+      makeNotificationCenter: { notificationCenter })
+
+    return AppDependencies(
+      navigationState: navigationState,
+      errorHandler: errorHandler,
+      authState: authState,
+      networkMonitor: networkMonitor,
+      appearanceSettings: appearanceSettings,
+      windowSettings: windowSettings,
+      sectionVisibility: sectionVisibility,
+      libraryState: libraryState,
+      featureFactories: featureFactories,
+      imageLoader: DisabledImageLoader(),
+      imageCacheActions: .disabled,
+      remoteVideoPlaybackEnabled: false,
+      notificationCenter: notificationCenter,
+      deviceService: deviceService,
+      downloadNotifications: downloadNotifications)
+  }
+
+  func registerAuthorizedDevice() async {
+    await deviceService.registerDeviceName()
+    await deviceService.syncCapabilities()
+  }
+
+  @MainActor
+  func requestDownloadNotificationPermission() async {
+    _ = await downloadNotifications.requestPermission()
+  }
+
+  // MARK: - Composition helpers
+
+  @MainActor
+  private static func makeFeatureFactories(
+    authService: AuthorizationService,
+    contentService: VideoContentService,
+    epgService: EPGService,
+    collectionsService: CollectionsService,
+    deviceService: DeviceService,
+    userService: UserService,
+    actionsService: UserActionsService,
+    searchRepository: any SearchRepository,
+    recentsRepository: any RecentSearchRepository,
+    commentsRepository: any CommentsRepository,
+    extrasService: any MediaExtrasProviding,
+    downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
+    downloadManager: DownloadManager<DownloadMeta>,
+    seasonDownloadManager: SeasonDownloadManager,
+    localProgressStore: LocalWatchProgressStore,
+    libraryState: MediaLibraryStore,
+    preferences: any UserPreferences,
+    fileMetadata: any FileMetadataReading,
+    storageService: StorageUsageService,
+    authState: AuthState,
+    errorHandler: ErrorHandler,
+    clock: AppClock,
+    authorizationPollingClock: AuthorizationPollingClock,
+    authorizationPlatform: AuthorizationPlatformServices,
+    lifecycle: ApplicationLifecycleActions,
+    playbackActivity: any PlaybackActivityCoordinating,
+    makeRemoteCommands: @escaping @MainActor () -> any PlayerRemoteCommandManaging,
+    makeNotificationCenter: @escaping () -> NotificationCenter
+  ) -> FeatureFactories {
+    FeatureFactories(
+      auth: AuthFeatureFactory(
+        authService: authService,
+        authState: authState,
+        errorHandler: errorHandler,
+        platform: authorizationPlatform,
+        pollingClock: authorizationPollingClock),
+      browse: BrowseFeatureFactory(
+        contentService: contentService,
+        epgService: epgService,
+        collectionsService: collectionsService,
+        searchRepository: searchRepository,
+        recentsRepository: recentsRepository,
+        localProgressStore: localProgressStore,
+        authState: authState,
+        errorHandler: errorHandler,
+        clock: clock),
+      library: LibraryFeatureFactory(
+        contentService: contentService,
+        actionsService: actionsService,
+        localProgressStore: localProgressStore,
+        libraryState: libraryState,
+        authState: authState,
+        errorHandler: errorHandler),
+      media: MediaFeatureFactory(
+        contentService: contentService,
+        actionsService: actionsService,
+        downloadManager: downloadManager,
+        downloadedFilesDatabase: downloadedFilesDatabase,
+        localProgressStore: localProgressStore,
+        seasonDownloadManager: seasonDownloadManager,
+        libraryState: libraryState,
+        commentsRepository: commentsRepository,
+        extrasService: extrasService,
+        preferences: preferences,
+        fileMetadata: fileMetadata,
+        playbackActivity: playbackActivity,
+        makeRemoteCommands: makeRemoteCommands,
+        makeNotificationCenter: makeNotificationCenter,
+        errorHandler: errorHandler),
+      downloads: DownloadsFeatureFactory(
+        downloadsDatabase: downloadedFilesDatabase,
+        downloadManager: downloadManager,
+        fileMetadata: fileMetadata,
+        storageUsageService: storageService),
+      profile: ProfileFeatureFactory(
+        userService: userService,
+        deviceService: deviceService,
+        preferences: preferences,
+        lifecycle: lifecycle,
+        authState: authState,
+        errorHandler: errorHandler))
+  }
+
+  @MainActor
+  private static func connectDownloadCallbacks(
+    downloadManager: DownloadManager<DownloadMeta>,
+    seasonDownloadManager: SeasonDownloadManager,
+    notifications: any DownloadNotifying
+  ) {
+    downloadManager.onDownloadFinished = { [weak seasonDownloadManager, weak notifications] url, meta in
+      Task { @MainActor in
+        let handledBySeason = seasonDownloadManager?.handleFinished(url: url) ?? false
+        if !handledBySeason {
+          notifications?.notifyFinished(title: meta.notificationTitle, identifier: "\(meta.id)")
+        }
+      }
+    }
+    downloadManager.onDownloadFailed = { [weak notifications] _, meta, _ in
+      Task { @MainActor in
+        notifications?.notifyFailed(title: meta.notificationTitle, identifier: "\(meta.id)")
+      }
+    }
+  }
+
+  private static func makeAPIClient(
+    baseURL: String,
     accessTokenService: AccessTokenService,
+    session: URLSessionProtocol,
     credentialRefresher: any CredentialRefreshing
   ) -> APIClient {
     APIClient(
       baseUrl: baseURL,
-      // Never install the cURL/response debug plugins here: they include bearer tokens,
-      // OAuth responses, and account data in unified logs.
       plugins: [AccessTokenPlugin(accessTokenService: accessTokenService)],
+      session: session,
       cache: ResponseCache(),
       credentialRefresher: credentialRefresher,
-      cachePartitionProvider: AccessTokenCachePartitionProvider(accessTokenService: accessTokenService))
+      cachePartitionProvider: AccessTokenCachePartitionProvider(
+        accessTokenService: accessTokenService))
+  }
+
+  private static func makeStorageUsageService(
+    database: DownloadedFilesDatabase<DownloadMeta>,
+    fileMetadata: any FileMetadataReading,
+    imageCache: ImageCacheActions,
+    epgService: EPGService
+  ) -> StorageUsageService {
+    StorageUsageService(
+      load: {
+        let downloadURLs = (database.readData() ?? []).map { database.localFileURL(for: $0) }
+        return await Task.detached(priority: .utility) {
+          let total = fileMetadata.appStorageRoots().reduce(Int64(0)) {
+            $0 + fileMetadata.byteSize(of: $1)
+          }
+          let downloads = downloadURLs.reduce(Int64(0)) {
+            $0 + fileMetadata.byteSize(of: $1)
+          }
+          return StorageUsage(
+            total: total,
+            downloads: downloads,
+            imageCache: Int64(imageCache.diskUsageBytes()),
+            epg: EPGServiceImpl.diskUsageBytes())
+        }.value
+      },
+      clearImageCache: {
+        await Task.detached(priority: .utility) {
+          let bytes = Int64(imageCache.diskUsageBytes())
+          imageCache.clear()
+          return bytes
+        }.value
+      },
+      clearEPGCache: {
+        let bytes = await Task.detached(priority: .utility) {
+          EPGServiceImpl.diskUsageBytes()
+        }.value
+        await epgService.clearCache()
+        return bytes
+      })
   }
 }
 
-// MARK: - Preview fixtures (in-memory, no production side effects)
-
-private enum PreviewURLs {
-  static let directory: URL = {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("KinoPubPreview-\(UUID().uuidString)")
-    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-    return url
-  }()
-  static let progress = directory.appendingPathComponent("progress.json")
-  static let library = directory.appendingPathComponent("library.json")
-}
-
-/// In-memory keychain so previews never touch the real keychain.
-private final class PreviewKeychainStorage: KeychainStorage {
-  private var storage: [String: Data] = [:]
-  private let lock = NSLock()
-
-  func object<Value>(for key: Key<Value>) -> Value? where Value: Codable {
-    lock.lock(); defer { lock.unlock() }
-    guard let data = storage[key.rawValue] else { return nil }
-    return try? JSONDecoder().decode(Value.self, from: data)
-  }
-
-  func setObject<Value>(_ object: Value?, for key: Key<Value>) where Value: Codable {
-    lock.lock(); defer { lock.unlock() }
-    if let object, let data = try? JSONEncoder().encode(object) {
-      storage[key.rawValue] = data
-    } else {
-      storage.removeValue(forKey: key.rawValue)
-    }
-  }
-
-  func clear() {
-    lock.lock(); defer { lock.unlock() }
-    storage.removeAll()
-  }
-}
-
-/// Writes preview persistence into the temporary directory instead of the app container.
-private struct PreviewFileSaver: FileSaving {
-  func saveFile(from sourceURL: URL, to destinationURL: URL) throws {
-    try? FileManager.default.removeItem(at: destinationURL)
-    try FileManager.default.moveItem(at: sourceURL, to: destinationURL)
-  }
-
-  func removeFile(at sourceURL: URL) throws {
-    try FileManager.default.removeItem(at: sourceURL)
-  }
-
-  func getDocumentsDirectoryURL(forFilename filename: String) -> URL {
-    PreviewURLs.directory.appendingPathComponent(filename)
-  }
-}
-
-/// Empty comments feed for previews.
 private struct PreviewCommentsRepository: CommentsRepository {
   func comments(for mediaID: Int) async throws -> [KinoPubDomain.Comment] { [] }
 }

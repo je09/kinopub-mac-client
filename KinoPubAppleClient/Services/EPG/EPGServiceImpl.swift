@@ -38,7 +38,7 @@ actor EPGServiceImpl: EPGService {
   private lazy var sources: [SourceConfig] = Self.loadSources()
   private var memoryCache: [String: CachedGuide] = [:]  // keyed by source id
   
-  init(session: URLSession = .shared) {
+  init(session: URLSession) {
     self.session = session
     self.cachesDir = Self.cacheDirectory
   }
@@ -82,7 +82,7 @@ actor EPGServiceImpl: EPGService {
         if let data = try? Data(contentsOf: url),
            let cached = try? JSONDecoder.epg.decode(CachedGuide.self, from: data)
         {
-          if newest == nil || cached.fetchedAt > newest! { newest = cached.fetchedAt }
+          if newest.map({ cached.fetchedAt > $0 }) ?? true { newest = cached.fetchedAt }
         }
       }
     }

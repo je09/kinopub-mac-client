@@ -13,7 +13,8 @@ struct MainView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var errorHandler: ErrorHandler
   @EnvironmentObject var authState: AuthState
-  @Environment(\.dependencies) var dependencies
+  @Environment(\.featureFactories) private var injectedFeatures
+  private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   
   @StateObject private var catalog: MediaCatalog
   @State private var showShortCutPicker: Bool = false
@@ -70,9 +71,8 @@ struct MainView: View {
         isPresented: $showFilterPicker,
         content: {
           FilterView(
-            model: FilterModel(
+            model: features.browse.makeFilterModel(
               contentType: catalog.contentType,
-              filterDataService: dependencies.contentService,
               initialFilter: catalog.activeFilter),
             onApply: { filter in
               catalog.apply(filter: filter)
@@ -116,17 +116,10 @@ struct MainView: View {
 }
 
 struct MainView_Previews: PreviewProvider {
-  @StateObject static var navState = NavigationState()
-  
   static var previews: some View {
-    MainView(
-      catalog: MediaCatalog(
-        itemsService: VideoContentServiceMock(),
-        authState: AuthState(
-          authService: AuthorizationServiceMock(), accessTokenService: AccessTokenServiceMock(),
-          deviceService: DeviceServiceMock()), errorHandler: ErrorHandler())
-    )
-    .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return MainView(catalog: dependencies.featureFactories.browse.makeCatalog())
+      .appPreviewEnvironment(dependencies)
   }
 }
 
@@ -138,7 +131,8 @@ struct MainView_Previews: PreviewProvider {
 /// via the supplied `linkProvider`.
 struct FilteredCatalogView: View {
   @EnvironmentObject var errorHandler: ErrorHandler
-  @Environment(\.dependencies) var dependencies
+  @Environment(\.featureFactories) private var injectedFeatures
+  private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   @StateObject private var catalog: MediaCatalog
   private let title: String
   private let linkProvider: NavigationLinkProvider
@@ -201,9 +195,8 @@ struct FilteredCatalogView: View {
       // Seed the sheet with the section's active filter (e.g. a preset's genre), so opening Filters
       // on Cartoons/Stand-up shows that genre selected instead of "Any".
       FilterView(
-        model: FilterModel(
+        model: features.browse.makeFilterModel(
           contentType: catalog.contentType,
-          filterDataService: dependencies.contentService,
           initialFilter: catalog.activeFilter),
         onApply: { filter in
           catalog.apply(filter: filter)

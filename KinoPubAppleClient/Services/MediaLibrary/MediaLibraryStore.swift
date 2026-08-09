@@ -19,9 +19,13 @@ import Combine
 import KinoPubBackend
 import KinoPubKit
 
-/// Not `@MainActor` so it can be built inside `AppDependencies`' nonisolated initializer; all
-/// mutations are invoked from the main thread (views / @MainActor models) and the download republish
-/// sinks deliver on main, so `@Published` updates stay main-thread.
+enum MediaLibraryPersistence {
+  case file(URL)
+  case memory
+}
+
+/// Not `@MainActor` so it can be built inside app bootstrap; all mutations are invoked from the
+/// main thread (views / @MainActor models) and download republish sinks deliver on main.
 final class MediaLibraryStore: ObservableObject {
   
   enum DownloadStatus: Equatable {
@@ -94,7 +98,8 @@ final class MediaLibraryStore: ObservableObject {
   private let progressStore: LocalWatchProgressStore
   private let actionsService: UserActionsService
   
-  private let fileURL: URL
+  private let fileURL: URL?
+  private let fileMetadata: any FileMetadataReading
   private var cancellables = Set<AnyCancellable>()
   
   init(
@@ -102,14 +107,18 @@ final class MediaLibraryStore: ObservableObject {
     downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
     progressStore: LocalWatchProgressStore,
     actionsService: UserActionsService,
-    fileURL: URL? = nil
+    persistence: MediaLibraryPersistence,
+    fileMetadata: any FileMetadataReading
   ) {
     self.downloadManager = downloadManager
     self.downloadedFilesDatabase = downloadedFilesDatabase
     self.progressStore = progressStore
     self.actionsService = actionsService
-    let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    self.fileURL = fileURL ?? directory.appendingPathComponent("media_library.json")
+    self.fileMetadata = fileMetadata
+    switch persistence {
+    case .file(let url): self.fileURL = url
+    case .memory: self.fileURL = nil
+    }
     load()
     rebuildDownloadedIndex()
     
@@ -254,8 +263,9 @@ final class MediaLibraryStore: ObservableObject {
   /// Rebuild the completed-download index from the downloaded files database.
   private func rebuildDownloadedIndex() {
     var keys = Set<String>()
-    for file in (downloadedFilesDatabase.readData() ?? [])
-    where FileManager.default.fileExists(atPath: file.localFileURL.path) {
+    for file in (downloadedFilesDatabase.readData() ?? []) {
+      let localURL = downloadedFilesDatabase.localFileURL(for: file)
+      guard fileMetadata.fileExists(at: localURL) else { continue }
       keys.insert(Self.downloadKey(file.metadata.id, file.metadata.metadata.video, file.metadata.metadata.season))
     }
     downloadedKeys = keys
@@ -359,7 +369,8 @@ final class MediaLibraryStore: ObservableObject {
   // MARK: - Persistence
   
   private func load() {
-    guard let data = try? Data(contentsOf: fileURL),
+    guard let fileURL,
+          let data = try? Data(contentsOf: fileURL),
           let decoded = try? JSONDecoder().decode(Persisted.self, from: data)
     else { return }
     records = decoded.records
@@ -378,7 +389,7 @@ final class MediaLibraryStore: ObservableObject {
       audioPreferences: audioPreferences,
       subtitlePreferences: subtitlePreferences,
       userVotes: userVotes)
-    guard let data = try? JSONEncoder().encode(snapshot) else { return }
+    guard let fileURL, let data = try? JSONEncoder().encode(snapshot) else { return }
     try? data.write(to: fileURL, options: .atomic)
   }
 }

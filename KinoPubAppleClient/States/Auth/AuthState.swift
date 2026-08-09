@@ -22,9 +22,9 @@ final class AuthState: ObservableObject {
   @Published var userState: UserState = .unauthorized
   @Published var shouldShowAuthentication: Bool = false
   
-  private var authService: AuthorizationService
-  private var accessTokenService: AccessTokenService
-  private var deviceService: DeviceService
+  private let authService: AuthorizationService
+  private let accessTokenService: AccessTokenService
+  private let deviceService: DeviceService
   
   /// Initializes the `AuthState` with the provided services.
   /// - Parameters:

@@ -8,6 +8,7 @@
 import AppKit
 import SwiftUI
 import KinoPubKit
+import KinoPubUI
 
 enum WindowMetrics {
   static let minimum = CGSize(width: 900, height: 600)
@@ -17,26 +18,30 @@ enum WindowMetrics {
 @main
 struct KinoPubAppleClientApp: App {
 
-  @StateObject var navigationState = NavigationState()
-  @StateObject var errorHandler = ErrorHandler()
-  @StateObject var authState: AuthState
-  @StateObject var networkMonitor = NetworkMonitor()
-
-  @StateObject var windowSettings = WindowSettings()
-  @StateObject var appearanceSettings = AppearanceSettings()
+  @StateObject private var navigationState: NavigationState
+  @StateObject private var errorHandler: ErrorHandler
+  @StateObject private var authState: AuthState
+  @StateObject private var networkMonitor: NetworkMonitor
+  @StateObject private var sectionVisibility: SectionVisibilityStore
+  @StateObject private var windowSettings: WindowSettings
+  @StateObject private var appearanceSettings: AppearanceSettings
   @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
   /// Composition root: every service is created here once and injected into the view tree.
   private let dependencies: AppDependencies
 
   init() {
-    let dependencies = AppDependencies.make()
+    let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    let dependencies = isRunningTests ? AppDependencies.preview() : AppDependencies.make()
     self.dependencies = dependencies
-    _authState = StateObject(
-      wrappedValue: AuthState(
-        authService: dependencies.authService,
-        accessTokenService: dependencies.accessTokenService,
-        deviceService: dependencies.deviceService))
+    _navigationState = StateObject(wrappedValue: dependencies.navigationState)
+    _errorHandler = StateObject(wrappedValue: dependencies.errorHandler)
+    _authState = StateObject(wrappedValue: dependencies.authState)
+    _networkMonitor = StateObject(wrappedValue: dependencies.networkMonitor)
+    _appearanceSettings = StateObject(wrappedValue: dependencies.appearanceSettings)
+    _windowSettings = StateObject(wrappedValue: dependencies.windowSettings)
+    _sectionVisibility = StateObject(wrappedValue: dependencies.sectionVisibility)
+    delegate.imageCacheMaintenance = dependencies.imageCacheActions.purgeExpiredIfNeeded
   }
 
   var body: some Scene {
@@ -48,27 +53,31 @@ struct KinoPubAppleClientApp: App {
         // (dark background but black text), so on a Light-mode Mac text/icons render invisible. Force
         // dark so the assets always resolve their Dark variant.
         .preferredColorScheme(.dark)
-        .environment(\.dependencies, dependencies)
+        .environment(\.featureFactories, dependencies.featureFactories)
+        .environment(\.kinoImageLoader, dependencies.imageLoader)
+        .environment(
+          \.kinoRemoteVideoPlaybackEnabled,
+          dependencies.remoteVideoPlaybackEnabled)
+        .environment(\.appNotificationCenter, dependencies.notificationCenter)
         .environmentObject(navigationState)
         .environmentObject(authState)
         .environmentObject(errorHandler)
         .environmentObject(networkMonitor)
         .environmentObject(appearanceSettings)
+        .environmentObject(sectionVisibility)
         .environmentObject(dependencies.libraryState)
         .onAppear { windowSettings.updateWindowLevel() }
         // Register this device's name once authorized, so it isn't listed as "unknown".
         .task(id: authState.userState) {
           if authState.userState == .authorized {
-            await dependencies.deviceService.registerDeviceName()
-            // Advertise HEVC/4K so kino.pub serves HEVC + HDR10 streams to the native player.
-            await dependencies.deviceService.syncCapabilities()
+            await dependencies.registerAuthorizedDevice()
           }
         }
         // Ask once for permission to post download-complete notifications.
         .task {
           // Hosted unit tests launch the app process; never prompt for system permissions there.
           guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
-          await dependencies.downloadNotificationManager.requestPermission()
+          await dependencies.requestDownloadNotificationPermission()
         }
         .frame(
           minWidth: WindowMetrics.minimum.width,
@@ -85,9 +94,10 @@ struct KinoPubAppleClientApp: App {
     }
 
     Settings {
-      SettingsView()
+      SettingsView(imageCache: dependencies.imageCacheActions)
         .environmentObject(windowSettings)
         .environmentObject(appearanceSettings)
+        .environmentObject(sectionVisibility)
         .tint(appearanceSettings.accent.color)
         .accentColor(appearanceSettings.accent.color)
         .preferredColorScheme(.dark)

@@ -59,9 +59,8 @@ extension View {
 struct RouteDestinationView: View {
   let route: Route
   
-  @Environment(\.dependencies) private var dependencies
-  @EnvironmentObject private var authState: AuthState
-  @EnvironmentObject private var errorHandler: ErrorHandler
+  @Environment(\.featureFactories) private var injectedFeatures
+  private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   
   var body: some View {
     switch route {
@@ -72,7 +71,7 @@ struct RouteDestinationView: View {
     case .seasons(let seasons):
       SeasonsView(model: SeasonsModel(seasons: seasons, linkProvider: RouteLinkProvider()))
     case .season(let season):
-      SeasonView(model: SeasonModel(season: season, linkProvider: RouteLinkProvider(), downloadManager: dependencies.downloadManager))
+      SeasonView(model: features.media.makeSeasonModel(season))
     case .player(let item):
       player(item, mode: .media)
     case .episodePlayer(let episode, let queue):
@@ -81,52 +80,30 @@ struct RouteDestinationView: View {
       player(item, mode: .trailer)
     case .filteredCatalog(let filter, let title):
       FilteredCatalogView(
-        catalog: MediaCatalog(
-          itemsService: dependencies.contentService,
-          authState: authState,
-          errorHandler: errorHandler,
-          filter: filter),
+        catalog: features.browse.makeCatalog(filter: filter),
         title: title,
         linkProvider: RouteLinkProvider())
     case .filteredCatalogQuery(let query, let title):
       FilteredCatalogView(
-        catalog: MediaCatalog(
-          itemsService: dependencies.contentService,
-          authState: authState,
-          errorHandler: errorHandler,
-          filter: MediaItemsFilter(query: query)),
+        catalog: features.browse.makeCatalog(filter: MediaItemsFilter(query: query)),
         title: title,
         linkProvider: RouteLinkProvider())
     case .personSearch(let query, let field, let title):
       PersonSearchView(
-        model: SearchModel(
-          repository: dependencies.searchRepository,
-          errorHandler: errorHandler),
+        model: features.browse.makeSearchModel(),
         query: query,
         field: field,
         title: title,
         linkProvider: RouteLinkProvider())
     case .genre(let id, let title):
       GenreResultsView(
-        model: SearchModel(
-          repository: dependencies.searchRepository,
-          errorHandler: errorHandler),
+        model: features.browse.makeSearchModel(),
         genreId: id,
         title: title)
     case .bookmark(let bookmark):
-      BookmarkView(
-        model: BookmarkModel(
-          bookmark: bookmark,
-          itemsService: dependencies.contentService,
-          actionsService: dependencies.actionsService,
-          libraryState: dependencies.libraryState,
-          errorHandler: errorHandler))
+      BookmarkView(model: features.library.makeBookmarkModel(bookmark))
     case .collection(let collection):
-      CollectionDetailView(
-        model: CollectionDetailModel(
-          collection: collection,
-          collectionsService: dependencies.collectionsService,
-          errorHandler: errorHandler))
+      CollectionDetailView(model: features.browse.makeCollectionDetailModel(collection))
     case .mediaList(let items, let title):
       MediaListGridView(items: items, title: title)
     case .mediaSummaries(let items, let title):
@@ -138,17 +115,7 @@ struct RouteDestinationView: View {
   
   @ViewBuilder
   private func mediaItem(id: Int) -> some View {
-    MediaItemView(
-      model: MediaItemModel(
-        mediaItemId: id,
-        itemsService: dependencies.contentService,
-        downloadManager: dependencies.downloadManager,
-        linkProvider: RouteLinkProvider(),
-        errorHandler: errorHandler,
-        actionsService: dependencies.actionsService,
-        libraryState: dependencies.libraryState,
-        localProgressStore: dependencies.localProgressStore,
-        seasonDownloadManager: dependencies.seasonDownloadManager))
+    MediaItemView(model: features.media.makeMediaItemModel(id: id))
   }
   
   @ViewBuilder
@@ -158,14 +125,9 @@ struct RouteDestinationView: View {
     episodeQueue: [Episode] = []
   ) -> some View {
     PlayerView(
-      manager: PlayerManager(
-        playItem: item,
-        watchMode: mode,
-        downloadedFilesDatabase: dependencies.downloadedFilesDatabase,
-        actionsService: dependencies.actionsService,
-        contentService: dependencies.contentService,
-        localProgressStore: dependencies.localProgressStore,
-        libraryState: dependencies.libraryState,
+      manager: features.media.makePlayerManager(
+        item: item,
+        mode: mode,
         episodeQueue: episodeQueue))
   }
 }

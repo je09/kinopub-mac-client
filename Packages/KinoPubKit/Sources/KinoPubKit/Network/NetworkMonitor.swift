@@ -14,16 +14,24 @@ import Combine
 public final class NetworkMonitor: ObservableObject {
 
   /// Whether the device currently has a usable network path. Debounced (see below).
-  @Published public private(set) var isOnline: Bool = true
+  @Published public private(set) var isOnline: Bool
 
-  private let monitor = NWPathMonitor()
+  private let monitor: NWPathMonitor?
   private let queue = DispatchQueue(label: "com.kinopub.networkmonitor")
   /// A flip is only committed after the new state stays stable for this long, so a brief drop /
   /// reconnect doesn't yank the whole UI in and out of offline mode.
   private let debounce: UInt64 = 800_000_000
   private var pendingFlip: Task<Void, Never>?
 
-  public init() {
+  /// `startMonitoring: false` creates a deterministic, side-effect-free fixture for previews/tests.
+  public init(isOnline: Bool, startMonitoring: Bool) {
+    self.isOnline = isOnline
+    guard startMonitoring else {
+      self.monitor = nil
+      return
+    }
+    let monitor = NWPathMonitor()
+    self.monitor = monitor
     monitor.pathUpdateHandler = { [weak self] path in
       let online = path.status == .satisfied
       Task { @MainActor [weak self] in self?.schedule(online) }
@@ -47,6 +55,6 @@ public final class NetworkMonitor: ObservableObject {
   }
 
   deinit {
-    monitor.cancel()
+    monitor?.cancel()
   }
 }

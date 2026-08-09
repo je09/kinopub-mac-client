@@ -95,6 +95,32 @@ enum SidebarDensity: String, CaseIterable, Identifiable {
   }
 }
 
+protocol AppearanceSettingsPersisting: AnyObject {
+  func string(forKey key: String) -> String?
+  func bool(forKey key: String) -> Bool?
+  func set(_ value: String, forKey key: String)
+  func set(_ value: Bool, forKey key: String)
+}
+
+final class UserDefaultsAppearanceSettingsPersistence: AppearanceSettingsPersisting {
+  private let defaults: UserDefaults
+
+  init(defaults: UserDefaults) { self.defaults = defaults }
+  func string(forKey key: String) -> String? { defaults.string(forKey: key) }
+  func bool(forKey key: String) -> Bool? { defaults.object(forKey: key) as? Bool }
+  func set(_ value: String, forKey key: String) { defaults.set(value, forKey: key) }
+  func set(_ value: Bool, forKey key: String) { defaults.set(value, forKey: key) }
+}
+
+final class InMemoryAppearanceSettingsPersistence: AppearanceSettingsPersisting {
+  private var values: [String: Any] = [:]
+
+  func string(forKey key: String) -> String? { values[key] as? String }
+  func bool(forKey key: String) -> Bool? { values[key] as? Bool }
+  func set(_ value: String, forKey key: String) { values[key] = value }
+  func set(_ value: Bool, forKey key: String) { values[key] = value }
+}
+
 final class AppearanceSettings: ObservableObject {
   private enum Key {
     static let accent = "appearance.accent"
@@ -105,36 +131,36 @@ final class AppearanceSettings: ObservableObject {
   }
   
   @Published var accent: AppAccent {
-    didSet { defaults.set(accent.rawValue, forKey: Key.accent) }
+    didSet { persistence.set(accent.rawValue, forKey: Key.accent) }
   }
   @Published var sidebarAppearance: SidebarAppearance {
-    didSet { defaults.set(sidebarAppearance.rawValue, forKey: Key.sidebarAppearance) }
+    didSet { persistence.set(sidebarAppearance.rawValue, forKey: Key.sidebarAppearance) }
   }
   @Published var sidebarIcons: SidebarIconStyle {
-    didSet { defaults.set(sidebarIcons.rawValue, forKey: Key.sidebarIcons) }
+    didSet { persistence.set(sidebarIcons.rawValue, forKey: Key.sidebarIcons) }
   }
   @Published var sidebarDensity: SidebarDensity {
-    didSet { defaults.set(sidebarDensity.rawValue, forKey: Key.sidebarDensity) }
+    didSet { persistence.set(sidebarDensity.rawValue, forKey: Key.sidebarDensity) }
   }
   @Published var showsSectionHeaders: Bool {
-    didSet { defaults.set(showsSectionHeaders, forKey: Key.sectionHeaders) }
+    didSet { persistence.set(showsSectionHeaders, forKey: Key.sectionHeaders) }
   }
   
-  private let defaults: UserDefaults
+  private let persistence: any AppearanceSettingsPersisting
   
-  init(defaults: UserDefaults = .standard) {
-    self.defaults = defaults
-    accent = AppAccent(rawValue: defaults.string(forKey: Key.accent) ?? "") ?? .system
+  init(persistence: any AppearanceSettingsPersisting) {
+    self.persistence = persistence
+    accent = AppAccent(rawValue: persistence.string(forKey: Key.accent) ?? "") ?? .system
     sidebarAppearance =
     SidebarAppearance(
-      rawValue: defaults.string(forKey: Key.sidebarAppearance) ?? ""
+      rawValue: persistence.string(forKey: Key.sidebarAppearance) ?? ""
     ) ?? .system
-    sidebarIcons = SidebarIconStyle(rawValue: defaults.string(forKey: Key.sidebarIcons) ?? "") ?? .accent
+    sidebarIcons = SidebarIconStyle(rawValue: persistence.string(forKey: Key.sidebarIcons) ?? "") ?? .accent
     sidebarDensity =
     SidebarDensity(
-      rawValue: defaults.string(forKey: Key.sidebarDensity) ?? ""
+      rawValue: persistence.string(forKey: Key.sidebarDensity) ?? ""
     ) ?? .comfortable
-    showsSectionHeaders = defaults.object(forKey: Key.sectionHeaders) as? Bool ?? true
+    showsSectionHeaders = persistence.bool(forKey: Key.sectionHeaders) ?? true
   }
   
   func reset() {
@@ -146,25 +172,31 @@ final class AppearanceSettings: ObservableObject {
   }
 }
 
-/// A class that manages the window settings, including the "always on top" feature.
-class WindowSettings: ObservableObject {
-  @Published var alwaysOnTop = UserDefaults.standard.bool(forKey: "alwaysOnTop") {
+/// App-owned window preferences with persistence and AppKit effects supplied by the composition root.
+@MainActor
+final class WindowSettings: ObservableObject {
+  private static let alwaysOnTopKey = "alwaysOnTop"
+
+  @Published var alwaysOnTop: Bool {
     didSet {
-      UserDefaults.standard.set(alwaysOnTop, forKey: "alwaysOnTop")
+      persistence.set(alwaysOnTop, forKey: Self.alwaysOnTopKey)
       updateWindowLevel()
     }
   }
-  
-  /// Updates the window level based on the "always on top" setting.
+
+  private let persistence: any AppearanceSettingsPersisting
+  private let windowLevel: WindowLevelActions
+
+  init(
+    persistence: any AppearanceSettingsPersisting,
+    windowLevel: WindowLevelActions
+  ) {
+    self.persistence = persistence
+    self.windowLevel = windowLevel
+    alwaysOnTop = persistence.bool(forKey: Self.alwaysOnTopKey) ?? false
+  }
+
   func updateWindowLevel() {
-    if alwaysOnTop {
-      NSApp.windows.forEach { window in
-        window.level = .floating
-      }
-    } else {
-      NSApp.windows.forEach { window in
-        window.level = .normal
-      }
-    }
+    windowLevel.apply(alwaysOnTop)
   }
 }

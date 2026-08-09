@@ -20,11 +20,16 @@ final class DownloadTests: XCTestCase {
   override func setUp() {
     super.setUp()
     fileSaverMock = FileSaverMock()
-    downloadManager = DownloadManager(fileSaver: fileSaverMock,
-                                      database: DownloadedFilesDatabase(fileSaver: fileSaverMock))
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [SuspendedURLProtocol.self]
+    downloadManager = DownloadManager(
+      fileSaver: fileSaverMock,
+      database: DownloadedFilesDatabase(fileSaver: fileSaverMock),
+      sessionConfiguration: configuration)
   }
 
   override func tearDown() {
+    downloadManager.session.invalidateAndCancel()
     downloadManager = nil
     fileSaverMock = nil
     super.tearDown()
@@ -54,10 +59,6 @@ final class DownloadTests: XCTestCase {
   func testPause_TransitionsToPausedAndClearsTask() {
     let download = Download(url: url, metadata: metadata, manager: downloadManager)
     download.resume()
-
-    // Replace the real background task with a mock whose resume-data callback
-    // fires synchronously, so the paused state transition is deterministic.
-    download.task = URLSessionDownloadTaskMock(url: url, resumeBlock: {})
 
     download.pause()
 

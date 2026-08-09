@@ -35,10 +35,10 @@ enum BookmarkSort: CaseIterable, Identifiable {
 @MainActor
 class BookmarkModel: ObservableObject {
   
-  private var contentService: VideoContentService
-  private var actionsService: UserActionsService
-  private var errorHandler: ErrorHandler
-  private var libraryState: MediaLibraryStore
+  private let contentService: VideoContentService
+  private let actionsService: UserActionsService
+  private let errorHandler: ErrorHandler
+  private let libraryState: MediaLibraryStore
   
   public var bookmark: Bookmark
   @Published public var items: [MediaItem] = MediaItem.skeletonMock()

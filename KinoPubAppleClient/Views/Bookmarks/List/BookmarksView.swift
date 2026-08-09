@@ -76,16 +76,8 @@ struct BookmarksView: View {
 
 struct BookmarksView_Previews: PreviewProvider {
   static var previews: some View {
-    let deps = AppDependencies.preview()
-    return BookmarksView(
-      catalog: BookmarksCatalog(
-        itemsService: VideoContentServiceMock(),
-        libraryState: deps.libraryState,
-        authState: AuthState(
-          authService: AuthorizationServiceMock(), accessTokenService: AccessTokenServiceMock(),
-          deviceService: DeviceServiceMock()),
-        errorHandler: ErrorHandler())
-    )
-    .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return BookmarksView(catalog: dependencies.featureFactories.library.makeBookmarksCatalog())
+      .appPreviewEnvironment(dependencies)
   }
 }

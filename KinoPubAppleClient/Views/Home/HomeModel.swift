@@ -71,10 +71,11 @@ class HomeModel: ObservableObject {
     var finished: Bool { watch?.isFinished ?? false }
   }
   
-  private var authState: AuthState
-  private var errorHandler: ErrorHandler
-  private var itemsService: VideoContentService
-  private var localProgressStore: LocalWatchProgressStore
+  private let authState: AuthState
+  private let errorHandler: ErrorHandler
+  private let itemsService: VideoContentService
+  private let localProgressStore: LocalWatchProgressStore
+  private let clock: AppClock
   private var bag = Set<AnyCancellable>()
   
   @Published public var shelves: [Shelf] = HomeModel.skeletonShelves()
@@ -92,12 +93,14 @@ class HomeModel: ObservableObject {
     itemsService: VideoContentService,
     localProgressStore: LocalWatchProgressStore,
     authState: AuthState,
-    errorHandler: ErrorHandler
+    errorHandler: ErrorHandler,
+    clock: AppClock
   ) {
     self.itemsService = itemsService
     self.localProgressStore = localProgressStore
     self.authState = authState
     self.errorHandler = errorHandler
+    self.clock = clock
     // Load when the model is created, not on the view's `.task` (which doesn't reliably fire in a
     // compact split view / nested navigation stack). `fetchData` is idempotent + auth-gated.
     Task { await fetchData() }
@@ -241,7 +244,7 @@ class HomeModel: ObservableObject {
       .sorted { $0.watchedAt > $1.watchedAt }
       .map { $0.item }
     continueWatchingLoading = false
-    lastContinueWatchingRefresh = Date()
+    lastContinueWatchingRefresh = clock.now()
   }
   
   /// Refresh mutable Home data after returning to this cached sidebar screen, without repeatedly
@@ -274,7 +277,7 @@ class HomeModel: ObservableObject {
   
   func refreshContinueWatchingIfStale() async {
     guard didLoadShelves,
-          lastContinueWatchingRefresh.map({ Date().timeIntervalSince($0) >= 30 }) ?? true
+          lastContinueWatchingRefresh.map({ clock.now().timeIntervalSince($0) >= 30 }) ?? true
     else { return }
     continueWatchingLoading = true
     await fetchData()

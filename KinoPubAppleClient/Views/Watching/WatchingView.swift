@@ -180,14 +180,8 @@ struct WatchingSerialView: View {
 
 struct WatchingView_Previews: PreviewProvider {
   static var previews: some View {
-    WatchingView(
-      model: WatchingModel(
-        itemsService: VideoContentServiceMock(),
-        authState: AuthState(
-          authService: AuthorizationServiceMock(), accessTokenService: AccessTokenServiceMock(),
-          deviceService: DeviceServiceMock()),
-        errorHandler: ErrorHandler())
-    )
-    .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return WatchingView(model: dependencies.featureFactories.browse.makeWatchingModel(tab: .newEpisodes))
+      .appPreviewEnvironment(dependencies)
   }
 }

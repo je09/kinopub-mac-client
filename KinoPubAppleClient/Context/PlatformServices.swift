@@ -1,0 +1,326 @@
+//
+//  PlatformServices.swift
+//  KinoPubAppleClient
+//
+//  Narrow adapters for process, AppKit, persistence, clock, filesystem, and playback capabilities.
+//  Feature models receive these explicitly; previews use the in-memory/no-op implementations.
+//
+
+import AppKit
+import Foundation
+import MediaPlayer
+import SwiftUI
+import KinoPubBackend
+import KinoPubKit
+import KinoPubUI
+
+protocol MediaExtrasProviding {
+  func facts(filmId: Int) async throws -> [KpFact]
+  func reviews(filmId: Int) async throws -> KpReviewsPage
+  func staff(filmId: Int) async throws -> [KpStaffMember]
+  func images(filmId: Int) async throws -> [KpImage]
+}
+
+extension KinopoiskExtrasService: MediaExtrasProviding {}
+
+struct EmptyMediaExtrasService: MediaExtrasProviding {
+  func facts(filmId: Int) async throws -> [KpFact] { [] }
+  func reviews(filmId: Int) async throws -> KpReviewsPage { .empty }
+  func staff(filmId: Int) async throws -> [KpStaffMember] { [] }
+  func images(filmId: Int) async throws -> [KpImage] { [] }
+}
+
+private struct AppNotificationCenterKey: EnvironmentKey {
+  static let defaultValue = NotificationCenter()
+}
+
+extension EnvironmentValues {
+  var appNotificationCenter: NotificationCenter {
+    get { self[AppNotificationCenterKey.self] }
+    set { self[AppNotificationCenterKey.self] = newValue }
+  }
+}
+
+struct AppClock: Sendable {
+  let now: @Sendable () -> Date
+
+  static let continuous = AppClock(now: { Date() })
+  static func fixed(_ date: Date) -> AppClock { AppClock(now: { date }) }
+}
+
+@MainActor
+struct AuthorizationPlatformServices {
+  let copyText: (String) -> Void
+  let openURL: (URL) -> Void
+
+  static let live = AuthorizationPlatformServices(
+    copyText: { text in
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(text, forType: .string)
+    },
+    openURL: { NSWorkspace.shared.open($0) })
+
+  static let disabled = AuthorizationPlatformServices(copyText: { _ in }, openURL: { _ in })
+}
+
+struct ImageCacheActions: Sendable {
+  let diskUsageBytes: @Sendable () -> Int
+  let clear: @Sendable () -> Void
+  let purgeExpiredIfNeeded: @Sendable () -> Void
+
+  static func live(cache: ImageCache) -> ImageCacheActions {
+    ImageCacheActions(
+      diskUsageBytes: { cache.diskUsageBytes() },
+      clear: { cache.clear() },
+      purgeExpiredIfNeeded: { cache.purgeExpiredIfNeeded() })
+  }
+
+  static let disabled = ImageCacheActions(
+    diskUsageBytes: { 0 },
+    clear: {},
+    purgeExpiredIfNeeded: {})
+}
+
+@MainActor
+struct WindowLevelActions {
+  let apply: (Bool) -> Void
+
+  static let live = WindowLevelActions { alwaysOnTop in
+    NSApp.windows.forEach { $0.level = alwaysOnTop ? .floating : .normal }
+  }
+  static let disabled = WindowLevelActions(apply: { _ in })
+}
+
+@MainActor
+struct ApplicationLifecycleActions {
+  let restart: () -> Void
+
+  static let live = ApplicationLifecycleActions(restart: { exit(0) })
+  static let disabled = ApplicationLifecycleActions(restart: {})
+}
+
+protocol FileMetadataReading: Sendable {
+  func fileExists(at url: URL) -> Bool
+  func byteSize(of url: URL) -> Int64
+  func appStorageRoots() -> [URL]
+}
+
+struct SystemFileMetadataReader: FileMetadataReading {
+  func fileExists(at url: URL) -> Bool {
+    FileManager.default.fileExists(atPath: url.path)
+  }
+
+  func byteSize(of url: URL) -> Int64 {
+    let fileManager = FileManager.default
+    var isDirectory: ObjCBool = false
+    guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return 0 }
+    guard isDirectory.boolValue else {
+      let attributes = try? fileManager.attributesOfItem(atPath: url.path)
+      return (attributes?[.size] as? Int64) ?? 0
+    }
+
+    let keys: Set<URLResourceKey> = [
+      .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey,
+    ]
+    guard
+      let enumerator = fileManager.enumerator(
+        at: url,
+        includingPropertiesForKeys: Array(keys),
+        options: [.skipsHiddenFiles]
+      )
+    else { return 0 }
+
+    var total: Int64 = 0
+    for case let child as URL in enumerator {
+      let values = try? child.resourceValues(forKeys: keys)
+      total += Int64(
+        values?.totalFileAllocatedSize
+          ?? values?.fileAllocatedSize
+          ?? values?.fileSize
+          ?? 0)
+    }
+    return total
+  }
+
+  func appStorageRoots() -> [URL] {
+    let home = URL(fileURLWithPath: NSHomeDirectory())
+    return ["Documents", "Library", "tmp"].map { home.appendingPathComponent($0) }
+  }
+}
+
+struct InMemoryFileMetadataReader: FileMetadataReading {
+  var sizes: [URL: Int64] = [:]
+  var roots: [URL] = []
+
+  func fileExists(at url: URL) -> Bool { sizes[url] != nil }
+  func byteSize(of url: URL) -> Int64 { sizes[url] ?? 0 }
+  func appStorageRoots() -> [URL] { roots }
+}
+
+@MainActor
+protocol UserPreferences: AnyObject {
+  var selectedLanguage: String { get }
+  var streamQuality: StreamQuality { get }
+  var threeDMode: ThreeDMode { get }
+  func setSelectedLanguage(_ language: String)
+  func setStreamQuality(_ quality: StreamQuality)
+  func setThreeDMode(_ mode: ThreeDMode)
+}
+
+@MainActor
+final class UserDefaultsPreferences: UserPreferences {
+  private enum Key {
+    static let selectedLanguage = "selectedLanguage"
+    static let appleLanguages = "AppleLanguages"
+    static let threeDMode = "preferredThreeDMode"
+  }
+
+  private let defaults: UserDefaults
+
+  init(defaults: UserDefaults) {
+    self.defaults = defaults
+  }
+
+  var selectedLanguage: String {
+    defaults.string(forKey: Key.selectedLanguage)
+      ?? Locale.current.language.languageCode?.identifier
+      ?? "en"
+  }
+
+  var streamQuality: StreamQuality {
+    defaults.string(forKey: StreamQuality.userDefaultsKey)
+      .flatMap(StreamQuality.init(rawValue:))
+      ?? .auto
+  }
+
+  var threeDMode: ThreeDMode {
+    defaults.string(forKey: Key.threeDMode)
+      .flatMap(ThreeDMode.init(rawValue:))
+      ?? .sbsMono
+  }
+
+  func setSelectedLanguage(_ language: String) {
+    defaults.set(language, forKey: Key.selectedLanguage)
+    defaults.set([language], forKey: Key.appleLanguages)
+  }
+
+  func setStreamQuality(_ quality: StreamQuality) {
+    defaults.set(quality.rawValue, forKey: StreamQuality.userDefaultsKey)
+  }
+
+  func setThreeDMode(_ mode: ThreeDMode) {
+    defaults.set(mode.rawValue, forKey: Key.threeDMode)
+  }
+}
+
+@MainActor
+final class InMemoryUserPreferences: UserPreferences {
+  private(set) var selectedLanguage: String
+  private(set) var streamQuality: StreamQuality
+  private(set) var threeDMode: ThreeDMode
+
+  init(
+    selectedLanguage: String = "en",
+    streamQuality: StreamQuality = .auto,
+    threeDMode: ThreeDMode = .sbsMono
+  ) {
+    self.selectedLanguage = selectedLanguage
+    self.streamQuality = streamQuality
+    self.threeDMode = threeDMode
+  }
+
+  func setSelectedLanguage(_ language: String) { selectedLanguage = language }
+  func setStreamQuality(_ quality: StreamQuality) { streamQuality = quality }
+  func setThreeDMode(_ mode: ThreeDMode) { threeDMode = mode }
+}
+
+@MainActor
+protocol PlaybackActivityCoordinating: AnyObject {
+  func beginExclusivePlayback()
+  func endExclusivePlayback()
+}
+
+@MainActor
+final class LivePlaybackActivityCoordinator: PlaybackActivityCoordinating {
+  func beginExclusivePlayback() { PreviewPlaybackCoordinator.shared.beginExclusivePlayback() }
+  func endExclusivePlayback() { PreviewPlaybackCoordinator.shared.endExclusivePlayback() }
+}
+
+@MainActor
+final class NoopPlaybackActivityCoordinator: PlaybackActivityCoordinating {
+  func beginExclusivePlayback() {}
+  func endExclusivePlayback() {}
+}
+
+@MainActor
+protocol PlayerRemoteCommandManaging: AnyObject {
+  func configure(onPrevious: @escaping () -> Void, onNext: @escaping () -> Void)
+  func update(hasPrevious: Bool, hasNext: Bool)
+  func teardown()
+}
+
+@MainActor
+final class SystemPlayerRemoteCommands: PlayerRemoteCommandManaging {
+  private let commands: MPRemoteCommandCenter
+  private var previousTarget: Any?
+  private var nextTarget: Any?
+
+  init(commands: MPRemoteCommandCenter) {
+    self.commands = commands
+  }
+
+  func configure(onPrevious: @escaping () -> Void, onNext: @escaping () -> Void) {
+    teardown()
+    previousTarget = commands.previousTrackCommand.addTarget { _ in
+      DispatchQueue.main.async(execute: onPrevious)
+      return .success
+    }
+    nextTarget = commands.nextTrackCommand.addTarget { _ in
+      DispatchQueue.main.async(execute: onNext)
+      return .success
+    }
+  }
+
+  func update(hasPrevious: Bool, hasNext: Bool) {
+    commands.previousTrackCommand.isEnabled = hasPrevious
+    commands.nextTrackCommand.isEnabled = hasNext
+  }
+
+  func teardown() {
+    if let previousTarget { commands.previousTrackCommand.removeTarget(previousTarget) }
+    if let nextTarget { commands.nextTrackCommand.removeTarget(nextTarget) }
+    previousTarget = nil
+    nextTarget = nil
+    commands.previousTrackCommand.isEnabled = false
+    commands.nextTrackCommand.isEnabled = false
+  }
+}
+
+@MainActor
+final class NoopPlayerRemoteCommands: PlayerRemoteCommandManaging {
+  func configure(onPrevious: @escaping () -> Void, onNext: @escaping () -> Void) {}
+  func update(hasPrevious: Bool, hasNext: Bool) {}
+  func teardown() {}
+}
+
+/// Rejects every URLSession request locally. Preview download managers use this protocol, making an
+/// accidental remote URL a deterministic failure rather than a production request.
+final class PreviewBlockingURLProtocol: URLProtocol {
+  override class func canInit(with request: URLRequest) -> Bool { true }
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+  override func startLoading() {
+    client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+  }
+
+  override func stopLoading() {}
+}
+
+/// No-op file adapter paired with the in-memory download database in previews.
+struct InMemoryFileSaver: FileSaving {
+  func saveFile(from sourceURL: URL, to destinationURL: URL) throws {}
+  func removeFile(at sourceURL: URL) throws {}
+  func getDocumentsDirectoryURL(forFilename filename: String) -> URL {
+    URL(fileURLWithPath: "/in-memory").appendingPathComponent(filename)
+  }
+}

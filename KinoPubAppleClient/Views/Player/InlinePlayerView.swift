@@ -9,15 +9,25 @@
 import SwiftUI
 import AVKit
 import AVFoundation
+import KinoPubUI
 
 struct InlinePlayerView: View {
+  @Environment(\.kinoRemoteVideoPlaybackEnabled) private var remoteVideoPlaybackEnabled
+
   let url: URL
-  
+
+  @ViewBuilder
   var body: some View {
-    PlatformInlinePlayer(url: url)
-      .aspectRatio(16.0 / 9.0, contentMode: .fit)
-      .background(Color.black)
-      .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    Group {
+      if remoteVideoPlaybackEnabled {
+        PlatformInlinePlayer(url: url)
+      } else {
+        Color.black
+      }
+    }
+    .aspectRatio(16.0 / 9.0, contentMode: .fit)
+    .background(Color.black)
+    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
   }
 }
 

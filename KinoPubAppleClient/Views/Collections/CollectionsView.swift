@@ -204,14 +204,8 @@ struct CollectionCard: View {
 
 struct CollectionsView_Previews: PreviewProvider {
   static var previews: some View {
-    CollectionsView(
-      model: CollectionsModel(
-        collectionsService: CollectionsServiceMock(),
-        authState: AuthState(
-          authService: AuthorizationServiceMock(), accessTokenService: AccessTokenServiceMock(),
-          deviceService: DeviceServiceMock()),
-        errorHandler: ErrorHandler())
-    )
-    .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return CollectionsView(model: dependencies.featureFactories.browse.makeCollectionsModel())
+      .appPreviewEnvironment(dependencies)
   }
 }

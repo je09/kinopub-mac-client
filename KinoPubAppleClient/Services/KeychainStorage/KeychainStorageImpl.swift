@@ -19,8 +19,12 @@ final class KeychainStorageImpl: KeychainStorage {
   // never sticks. For a low-risk media-client token the conventional, prompt-free approach is plain
   // UserDefaults. Any token already in the keychain is migrated once (so the user stays logged in),
   // after which the keychain is never touched again → no more prompts.
-  private let defaults = UserDefaults.standard
+  private let defaults: UserDefaults
   private let prefix = "secureStore."
+
+  init(defaults: UserDefaults) {
+    self.defaults = defaults
+  }
   
   func object<Value>(for key: Key<Value>) -> Value? where Value: Decodable, Value: Encodable {
     if let data = defaults.data(forKey: prefix + key.rawValue) {

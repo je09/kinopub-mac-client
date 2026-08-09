@@ -56,23 +56,22 @@ extension EnvironmentValues {
 extension View {
   func moreBackButton() -> some View { self }
   
-  /// Supplies every app-wide observable dependency for previews. The preview runner evaluates all
-  /// providers in one process, so a missing object aborts that process before Canvas can render.
-  /// Uses in-memory fixtures (never the production composition root), so previews cannot make a
-  /// production network request.
-  func appPreviewEnvironment() -> some View {
-    let dependencies = AppDependencies.preview()
-    return environmentObject(NavigationState())
-      .environmentObject(
-        AuthState(
-          authService: AuthorizationServiceMock(),
-          accessTokenService: AccessTokenServiceMock(),
-          deviceService: DeviceServiceMock())
-      )
-      .environmentObject(ErrorHandler())
-      .environmentObject(NetworkMonitor())
-      .environmentObject(AppearanceSettings())
-      .environment(\.dependencies, dependencies)
+  /// Supplies one explicit, side-effect-free dependency graph to a preview. Requiring the fixture
+  /// argument prevents a preview from silently inheriting production services or a second copy of
+  /// app-owned state.
+  func appPreviewEnvironment(_ dependencies: AppDependencies) -> some View {
+    environmentObject(dependencies.navigationState)
+      .environmentObject(dependencies.authState)
+      .environmentObject(dependencies.errorHandler)
+      .environmentObject(dependencies.networkMonitor)
+      .environmentObject(dependencies.appearanceSettings)
+      .environmentObject(dependencies.sectionVisibility)
+      .environment(\.featureFactories, dependencies.featureFactories)
+      .environment(\.kinoImageLoader, dependencies.imageLoader)
+      .environment(
+        \.kinoRemoteVideoPlaybackEnabled,
+        dependencies.remoteVideoPlaybackEnabled)
+      .environment(\.appNotificationCenter, dependencies.notificationCenter)
       .environmentObject(dependencies.libraryState)
   }
 }
@@ -90,7 +89,8 @@ struct RootView: View {
 
 struct RootView_Previews: PreviewProvider {
   static var previews: some View {
-    RootView()
-      .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return RootView()
+      .appPreviewEnvironment(dependencies)
   }
 }

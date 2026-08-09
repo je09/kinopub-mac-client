@@ -20,14 +20,14 @@ public enum UserVote: Equatable {
 @MainActor
 class MediaItemModel: ObservableObject {
   
-  private var itemsService: VideoContentService
-  private var actionsService: UserActionsService
-  private var downloadManager: DownloadManager<DownloadMeta>
-  private var errorHandler: ErrorHandler
-  private var libraryState: MediaLibraryStore
-  private var seasonDownloadManager: SeasonDownloadManager
-  public var linkProvider: NavigationLinkProvider
-  public var mediaItemId: Int
+  private let itemsService: VideoContentService
+  private let actionsService: UserActionsService
+  private let downloadManager: DownloadManager<DownloadMeta>
+  private let errorHandler: ErrorHandler
+  private let libraryState: MediaLibraryStore
+  private let seasonDownloadManager: SeasonDownloadManager
+  public let linkProvider: NavigationLinkProvider
+  public let mediaItemId: Int
   
   @Published public var mediaItem: MediaItem = MediaItem.mock()
   @Published public var itemLoaded: Bool = false
@@ -49,6 +49,7 @@ class MediaItemModel: ObservableObject {
   @Published public var reviews: KpReviewsPage = .empty
   @Published public var staff: [KpStaffMember] = []
   @Published public var images: [KpImage] = []
+  @Published public private(set) var preferredThreeDMode: ThreeDMode
   // Per-group "finished loading" flags so the view can reserve space with a skeleton shelf while a
   // dynamically-loaded block is in flight, then swap content in place (or collapse) — instead of the
   // section popping in from zero height and shoving the rest of the page around.
@@ -56,7 +57,8 @@ class MediaItemModel: ObservableObject {
   @Published public var moreFromLoaded: Bool = false
   @Published public var moreWithLoaded: Bool = false
   @Published public var extrasLoaded: Bool = false
-  private let extrasService = KinopoiskExtrasService()
+  private let extrasService: any MediaExtrasProviding
+  private let preferences: any UserPreferences
   public var primaryDirector: String? { directorNames.first }
   public var primaryActor: String? { castNames.first }
   /// Effective watched state for an episode (client optimistic override first, then server data).
@@ -189,7 +191,9 @@ class MediaItemModel: ObservableObject {
     actionsService: UserActionsService,
     libraryState: MediaLibraryStore,
     localProgressStore: LocalWatchProgressStore,
-    seasonDownloadManager: SeasonDownloadManager
+    seasonDownloadManager: SeasonDownloadManager,
+    extrasService: any MediaExtrasProviding,
+    preferences: any UserPreferences
   ) {
     self.itemsService = itemsService
     self.mediaItemId = mediaItemId
@@ -200,6 +204,19 @@ class MediaItemModel: ObservableObject {
     self.libraryState = libraryState
     self.localProgressStore = localProgressStore
     self.seasonDownloadManager = seasonDownloadManager
+    self.extrasService = extrasService
+    self.preferences = preferences
+    self.preferredThreeDMode = preferences.threeDMode
+  }
+
+  func cacheLoadedItem() {
+    guard itemLoaded else { return }
+    localProgressStore.cacheItem(mediaItem)
+  }
+
+  func setPreferredThreeDMode(_ mode: ThreeDMode) {
+    preferredThreeDMode = mode
+    preferences.setThreeDMode(mode)
   }
   
   func fetchData(includeSupplementary: Bool = true) {

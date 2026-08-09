@@ -14,7 +14,7 @@ struct HomeView: View {
   @EnvironmentObject var errorHandler: ErrorHandler
   @EnvironmentObject var authState: AuthState
   @StateObject private var model: HomeModel
-  @ObservedObject private var visibility = SectionVisibilityStore.shared
+  @EnvironmentObject private var visibility: SectionVisibilityStore
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var featuredIndex = 0
   @State private var heroHovered = false
@@ -310,16 +310,8 @@ struct HomeView: View {
 
 struct HomeView_Previews: PreviewProvider {
   static var previews: some View {
-    let deps = AppDependencies.preview()
-    return HomeView(
-      model: HomeModel(
-        itemsService: VideoContentServiceMock(),
-        localProgressStore: deps.localProgressStore,
-        authState: AuthState(
-          authService: AuthorizationServiceMock(), accessTokenService: AccessTokenServiceMock(),
-          deviceService: DeviceServiceMock()),
-        errorHandler: ErrorHandler())
-    )
-    .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return HomeView(model: dependencies.featureFactories.browse.makeHomeModel())
+      .appPreviewEnvironment(dependencies)
   }
 }

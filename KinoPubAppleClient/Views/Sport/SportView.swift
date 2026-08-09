@@ -248,15 +248,8 @@ struct ChannelArtwork: View {
 
 struct SportView_Previews: PreviewProvider {
   static var previews: some View {
-    SportView(
-      model: SportModel(
-        itemsService: VideoContentServiceMock(),
-        epgService: EPGServiceMock(),
-        authState: AuthState(
-          authService: AuthorizationServiceMock(), accessTokenService: AccessTokenServiceMock(),
-          deviceService: DeviceServiceMock()),
-        errorHandler: ErrorHandler())
-    )
-    .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return SportView(model: dependencies.featureFactories.browse.makeSportModel())
+      .appPreviewEnvironment(dependencies)
   }
 }

@@ -22,6 +22,11 @@ final class BundleConfiguration: Configuration {
   }
   
   private func value(for key: String) -> String {
-    Bundle.main.object(forInfoDictionaryKey: key) as! String
+    guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String,
+          !value.isEmpty
+    else {
+      preconditionFailure("Missing or invalid Info.plist configuration value: \(key)")
+    }
+    return value
   }
 }

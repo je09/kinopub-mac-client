@@ -83,14 +83,16 @@ public class Download<Meta: Codable & Equatable>: ObservableObject {
 
   /// Pauses the download. If the download is already paused or not in progress, this method has no effect.
   public func pause() {
-    task?.cancel(byProducingResumeData: { [weak self] data in
+    guard let task else { return }
+    state = .paused
+    self.task = nil
+    Logger.kit.debug("[DOWNLOAD] Download for url: \(self.url.absoluteString) is paused")
+    onStateChange?(self)
+    task.cancel(byProducingResumeData: { [weak self] data in
       guard let self else { return }
       self.resumeData = data
-      self.state = .paused
-      Logger.kit.debug("[DOWNLOAD] Download for url: \(self.url.absoluteString) is paused")
       self.onStateChange?(self)
     })
-    task = nil
   }
 
   /// Resumes the download. If the download is already in progress, this method has no effect.

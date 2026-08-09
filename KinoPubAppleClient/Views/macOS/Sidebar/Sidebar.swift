@@ -18,7 +18,7 @@ struct Sidebar: View {
   @EnvironmentObject private var networkMonitor: NetworkMonitor
   @EnvironmentObject private var appearance: AppearanceSettings
   @EnvironmentObject private var libraryState: MediaLibraryStore
-  @ObservedObject private var visibility = SectionVisibilityStore.shared
+  @EnvironmentObject private var visibility: SectionVisibilityStore
   @State private var isEditingSections = false
   @State private var isHoveringLibraryHeader = false
   @State private var draggedItem: SidebarItem?
@@ -326,18 +326,16 @@ struct Sidebar_Previews: PreviewProvider {
     
     var body: some View {
       Sidebar(selection: $selection)
-        .environmentObject(NavigationState())
-        .environmentObject(NetworkMonitor())
-        .environmentObject(AppearanceSettings())
-        .environmentObject(AppDependencies.preview().libraryState)
     }
   }
   
   static var previews: some View {
-    NavigationSplitView {
+    let dependencies = AppDependencies.preview()
+    return NavigationSplitView {
       Preview()
     } detail: {
       Text("Detail")
     }
+    .appPreviewEnvironment(dependencies)
   }
 }

@@ -14,28 +14,34 @@ import KinoPubKit
 final class DownloadsCatalog: ObservableObject {
   private let downloadsDatabase: DownloadedFilesDatabase<DownloadMeta>
   private let downloadManager: DownloadManager<DownloadMeta>
+  private let fileMetadata: any FileMetadataReading
   
   @Published var downloadedItems: [DownloadedFileInfo<DownloadMeta>] = []
   @Published var activeDownloads: [Download<DownloadMeta>] = []
   @Published var totalBytes: Int64 = 0
-  
+  @Published private var fileSizes: [URL: Int64] = [:]
+
   private var cancellables = [AnyCancellable]()
+  private var sizeGeneration = 0
   
   var isEmpty: Bool { downloadedItems.isEmpty && activeDownloads.isEmpty }
   
   init(
     downloadsDatabase: DownloadedFilesDatabase<DownloadMeta>,
-    downloadManager: DownloadManager<DownloadMeta>
+    downloadManager: DownloadManager<DownloadMeta>,
+    fileMetadata: any FileMetadataReading
   ) {
     self.downloadsDatabase = downloadsDatabase
     self.downloadManager = downloadManager
+    self.fileMetadata = fileMetadata
   }
   
   func refresh() {
     let stored = downloadsDatabase.readData() ?? []
     var present: [DownloadedFileInfo<DownloadMeta>] = []
     for info in stored {
-      if FileManager.default.fileExists(atPath: info.localFileURL.path) {
+      let localURL = downloadsDatabase.localFileURL(for: info)
+      if fileMetadata.fileExists(at: localURL) {
         present.append(info)
       } else {
         downloadsDatabase.remove(fileInfo: info)
@@ -73,15 +79,32 @@ final class DownloadsCatalog: ObservableObject {
   func toggle(download: Download<DownloadMeta>) {
     download.state == .inProgress ? download.pause() : download.resume()
   }
-  
+
+  func localFileURL(for fileInfo: DownloadedFileInfo<DownloadMeta>) -> URL {
+    downloadsDatabase.localFileURL(for: fileInfo)
+  }
+
+  func byteSize(for url: URL) -> Int64? {
+    fileSizes[url]
+  }
+
   private func recomputeTotalSize() {
-    let urls = downloadedItems.map(\.localFileURL)
+    sizeGeneration += 1
+    let generation = sizeGeneration
+    let urls = downloadedItems.map { downloadsDatabase.localFileURL(for: $0) }
+    let fileMetadata = fileMetadata
     Task.detached(priority: .utility) {
-      let bytes = urls.reduce(Int64(0)) { total, url in
-        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
-        return total + ((attributes?[.size] as? Int64) ?? 0)
+      var sizes: [URL: Int64] = [:]
+      for url in urls {
+        sizes[url] = fileMetadata.byteSize(of: url)
       }
-      await MainActor.run { [weak self] in self?.totalBytes = bytes }
+      let resolvedSizes = sizes
+      let total = resolvedSizes.values.reduce(0, +)
+      await MainActor.run { [weak self] in
+        guard let self, self.sizeGeneration == generation else { return }
+        self.fileSizes = resolvedSizes
+        self.totalBytes = total
+      }
     }
   }
 }

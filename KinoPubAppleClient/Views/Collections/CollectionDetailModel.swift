@@ -62,8 +62,8 @@ enum MediaItemsSort: CaseIterable, Identifiable {
 @MainActor
 class CollectionDetailModel: ObservableObject {
   
-  private var errorHandler: ErrorHandler
-  private var collectionsService: CollectionsService
+  private let errorHandler: ErrorHandler
+  private let collectionsService: CollectionsService
   
   /// The collection metadata. Replaced with the richer payload once the detail loads.
   @Published public var collection: Collection

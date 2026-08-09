@@ -19,9 +19,18 @@ count_matches() {
 app_context_refs="$(count_matches 'AppContext\.shared' KinoPubAppleClient -g '*.swift')"
 view_backend_imports="$(count_matches '^import KinoPubBackend$' KinoPubAppleClient/Views -g '*.swift')"
 ui_backend_imports="$(count_matches '^import KinoPubBackend$' Packages/KinoPubUI/Sources -g '*.swift')"
-transport_force_unwraps="$(count_matches '[)!]\!' Packages/KinoPubBackend/Sources -g '*.swift')"
+transport_force_unwraps="$(count_matches '(as!|try!|[[:alnum:]_)\]]!)' Packages/KinoPubBackend/Sources -g '*.swift')"
+production_force_operations="$(count_matches '(as!|try!|[[:alnum:]_)\]]!)' KinoPubAppleClient Packages/*/Sources -g '*.swift')"
 comments_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Comments -g '*.swift')"
 search_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Search -g '*.swift')"
+service_locator_violations="$(count_matches '(@Environment\(\\\.dependencies\)|AppContext\.shared|SectionVisibilityStore\.shared)' KinoPubAppleClient -g '*.swift')"
+feature_ambient_dependency_violations="$(count_matches '(UserDefaults\.standard|FileManager\.default|NSWorkspace\.shared|NSPasteboard\.general|MPRemoteCommandCenter\.shared|URLSession\.shared|NotificationCenter\.default|ImageCache\.shared|KinopoiskExtrasService\(\))' KinoPubAppleClient/Views -g '*Model.swift' -g '*Catalog.swift' -g '*Store.swift' -g 'PlayerManager.swift')"
+view_platform_dependency_violations="$(count_matches '(UserDefaults\.standard|FileManager\.default|NSWorkspace\.shared|NSPasteboard\.general|MPRemoteCommandCenter\.shared|URLSession\.shared|NotificationCenter\.default|ImageCache\.shared)' KinoPubAppleClient/Views -g '*.swift')"
+defaulted_live_dependency_violations="$(count_matches '((Service|Repository|Store|Clock|Preferences|Metadata|Command|Notification|Platform|Session|UserDefaults|FileManager)[^=]*= \.(live|continuous|shared|default)|startMonitoring[^=]*= true|URLSessionImpl\(session: \.shared\))' KinoPubAppleClient Packages/*/Sources -g '*.swift')"
+implicit_preview_environment_violations="$(count_matches 'appPreviewEnvironment\(\)' KinoPubAppleClient -g '*.swift')"
+live_image_environment_defaults="$(count_matches 'defaultValue.*ImageCache\.shared' Packages/KinoPubUI/Sources -g '*.swift')"
+live_video_environment_defaults="$(count_matches 'defaultValue = true' Packages/KinoPubUI/Sources/KinoPubUI/Components/AppleTV/HeroBackdrop.swift)"
+dependency_lifecycle_docs="$(if [[ -s docs/dependency-lifecycle.md ]]; then echo 1; else echo 0; fi)"
 
 large_files="$({ find KinoPubAppleClient Packages \
   -path '*/.build' -prune -o -type f -name '*.swift' -print0 \
@@ -39,8 +48,17 @@ cat <<REPORT
 | Views importing \`KinoPubBackend\` | $view_backend_imports |
 | KinoPubUI files importing \`KinoPubBackend\` | $ui_backend_imports |
 | Potential force unwraps in transport sources | $transport_force_unwraps |
+| Production force casts/unwraps (blocking) | $production_force_operations |
 | Comments boundary violations (blocking) | $comments_boundary_violations |
 | Search boundary violations (blocking) | $search_boundary_violations |
+| Service-locator/environment-bag violations (blocking) | $service_locator_violations |
+| Ambient feature-model dependencies (blocking) | $feature_ambient_dependency_violations |
+| Ambient view platform dependencies (blocking) | $view_platform_dependency_violations |
+| Defaulted live dependencies (blocking) | $defaulted_live_dependency_violations |
+| Implicit preview environments (blocking) | $implicit_preview_environment_violations |
+| Live image-loader environment defaults (blocking) | $live_image_environment_defaults |
+| Live video-playback environment defaults (blocking) | $live_video_environment_defaults |
+| Dependency lifecycle documents | $dependency_lifecycle_docs |
 | Swift source files over 500 lines | $large_file_count |
 
 ### Files over 500 lines
@@ -50,6 +68,11 @@ ${large_files:-None}
 \`\`\`
 REPORT
 
+if [[ "$production_force_operations" != "0" ]]; then
+  echo "Production sources must not use force casts, force tries, or force unwraps" >&2
+  exit 1
+fi
+
 if [[ "$comments_boundary_violations" != "0" ]]; then
   echo "Comments must not import KinoPubBackend or access AppContext.shared" >&2
   exit 1
@@ -57,5 +80,45 @@ fi
 
 if [[ "$search_boundary_violations" != "0" ]]; then
   echo "Search must not import KinoPubBackend or access AppContext.shared" >&2
+  exit 1
+fi
+
+if [[ "$service_locator_violations" != "0" ]]; then
+  echo "App code must use scoped feature factories, not service locators or the full dependency bag" >&2
+  exit 1
+fi
+
+if [[ "$feature_ambient_dependency_violations" != "0" ]]; then
+  echo "Feature models must receive platform, persistence, filesystem, and network capabilities" >&2
+  exit 1
+fi
+
+if [[ "$view_platform_dependency_violations" != "0" ]]; then
+  echo "Views must receive persistence, filesystem, URL-opening, clipboard, and network capabilities" >&2
+  exit 1
+fi
+
+if [[ "$defaulted_live_dependency_violations" != "0" ]]; then
+  echo "Feature and factory initializers must require live-capability dependencies explicitly" >&2
+  exit 1
+fi
+
+if [[ "$implicit_preview_environment_violations" != "0" ]]; then
+  echo "App previews must pass one explicit AppDependencies.preview() graph" >&2
+  exit 1
+fi
+
+if [[ "$live_image_environment_defaults" != "0" ]]; then
+  echo "Remote image loading must be enabled explicitly by app bootstrap" >&2
+  exit 1
+fi
+
+if [[ "$live_video_environment_defaults" != "0" ]]; then
+  echo "Remote video playback must be enabled explicitly by app bootstrap" >&2
+  exit 1
+fi
+
+if [[ "$dependency_lifecycle_docs" != "1" ]]; then
+  echo "Dependency lifecycles must be documented" >&2
   exit 1
 fi

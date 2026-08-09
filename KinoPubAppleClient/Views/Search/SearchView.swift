@@ -18,7 +18,8 @@ private struct BookmarkTarget: Identifiable {
 struct SearchView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var errorHandler: ErrorHandler
-  @Environment(\.dependencies) var dependencies
+  @Environment(\.featureFactories) private var injectedFeatures
+  private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   @StateObject private var model: SearchModel
   
   @State private var bookmarkTarget: BookmarkTarget?
@@ -60,7 +61,7 @@ struct SearchView: View {
         DispatchQueue.main.async { searchFocused = true }
       }
       .sheet(item: $bookmarkTarget) { target in
-        BookmarkActionSheet(item: target.item, actionsService: dependencies.actionsService)
+        BookmarkActionSheet(model: features.library.makeBookmarkActionModel(item: target.item))
       }
     }
   }
@@ -409,8 +410,7 @@ private extension View {
   /// preserves control hit testing while still following the user's Clear/Tinted glass setting.
   func glassSearchField() -> some View {
     let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-    return
-    self
+    return self
       .systemGlassBackground(in: shape)
       .overlay(shape.strokeBorder(Color.white.opacity(0.10)).allowsHitTesting(false))
   }
@@ -431,43 +431,42 @@ extension PersonSearchResult {
 // MARK: - Bookmark action sheet ("Add to bookmarks" from a result row)
 
 private struct BookmarkActionSheet: View {
-  let item: MediaSummary
-  let actionsService: UserActionsService
   @Environment(\.dismiss) private var dismiss
-  @State private var folders: [BookmarkFolder] = []
-  @State private var inFolders: Set<Int> = []
-  @State private var loading = true
+  @StateObject private var model: BookmarkActionModel
+
+  init(model: @autoclosure @escaping () -> BookmarkActionModel) {
+    _model = StateObject(wrappedValue: model())
+  }
   
   var body: some View {
     NavigationStack {
       List {
-        if item.isSeries {
+        if model.item.isSeries {
           Section {
             Button {
               Task {
-                try? await actionsService.toggleWatchlist(id: item.id); dismiss()
+                if await model.toggleWatchlist() { dismiss() }
               }
             } label: {
               Label("Add to watchlist".localized, systemImage: "plus.rectangle.on.rectangle")
             }
+            .disabled(model.isMutating)
           }
         }
         Section(header: Text("Bookmark folders".localized)) {
-          if loading {
+          if model.isLoading {
             ProgressView()
-          } else if folders.isEmpty {
+          } else if model.folders.isEmpty {
             Text("No bookmark folders yet.".localized).foregroundStyle(Color.KinoPub.subtitle)
           } else {
-            ForEach(folders) { folder in
+            ForEach(model.folders) { folder in
               Button {
-                let isIn = inFolders.contains(folder.id)
-                if isIn { inFolders.remove(folder.id) } else { inFolders.insert(folder.id) }
-                Task { try? await actionsService.toggleBookmark(itemId: item.id, folderId: folder.id) }
+                model.toggleFolder(folder.id)
               } label: {
                 HStack {
                   Text(folder.title).foregroundStyle(Color.KinoPub.text)
                   Spacer()
-                  if inFolders.contains(folder.id) {
+                  if model.inFolders.contains(folder.id) {
                     Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
                   }
                 }
@@ -478,25 +477,13 @@ private struct BookmarkActionSheet: View {
       }
       .scrollContentBackground(.hidden)
       .background(Color.KinoPub.background)
-      .navigationTitle(item.localizedTitle)
+      .navigationTitle(model.item.localizedTitle)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) { Button("Done".localized) { dismiss() } }
       }
-      .task {
-        // The transport's folder type is mapped to a display row so this view stays backend-free.
-        folders = (try? await actionsService.fetchBookmarks())?
-          .map { BookmarkFolder(id: $0.id, title: $0.title) } ?? []
-        inFolders = Set((try? await actionsService.foldersContaining(itemId: item.id)) ?? [])
-        loading = false
-      }
+      .task { await model.load() }
     }
   }
-}
-
-/// Display-only row for a bookmark folder (keeps the bookmark sheet free of transport types).
-private struct BookmarkFolder: Identifiable {
-  let id: Int
-  let title: String
 }
 
 /// A "see all" grid for a search section (Movies / TV Shows), showing the already-loaded results.
@@ -551,14 +538,9 @@ struct SearchCastCrewView: View {
 }
 
 struct SearchView_Previews: PreviewProvider {
-  @StateObject static var navState = NavigationState()
-  
   static var previews: some View {
-    SearchView(
-      model: SearchModel(
-        repository: SearchRepositoryStub(),
-        errorHandler: ErrorHandler())
-    )
-    .appPreviewEnvironment()
+    let dependencies = AppDependencies.preview()
+    return SearchView(model: dependencies.featureFactories.browse.makeSearchModel())
+      .appPreviewEnvironment(dependencies)
   }
 }

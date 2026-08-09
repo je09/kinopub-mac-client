@@ -6,13 +6,7 @@ import KinoPubKit
 @MainActor
 final class PlayerWatchMarkTests: XCTestCase {
   func testWatchMarksAreSerializedAndCoalescedWithoutMovingBackward() async {
-    let directory = FileManager.default.temporaryDirectory
-      .appendingPathComponent("PlayerWatchMarkTests-\(UUID().uuidString)", isDirectory: true)
-    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: directory) }
-    
-    let saver = PlayerTestFileSaver(directory: directory)
-    let database = DownloadedFilesDatabase<DownloadMeta>(fileSaver: saver)
+    let database = DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: [])
     let service = ControlledUserActionsService()
     let manager = PlayerManager(
       playItem: PlayerTestItem(id: 100, metadata: WatchingMetadata(id: 42, video: 3, season: 2)),
@@ -20,8 +14,13 @@ final class PlayerWatchMarkTests: XCTestCase {
       downloadedFilesDatabase: database,
       actionsService: service,
       contentService: VideoContentServiceMock(),
-      localProgressStore: LocalWatchProgressStore(fileURL: directory.appendingPathComponent("progress.json")),
-      libraryState: makePreviewLibrary(saver: saver, database: database, actionsService: service)
+      localProgressStore: LocalWatchProgressStore(inMemoryWith: Date.init),
+      libraryState: makePreviewLibrary(database: database, actionsService: service),
+      preferences: InMemoryUserPreferences(),
+      fileMetadata: InMemoryFileMetadataReader(),
+      playbackActivity: NoopPlaybackActivityCoordinator(),
+      remoteCommands: NoopPlayerRemoteCommands(),
+      notificationCenter: NotificationCenter()
     )
     
     manager.saveWatchMark(time: 10)
@@ -44,19 +43,18 @@ final class PlayerWatchMarkTests: XCTestCase {
   }
   /// Builds an isolated `MediaLibraryStore` for the player test (temp file, no production state).
   private func makePreviewLibrary(
-    saver: FileSaving,
     database: DownloadedFilesDatabase<DownloadMeta>,
     actionsService: UserActionsService
   ) -> MediaLibraryStore {
-    let manager = DownloadManager<DownloadMeta>(fileSaver: saver, database: database)
+    let manager = DownloadManager<DownloadMeta>(
+      fileSaver: InMemoryFileSaver(), database: database)
     return MediaLibraryStore(
       downloadManager: manager,
       downloadedFilesDatabase: database,
-      progressStore: LocalWatchProgressStore(fileURL: FileManager.default.temporaryDirectory
-        .appendingPathComponent("PlayerWatchMarkTests-progress-\\(UUID().uuidString).json")),
+      progressStore: LocalWatchProgressStore(inMemoryWith: Date.init),
       actionsService: actionsService,
-      fileURL: FileManager.default.temporaryDirectory
-        .appendingPathComponent("PlayerWatchMarkTests-library-\\(UUID().uuidString).json"))
+      persistence: .memory,
+      fileMetadata: InMemoryFileMetadataReader())
   }
 }
 
@@ -65,26 +63,6 @@ private struct PlayerTestItem: PlayableItem {
   let files: [FileInfo] = []
   let trailer: Trailer? = nil
   let metadata: WatchingMetadata
-}
-
-private final class PlayerTestFileSaver: FileSaving {
-  let directory: URL
-  
-  init(directory: URL) {
-    self.directory = directory
-  }
-  
-  func saveFile(from sourceURL: URL, to destinationURL: URL) throws {
-    try FileManager.default.moveItem(at: sourceURL, to: destinationURL)
-  }
-  
-  func removeFile(at sourceURL: URL) throws {
-    try FileManager.default.removeItem(at: sourceURL)
-  }
-  
-  func getDocumentsDirectoryURL(forFilename filename: String) -> URL {
-    directory.appendingPathComponent(filename)
-  }
 }
 
 private actor ControlledUserActionsService: UserActionsService {

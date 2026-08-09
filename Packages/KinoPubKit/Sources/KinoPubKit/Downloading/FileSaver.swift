@@ -15,9 +15,11 @@ public protocol FileSaving {
 
 public class FileSaver: FileSaving {
   private let fileManager: FileManager
+  private let documentsDirectoryURL: URL
 
-  public init(fileManager: FileManager = .default) {
+  public init(fileManager: FileManager, documentsDirectoryURL: URL) {
     self.fileManager = fileManager
+    self.documentsDirectoryURL = documentsDirectoryURL
   }
 
   public func saveFile(from sourceURL: URL, to destinationURL: URL) throws {
@@ -30,7 +32,6 @@ public class FileSaver: FileSaving {
   }
 
   public func getDocumentsDirectoryURL(forFilename filename: String) -> URL {
-    let documentsDirectoryURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first!
-    return documentsDirectoryURL.appendingPathComponent(filename)
+    documentsDirectoryURL.appendingPathComponent(filename)
   }
 }

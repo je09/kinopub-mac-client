@@ -62,14 +62,14 @@ public struct RatingsDetailRow: View {
   public var body: some View {
     // Wrap to a second line on narrow screens instead of overflowing the edge.
     FlowLayout(spacing: 18, lineSpacing: 10) {
-      if (kinopoiskScore ?? 0) > 0 {
-        item(RatingBadge.kinopoisk, score: kinopoiskScore!, votes: kinopoiskVotes)
+      if let kinopoiskScore, kinopoiskScore > 0 {
+        item(RatingBadge.kinopoisk, score: kinopoiskScore, votes: kinopoiskVotes)
       }
-      if (imdbScore ?? 0) > 0 {
-        item(RatingBadge.imdb, score: imdbScore!, votes: imdbVotes)
+      if let imdbScore, imdbScore > 0 {
+        item(RatingBadge.imdb, score: imdbScore, votes: imdbVotes)
       }
-      if (kinopubScore ?? 0) > 0 {
-        item(RatingBadge.kinopub, score: kinopubScore!, votes: kinopubVotes)
+      if let kinopubScore, kinopubScore > 0 {
+        item(RatingBadge.kinopub, score: kinopubScore, votes: kinopubVotes)
       }
     }
   }
