@@ -11,6 +11,15 @@ import SwiftUI
 import KinoPubBackend
 import KinoPubUI
 
+extension MediaItem: @retroactive ContentItemPresentable {
+  public var contentPosterURL: URL? { URL(string: posters.medium) }
+  public var contentTitle: String { localizedTitle }
+  public var contentSubtitle: String { originalTitle }
+  public var contentIMDbRating: Double? { imdbRating }
+  public var contentKinopoiskRating: Double? { kinopoiskRating }
+  public var isContentPlaceholder: Bool { skeleton ?? false }
+}
+
 struct MediaListGridView: View {
   let items: [MediaItem]
   let title: String

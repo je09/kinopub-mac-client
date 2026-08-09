@@ -55,6 +55,7 @@ struct KinoPubAppleClientApp: App {
         .preferredColorScheme(.dark)
         .environment(\.featureFactories, dependencies.featureFactories)
         .environment(\.kinoImageLoader, dependencies.imageLoader)
+        .environment(\.kinoBackdropVideoProvider, AppBackdropVideoProvider())
         .environment(
           \.kinoRemoteVideoPlaybackEnabled,
           dependencies.remoteVideoPlaybackEnabled)

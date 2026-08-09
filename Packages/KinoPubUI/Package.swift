@@ -9,22 +9,23 @@ let package = Package(
   products: [
     .library(
       name: "KinoPubUI",
-      targets: ["KinoPubUI"])
-  ],
-  dependencies: [
-    .package(name: "KinoPubBackend", path: "../KinoPubBackend")
+      targets: ["KinoPubUI"]),
+    .library(
+      name: "KinoPubImagePipeline",
+      targets: ["KinoPubImagePipeline"])
   ],
   targets: [
     .target(
       name: "KinoPubUI",
-      dependencies: [
-        .product(name: "KinoPubBackend", package: "KinoPubBackend")
-      ],
       resources: [
         .process("Media.xcassets")
       ]),
+    .target(name: "KinoPubImagePipeline"),
     .testTarget(
       name: "KinoPubUITests",
-      dependencies: ["KinoPubUI"])
+      dependencies: ["KinoPubUI"]),
+    .testTarget(
+      name: "KinoPubImagePipelineTests",
+      dependencies: ["KinoPubImagePipeline"])
   ]
 )

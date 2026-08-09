@@ -1,50 +1,50 @@
-//
-//  ContentItemView.swift
-//
-//
-//  Created by Kirill Kunst on 24.07.2023.
-//
-
-import Foundation
 import SwiftUI
-import KinoPubBackend
 
-public struct ContentItemView: View {
+public protocol ContentItemPresentable: Identifiable {
+  var contentPosterURL: URL? { get }
+  var contentTitle: String { get }
+  var contentSubtitle: String { get }
+  var contentIMDbRating: Double? { get }
+  var contentKinopoiskRating: Double? { get }
+  var isContentPlaceholder: Bool { get }
+}
 
-  private var mediaItem: MediaItem
+public struct ContentItemView<Item: ContentItemPresentable>: View {
+  private let item: Item
 
-  init(mediaItem: MediaItem) {
-    self.mediaItem = mediaItem
+  public init(item: Item) {
+    self.item = item
   }
-
-  private var isPlaceholder: Bool { mediaItem.skeleton ?? false }
 
   public var body: some View {
     VStack(alignment: .center) {
       ZStack {
         image
-        if !isPlaceholder {
-          ratingsBlock
-        }
+        if !item.isContentPlaceholder { ratingsBlock }
       }
       VStack(alignment: .center) {
-        title
-        subtitle
-      }.padding(.horizontal, 8)
+        Text(item.isContentPlaceholder ? "Placeholder" : item.contentTitle)
+          .lineLimit(1)
+          .font(.system(size: 16, weight: .medium))
+          .foregroundStyle(Color.KinoPub.text)
+        Text(item.isContentPlaceholder ? "Placeholder" : item.contentSubtitle)
+          .lineLimit(1)
+          .font(.system(size: 14, weight: .medium))
+          .foregroundStyle(Color.KinoPub.subtitle)
+      }
+      .padding(.horizontal, 8)
     }
     .background(Color.clear)
-    // Unified placeholder: native redaction (matches PosterCard.placeholder), no shimmer.
-    .redacted(reason: isPlaceholder ? .placeholder : [])
-    .opacity(isPlaceholder ? 0.45 : 1)
+    .redacted(reason: item.isContentPlaceholder ? .placeholder : [])
+    .opacity(item.isContentPlaceholder ? 0.45 : 1)
   }
 
-  var image: some View {
-    // Fill the grid column width with a 2:3 poster so columns stay even (Apple TV style).
+  private var image: some View {
     Color.KinoPub.skeleton
       .aspectRatio(2.0 / 3.0, contentMode: .fit)
       .frame(maxWidth: .infinity)
       .overlay {
-        CachedAsyncImage(url: URL(string: mediaItem.posters.medium)) { image in
+        CachedAsyncImage(url: item.contentPosterURL) { image in
           image
             .resizable()
             .renderingMode(.original)
@@ -56,31 +56,13 @@ public struct ContentItemView: View {
       .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
   }
 
-  var ratingsBlock: some View {
+  private var ratingsBlock: some View {
     VStack {
       Spacer()
-      ContentItemRatingView(imdbScore: mediaItem.imdbRating,
-                            kinopoiskScore: mediaItem.kinopoiskRating)
-      .padding(.bottom, 8)
+      ContentItemRatingView(
+        imdbScore: item.contentIMDbRating,
+        kinopoiskScore: item.contentKinopoiskRating)
+        .padding(.bottom, 8)
     }
   }
-
-  var title: some View {
-    Text(isPlaceholder ? "Placeholder" : mediaItem.localizedTitle)
-      .lineLimit(1)
-      .font(.system(size: 16.0, weight: .medium))
-      .foregroundStyle(Color.KinoPub.text)
-  }
-
-  var subtitle: some View {
-    Text(isPlaceholder ? "Placeholder" : mediaItem.originalTitle)
-      .lineLimit(1)
-      .font(.system(size: 14.0, weight: .medium))
-      .foregroundStyle(Color.KinoPub.subtitle)
-  }
-
-}
-
-#Preview {
-  ContentItemView(mediaItem: MediaItem.mock(skeleton: true))
 }
