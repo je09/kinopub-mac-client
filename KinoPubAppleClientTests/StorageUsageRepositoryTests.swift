@@ -37,7 +37,7 @@ final class StorageUsageRepositoryTests: XCTestCase {
     try FileManager.default.createDirectory(at: episode, withIntermediateDirectories: true)
     try Data(repeating: 0x22, count: 512).write(to: episode.appendingPathComponent("seg.ts"))
 
-    let repository = makeRepository()
+    let repository = makeRepository(storageRoots: [dir])
     let usage = await repository.usage(downloadURLs: [movie, episode])
 
     // Downloads bucket must equal the per-file bundle-aware sizes (logical size for a plain file,
@@ -58,9 +58,9 @@ final class StorageUsageRepositoryTests: XCTestCase {
     XCTAssertEqual(size, 0)
   }
 
-  private func makeRepository() -> StorageUsageRepository {
+  private func makeRepository(storageRoots: [URL]? = []) -> StorageUsageRepository {
     StorageUsageRepository(
-      fileMetadata: SystemFileMetadataReader(),
+      fileMetadata: SystemFileMetadataReader(storageRoots: storageRoots),
       imageCache: .disabled,
       epgService: EPGServiceMock())
   }

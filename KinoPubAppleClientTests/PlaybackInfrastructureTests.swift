@@ -1,0 +1,156 @@
+import AVFoundation
+import CoreImage
+import KinoPubBackend
+import KinoPubKit
+import XCTest
+@testable import KinoPub
+
+final class PlaybackSessionTests: XCTestCase {
+  func testStateTransitionsDoNotRequireAVPlayer() async {
+    let session = PlaybackSession()
+    var state = await session.snapshot()
+    XCTAssertEqual(state, .preparing)
+
+    await session.becameReady()
+    state = await session.snapshot()
+    XCTAssertEqual(state, .ready)
+    await session.rateChanged(1)
+    state = await session.snapshot()
+    XCTAssertEqual(state, .playing)
+    await session.buffering()
+    state = await session.snapshot()
+    XCTAssertEqual(state, .buffering)
+    await session.rateChanged(0)
+    state = await session.snapshot()
+    XCTAssertEqual(state, .paused)
+    await session.finish()
+    state = await session.snapshot()
+    XCTAssertEqual(state, .finished)
+  }
+
+  func testRecoveryLadderIsFiniteAndOrdered() async {
+    let session = PlaybackSession()
+    let first = await session.beginRecovery()
+    let second = await session.beginRecovery()
+    let third = await session.beginRecovery()
+    let exhausted = await session.beginRecovery()
+    XCTAssertEqual(first, .hls4)
+    XCTAssertEqual(second, .hls2)
+    XCTAssertEqual(third, .http)
+    XCTAssertNil(exhausted)
+  }
+}
+
+final class PlaybackSourceRepositoryTests: XCTestCase {
+  func testSignedURLFallbackUsesRequestedRecoverySource() async throws {
+    let file = makeFile()
+    let remote = PlaybackSourceRemoteStub(files: [file])
+    let repository = PlaybackSourceRepository(
+      downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: []),
+      remote: remote,
+      fileMetadata: InMemoryFileMetadataReader())
+    let descriptor = PlaybackSourceDescriptor(
+      itemID: 1,
+      mediaID: 42,
+      files: [file],
+      trailerURL: nil,
+      isThreeDimensional: false)
+
+    let source = try await repository.refreshedSource(
+      for: descriptor,
+      source: .hls2,
+      maximumResolution: 1080)
+
+    XCTAssertEqual(source, .remote(URL(string: "https://cdn.test/hls2")!, .hls2))
+    let requests = await remote.requests
+    XCTAssertEqual(requests, [.init(mediaID: 42, file: "/video/42.mp4", type: "hls2")])
+  }
+
+  func testDisappearedLocalFileIsRejected() async {
+    let repository = PlaybackSourceRepository(
+      downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: []),
+      remote: PlaybackSourceRemoteStub(files: []),
+      fileMetadata: InMemoryFileMetadataReader())
+
+    let exists = await repository.sourceStillExists(.local(URL(fileURLWithPath: "/missing/movie.mp4")))
+
+    XCTAssertFalse(exists)
+  }
+
+  private func makeFile() -> FileInfo {
+    FileInfo(
+      codec: "h264",
+      w: 1920,
+      h: 1080,
+      quality: "1080p",
+      qualityID: 1,
+      file: "/video/42.mp4",
+      url: URLInfo(
+        http: "https://cdn.test/video.mp4",
+        hls: "https://cdn.test/master.m3u8",
+        hls4: "https://cdn.test/hls4.m3u8",
+        hls2: "https://cdn.test/hls2.m3u8"))
+  }
+}
+
+private actor PlaybackSourceRemoteStub: PlaybackSourceRemote {
+  struct Request: Equatable {
+    let mediaID: Int
+    let file: String
+    let type: String
+  }
+
+  let loadedFiles: [FileInfo]
+  private(set) var requests: [Request] = []
+  private var currentMediaID = 0
+
+  init(files: [FileInfo]) {
+    self.loadedFiles = files
+  }
+
+  func files(mediaID: Int) async throws -> [FileInfo] {
+    currentMediaID = mediaID
+    return loadedFiles
+  }
+
+  func signedURL(file: String, type: String) async throws -> URL {
+    requests.append(.init(mediaID: currentMediaID, file: file, type: type))
+    return URL(string: "https://cdn.test/\(type)")!
+  }
+}
+
+@MainActor
+final class AVPlayerControllerTests: XCTestCase {
+  func testTeardownRemovesEndObserverAndIsIdempotent() async {
+    let center = NotificationCenter()
+    let controller = AVPlayerController(notificationCenter: center)
+    let item = controller.replaceCurrentItem(
+      url: URL(fileURLWithPath: "/nonexistent/test.mp4"),
+      maximumResolution: nil)
+    var finishCount = 0
+    controller.onItemFinished = { finishCount += 1 }
+
+    center.post(name: .AVPlayerItemDidPlayToEndTime, object: item)
+    await Task.yield()
+    XCTAssertEqual(finishCount, 1)
+
+    controller.teardown()
+    controller.teardown()
+    center.post(name: .AVPlayerItemDidPlayToEndTime, object: item)
+
+    XCTAssertTrue(controller.isTornDown)
+    XCTAssertEqual(finishCount, 1)
+  }
+}
+
+final class ThreeDVideoCompositionTests: XCTestCase {
+  func testEyeExtractionRestoresFullFrameExtent() {
+    let image = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 1920, height: 1080))
+
+    for mode in [ThreeDMode.sbsMono, .ouMono] {
+      let eyes = ThreeDVideoComposition.eyeImages(source: image, mode: mode)
+      XCTAssertEqual(eyes.left.extent, image.extent)
+      XCTAssertEqual(eyes.right.extent, image.extent)
+    }
+  }
+}
