@@ -134,12 +134,33 @@ struct AuthView: View {
   private var activationStatus: some View {
     if !model.deviceCode.isEmpty {
       HStack(spacing: 8) {
-        ProgressView().controlSize(.small)
-        Text("Waiting for activation…")
+        if model.phase == .authorized {
+          Image(systemName: "checkmark.circle.fill")
+            .foregroundStyle(Color.green)
+        } else {
+          ProgressView().controlSize(.small)
+        }
+        Text(activationStatusText)
       }
       .font(.subheadline)
       .foregroundStyle(Color.KinoPub.subtitle)
       .accessibilityElement(children: .combine)
+      .accessibilityIdentifier(AccessibilityID.authStatus)
+    }
+  }
+
+  private var activationStatusText: String {
+    switch model.phase {
+    case .slowingDown:
+      return "Activation is taking longer; continuing to wait…".localized
+    case .expired(let restarting) where restarting:
+      return "Code expired; requesting a new code…".localized
+    case .authorized:
+      return "Device authorized".localized
+    case .failed:
+      return "Activation failed".localized
+    default:
+      return "Waiting for activation…".localized
     }
   }
 }

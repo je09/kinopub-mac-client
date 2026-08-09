@@ -38,25 +38,11 @@ class MediaItemModel: ObservableObject {
   @Published public var dislikeCount: Int = 0
   /// Transient typed message shown as a toast (e.g. after toggling a bookmark).
   @Published public var toastMessage: ToastMessage?
-  @Published public var relatedItems: [MediaItem] = []
-  /// "More from this director" / "More with this actor" shelves (via /v1/items?director=/cast=).
-  @Published public var moreFromDirector: [MediaItem] = []
-  @Published public var moreWithActor: [MediaItem] = []
-  /// Kinopoisk-sourced extras (facts / reviews / full crew / stills) via the kpapp.link kpapi proxy.
-  /// Best-effort: empty when the title has no Kinopoisk id or a request fails.
-  @Published public var facts: [KpFact] = []
-  @Published public var reviews: KpReviewsPage = .empty
-  @Published public var staff: [KpStaffMember] = []
-  @Published public var images: [KpImage] = []
   @Published public private(set) var preferredThreeDMode: ThreeDMode
-  // Per-group "finished loading" flags so the view can reserve space with a skeleton shelf while a
-  // dynamically-loaded block is in flight, then swap content in place (or collapse) — instead of the
-  // section popping in from zero height and shoving the rest of the page around.
-  @Published public var relatedLoaded: Bool = false
-  @Published public var moreFromLoaded: Bool = false
-  @Published public var moreWithLoaded: Bool = false
-  @Published public var extrasLoaded: Bool = false
-  private let extrasService: any MediaExtrasProviding
+  /// Supplementary shelves load independently so failures do not blank the primary details.
+  public let recommendations: MediaRecommendationsLoader
+  /// Kinopoisk facts, reviews, crew, and stills load independently from primary details.
+  public let extras: MediaExtrasLoader
   private let preferences: any UserPreferences
   public var primaryDirector: String? { directorNames.first }
   public var primaryActor: String? { castNames.first }
@@ -201,7 +187,10 @@ class MediaItemModel: ObservableObject {
     self.libraryState = libraryState
     self.localProgressStore = localProgressStore
     self.seasonDownloadManager = seasonDownloadManager
-    self.extrasService = extrasService
+    self.recommendations = MediaRecommendationsLoader(
+      itemsService: itemsService,
+      errorHandler: errorHandler)
+    self.extras = MediaExtrasLoader(extrasService: extrasService)
     self.preferences = preferences
     self.preferredThreeDMode = preferences.threeDMode
   }
@@ -239,74 +228,16 @@ class MediaItemModel: ObservableObject {
           folderIds: mediaItem.bookmarks?.map { $0.id } ?? [],
           inWatchlist: mediaItem.inWatchlist == true)
         if includeSupplementary {
-          fetchRelated()
-          fetchPeopleShelves()
-          fetchExtras()
+          recommendations.loadRelated(for: mediaItem)
+          recommendations.loadPeopleShelves(
+            for: mediaItem,
+            director: directorNames.first,
+            actor: castNames.first)
+          extras.load(for: mediaItem)
         }
       } catch {
         errorHandler.setError(error)
       }
-    }
-  }
-  
-  /// Loads items similar to the current one (same primary genre & content type)
-  /// using the catalog filter endpoint. Errors are surfaced but never fatal.
-  func fetchRelated() {
-    Task {
-      do {
-        let contentType = MediaType(rawValue: mediaItem.type) ?? .movie
-        var genres: [Int] = []
-        if let genreId = mediaItem.genres.first?.id {
-          genres.append(genreId)
-        }
-        let filter = MediaItemsFilter(
-          contentType: contentType,
-          genres: genres,
-          countries: [],
-          year: nil,
-          age: nil,
-          sort: nil)
-        let response = try await itemsService.filter(filter: filter, page: nil)
-        relatedItems = response.items
-          .filter { $0.id != mediaItem.id }
-          .prefix(15)
-          .map { $0 }
-      } catch {
-        errorHandler.setError(error)
-      }
-      relatedLoaded = true
-    }
-  }
-  
-  /// "More from director" / "More with actor" shelves, mirroring the web detail page. Best-effort:
-  /// a failure just leaves the shelf empty (no error banner).
-  func fetchPeopleShelves() {
-    let contentType = MediaType(rawValue: mediaItem.type) ?? .movie
-    if let director = directorNames.first {
-      Task {
-        let filter = MediaItemsFilter(
-          contentType: contentType, genres: [], countries: [],
-          year: nil, age: nil, sort: "rating-", director: director)
-        if let response = try? await itemsService.filter(filter: filter, page: nil) {
-          moreFromDirector = response.items.filter { $0.id != mediaItem.id }.prefix(15).map { $0 }
-        }
-        moreFromLoaded = true
-      }
-    } else {
-      moreFromLoaded = true
-    }
-    if let actor = castNames.first {
-      Task {
-        let filter = MediaItemsFilter(
-          contentType: contentType, genres: [], countries: [],
-          year: nil, age: nil, sort: "rating-", cast: actor)
-        if let response = try? await itemsService.filter(filter: filter, page: nil) {
-          moreWithActor = response.items.filter { $0.id != mediaItem.id }.prefix(15).map { $0 }
-        }
-        moreWithLoaded = true
-      }
-    } else {
-      moreWithLoaded = true
     }
   }
   
@@ -399,34 +330,6 @@ class MediaItemModel: ObservableObject {
       } catch {
         errorHandler.setError(error)
       }
-    }
-  }
-  
-  /// Cast a like (`up: true` → `like=1`) or dislike (`up: false` → `like=0`). kino.pub votes are
-  /// one-time: the API answers `voted: true` when counted, or `voted: false` when the user already
-  /// voted (it can't be changed). We optimistically highlight + update the count, reverting if the
-  /// server says it didn't count.
-  /// Load Kinopoisk extras (facts / reviews / crew / stills) for this title via the kpapp.link proxy.
-  /// Requires a Kinopoisk id; each request is independent and best-effort (a failure hides its section).
-  func fetchExtras() {
-    // No Kinopoisk id → there will never be extras; mark loaded so the view doesn't reserve skeleton
-    // space for sections that can't appear.
-    guard let filmId = mediaItem.kinopoisk, filmId > 0 else {
-      extrasLoaded = true
-      return
-    }
-    // Resolve all four together and publish once, so the extras block settles in a single layout
-    // change (with the skeleton reserving its space) instead of four staggered pops.
-    Task {
-      async let f = extrasService.facts(filmId: filmId)
-      async let r = extrasService.reviews(filmId: filmId)
-      async let s = extrasService.staff(filmId: filmId)
-      async let i = extrasService.images(filmId: filmId)
-      facts = (try? await f) ?? []
-      reviews = (try? await r) ?? .empty
-      staff = (try? await s) ?? []
-      images = (try? await i) ?? []
-      extrasLoaded = true
     }
   }
   
