@@ -9,7 +9,6 @@ import AppKit
 import Foundation
 import SwiftUI
 import KinoPubUI
-import KinoPubBackend
 import KinoPubKit
 
 struct SidebarView: View {

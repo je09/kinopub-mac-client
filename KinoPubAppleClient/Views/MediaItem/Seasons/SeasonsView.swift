@@ -8,7 +8,6 @@
 import Foundation
 import SwiftUI
 import KinoPubUI
-import KinoPubBackend
 
 struct SeasonsView: View {
   @StateObject private var model: SeasonsModel

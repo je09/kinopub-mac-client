@@ -7,7 +7,6 @@
 
 import Foundation
 import SwiftUI
-import KinoPubBackend
 import KinoPubUI
 
 /// The catalog sort picker (moved out of the filter modal — it's now the primary sort control).

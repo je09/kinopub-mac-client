@@ -6,7 +6,6 @@
 //
 import SwiftUI
 import KinoPubUI
-import KinoPubBackend
 import KinoPubDomain
 
 struct MainView: View {

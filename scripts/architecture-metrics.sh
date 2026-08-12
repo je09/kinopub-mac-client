@@ -18,6 +18,8 @@ count_matches() {
 
 app_context_refs="$(count_matches 'AppContext\.shared' KinoPubAppleClient -g '*.swift')"
 view_backend_imports="$(count_matches '^import KinoPubBackend$' KinoPubAppleClient/Views -g '*.swift')"
+# Transitional ratchet: lower this ceiling in the same PR that migrates a feature to Domain.
+view_backend_import_limit=49
 ui_backend_imports="$(count_matches '^import KinoPubBackend$' Packages/KinoPubUI/Sources -g '*.swift')"
 transport_force_unwraps="$(count_matches '(as!|try!|[[:alnum:]_)\]]!)' Packages/KinoPubBackend/Sources -g '*.swift')"
 production_force_operations="$(count_matches '(as!|try!|[[:alnum:]_)\]]!)' KinoPubAppleClient Packages/*/Sources -g '*.swift')"
@@ -51,7 +53,7 @@ cat <<REPORT
 | Metric | Count |
 |---|---:|
 | \`AppContext.shared\` references in app code | $app_context_refs |
-| Views importing \`KinoPubBackend\` | $view_backend_imports |
+| Views importing \`KinoPubBackend\` (transitional, max $view_backend_import_limit) | $view_backend_imports |
 | KinoPubUI files importing \`KinoPubBackend\` | $ui_backend_imports |
 | Potential force unwraps in transport sources | $transport_force_unwraps |
 | Production force casts/unwraps (blocking) | $production_force_operations |
@@ -84,6 +86,16 @@ ${oversized_screen_files:-None}
 ${large_files:-None}
 \`\`\`
 REPORT
+
+if (( view_backend_imports > view_backend_import_limit )); then
+  echo "Views must not add KinoPubBackend imports; migrate features and lower the ceiling" >&2
+  exit 1
+fi
+
+if [[ "$ui_backend_imports" != "0" ]]; then
+  echo "KinoPubUI must not import KinoPubBackend" >&2
+  exit 1
+fi
 
 if [[ "$production_force_operations" != "0" ]]; then
   echo "Production sources must not use force casts, force tries, or force unwraps" >&2

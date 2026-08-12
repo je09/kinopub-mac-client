@@ -8,7 +8,6 @@
 import Foundation
 import SwiftUI
 import KinoPubUI
-import KinoPubBackend
 
 struct BookmarkView: View {
   @EnvironmentObject var navigationState: NavigationState

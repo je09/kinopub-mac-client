@@ -7,7 +7,6 @@
 
 import SwiftUI
 import KinoPubUI
-import KinoPubBackend
 
 struct SportView: View {
   @EnvironmentObject var navigationState: NavigationState

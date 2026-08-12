@@ -7,7 +7,6 @@
 
 import Combine
 import Foundation
-import KinoPubBackend
 import KinoPubKit
 
 @MainActor
