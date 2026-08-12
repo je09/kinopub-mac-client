@@ -71,7 +71,6 @@ final class SectionVisibilityStore: ObservableObject {
   var libraryItems: [SidebarItem] { Self.items(for: libraryOrder, defaults: Self.editableLibrary) }
   var personalItems: [SidebarItem] { Self.items(for: personalOrder, defaults: Self.editablePersonal) }
   
-  func canHide(_ item: SidebarItem) -> Bool { true }
   func isVisible(_ item: SidebarItem) -> Bool { !hidden.contains(item.id) }
   
   func setVisible(_ item: SidebarItem, _ visible: Bool) {

@@ -95,11 +95,6 @@ struct RouteDestinationView: View {
         field: field,
         title: title,
         linkProvider: RouteLinkProvider())
-    case .genre(let id, let title):
-      GenreResultsView(
-        model: features.browse.makeSearchModel(),
-        genreId: id,
-        title: title)
     case .bookmark(let bookmark):
       BookmarkView(model: features.library.makeBookmarkModel(bookmark))
     case .collection(let collection):
@@ -129,45 +124,6 @@ struct RouteDestinationView: View {
         item: item,
         mode: mode,
         episodeQueue: episodeQueue))
-  }
-}
-
-/// Self-contained genre browse grid (owns its own `SearchModel`) so it can be created from the
-/// shared route resolver without depending on any screen's view model.
-struct GenreResultsView: View {
-  @StateObject private var model: SearchModel
-  private let genreId: Int
-  private let title: String
-  
-  init(model: @autoclosure @escaping () -> SearchModel, genreId: Int, title: String) {
-    _model = StateObject(wrappedValue: model())
-    self.genreId = genreId
-    self.title = title
-  }
-  
-  var body: some View {
-    WidthReader { width in
-      ScrollView {
-        LazyVGrid(columns: PosterGridLayout.columns(width: width), spacing: 16) {
-          ForEach(model.genreResults, id: \.id) { item in
-            if item.isSkeleton {
-              PosterCard.placeholder(width: nil)
-            } else {
-              NavigationLink(value: Route.detailsByID(item.id)) {
-                PosterCard(imageURL: item.posters.medium, title: item.localizedTitle, width: nil)
-              }
-              .buttonStyle(.plain)
-            }
-          }
-        }
-        .padding(16)
-      }
-    }
-    .background(Color.KinoPub.background)
-    .navigationTitle(title)
-    .task {
-      await model.loadGenreResults(genreId: genreId)
-    }
   }
 }
 

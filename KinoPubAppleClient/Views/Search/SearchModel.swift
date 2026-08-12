@@ -147,7 +147,6 @@ class SearchModel: ObservableObject {
 
   @Published public var genres: [Genre] = []
   @Published public var genrePosters: [Int: String] = [:]
-  @Published public var genreResults: [MediaSummary] = []
   @Published public var recentItems: [RecentSearchItem] = []
   @Published public var searching: Bool = false
   @Published public var browseLoading: Bool = false
@@ -426,21 +425,6 @@ class SearchModel: ObservableObject {
           addTask(for: genre)
         }
       }
-    }
-  }
-
-  func loadGenreResults(genreId: Int) async {
-    genreResults = MediaSummary.skeletonMock()
-    // A non-positive id means "no genre filter" (the MediaType fallback cards),
-    // so we just browse the content type itself.
-    let query = CatalogQuery(kind: .movie, genreID: genreId > 0 ? genreId : nil)
-    do {
-      let data = try await repository.filter(query, page: nil)
-      genreResults = data.items
-    } catch {
-      Logger.app.debug("fetch genre results error: \(error)")
-      genreResults = []
-      errorHandler.setError(error)
     }
   }
 

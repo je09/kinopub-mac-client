@@ -54,7 +54,6 @@ final class PlayerWatchMarkTests: XCTestCase {
       repository: repository,
       downloadManager: manager,
       downloadedFilesDatabase: database,
-      progressStore: LocalWatchProgressStore(inMemoryWith: Date.init),
       fileMetadata: InMemoryFileMetadataReader())
   }
 }
@@ -108,8 +107,6 @@ actor ControlledUserActionsService: UserActionsService {
   func foldersContaining(itemId: Int) async throws -> [Int] { [] }
   func fetchWatchMark(id: Int, video: Int?, season: Int?) async throws -> WatchData { throw PlayerTestError.notImplemented }
   func vote(id: Int, like: Int) async throws -> VoteData { throw PlayerTestError.notImplemented }
-  func clearHistory(forMedia id: Int) async throws {}
-  func clearHistory(forSeason id: Int) async throws {}
   func clearHistory(forItem id: Int) async throws {}
 }
 

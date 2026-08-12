@@ -16,7 +16,6 @@ struct AuthView: View {
   
   @StateObject var model: AuthModel
   @EnvironmentObject var errorHandler: ErrorHandler
-  @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var copied = false
   @State private var copyResetTask: Task<Void, Never>?
@@ -66,9 +65,6 @@ struct AuthView: View {
     .accessibilityIdentifier(AccessibilityID.authScreen)
     .interactiveDismissDisabled(true)
     .task { model.fetchDeviceCode() }
-    .onReceive(model.$close) { shouldClose in
-      if shouldClose { dismiss() }
-    }
     .handleError(state: $errorHandler.state)
     .onDisappear { copyResetTask?.cancel() }
   }

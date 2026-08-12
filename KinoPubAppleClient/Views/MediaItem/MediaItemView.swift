@@ -50,42 +50,6 @@ struct MediaItemView: View {
     return true
   }
   
-  /// A tappable facet (genre/country/year). On wide layouts it selects the matching Library
-  /// section in the sidebar and pre-filters it; on compact it pushes a filtered catalog.
-  @ViewBuilder
-  private func sectionFacet<Label: View>(
-    filter: MediaItemsFilter,
-    route: (any Hashable)?,
-    @ViewBuilder label: () -> Label
-  ) -> some View {
-    if usesSidebarSections {
-      Button {
-        navigationState.pendingCategoryFilter = filter
-        navigationState.sidebarSelection = .category(filter.contentType)
-      } label: {
-        label()
-      }
-      .buttonStyle(.plain)
-    } else {
-      facetLink(route, label: label)
-    }
-  }
-  
-  /// Wraps `label` in a NavigationLink to `route` when one exists; otherwise
-  /// renders the label as-is. Lets tappable metadata degrade gracefully on
-  /// link providers that don't support facet routes.
-  @ViewBuilder
-  private func facetLink<Label: View>(_ route: (any Hashable)?, @ViewBuilder label: () -> Label) -> some View {
-    if let route {
-      NavigationLink(value: route) {
-        label()
-      }
-      .buttonStyle(.plain)
-    } else {
-      label()
-    }
-  }
-  
   private let heroHeight: CGFloat = 552
 
   private var windowBackdropMedia: WindowHeroMedia? {

@@ -29,7 +29,6 @@ final class LibraryRepositoryTests: XCTestCase {
       repository: repository,
       downloadManager: manager,
       downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: []),
-      progressStore: LocalWatchProgressStore(inMemoryWith: Date.init),
       fileMetadata: InMemoryFileMetadataReader())
     return (repository, viewState)
   }
@@ -671,7 +670,5 @@ private actor ScriptedUserActionsService: UserActionsService {
   func fetchWatchMark(id: Int, video: Int?, season: Int?) async throws -> WatchData {
     throw TestError.boom
   }
-  func clearHistory(forMedia id: Int) async throws {}
-  func clearHistory(forSeason id: Int) async throws {}
   func clearHistory(forItem id: Int) async throws {}
 }

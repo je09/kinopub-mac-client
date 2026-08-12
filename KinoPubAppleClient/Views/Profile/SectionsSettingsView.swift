@@ -43,6 +43,5 @@ struct SectionsSettingsView: View {
       Label(item.title.localized, systemImage: item.systemImage)
         .foregroundStyle(Color.KinoPub.text)
     }
-    .disabled(!visibility.canHide(item))
   }
 }

@@ -42,7 +42,6 @@ final class LibraryViewState: ObservableObject {
   private let repository: LibraryRepository
   private let downloadManager: DownloadManager<DownloadMeta>
   private let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
-  private let progressStore: LocalWatchProgressStore
   private let fileMetadata: any FileMetadataReading
   private var cancellables = Set<AnyCancellable>()
 
@@ -54,13 +53,11 @@ final class LibraryViewState: ObservableObject {
     repository: LibraryRepository,
     downloadManager: DownloadManager<DownloadMeta>,
     downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
-    progressStore: LocalWatchProgressStore,
     fileMetadata: any FileMetadataReading
   ) {
     self.repository = repository
     self.downloadManager = downloadManager
     self.downloadedFilesDatabase = downloadedFilesDatabase
-    self.progressStore = progressStore
     self.fileMetadata = fileMetadata
     rebuildDownloadedIndex()
 
@@ -98,7 +95,7 @@ final class LibraryViewState: ObservableObject {
 
   // MARK: - Bookmarks (folder membership) — reads
 
-  func bookmarkFolderIds(itemId: Int) -> Set<Int> {
+  private func bookmarkFolderIds(itemId: Int) -> Set<Int> {
     Set(bookmarkFolderIdsByItem[itemId] ?? [])
   }
 
@@ -164,14 +161,6 @@ final class LibraryViewState: ObservableObject {
   func setWatchlist(itemId: Int, value: Bool) async throws {
     try await submit(LibraryCommand(itemId: itemId, kind: .watchlist,
                                     target: .watchlist(value), before: nil))
-  }
-
-  /// Optimistically flip movie watched state; returns the new state.
-  @discardableResult
-  func toggleMovieWatched(itemId: Int) async throws -> Bool {
-    let target = !(movieWatchedOverride[itemId] ?? false)
-    try await setMovieWatched(itemId: itemId, value: target)
-    return target
   }
 
   func setMovieWatched(itemId: Int, value: Bool) async throws {
@@ -270,10 +259,6 @@ final class LibraryViewState: ObservableObject {
     await repository.loadBookmarkFoldersIfNeeded()
   }
 
-  func removeCachedBookmarkFolder(id: Int) async {
-    await repository.removeCachedBookmarkFolder(id: id)
-  }
-
   func reloadBookmarkFolders() async {
     await repository.reloadBookmarkFolders()
   }
@@ -323,7 +308,7 @@ final class LibraryViewState: ObservableObject {
     return .none
   }
 
-  func isDownloaded(itemId: Int, video: Int?, season: Int?) -> Bool {
+  private func isDownloaded(itemId: Int, video: Int?, season: Int?) -> Bool {
     downloadedKeys.contains(Self.downloadKey(itemId, video, season))
   }
 
@@ -355,7 +340,7 @@ final class LibraryViewState: ObservableObject {
   }
 
   /// Live progress [0,1] of an in-flight download for this item/episode, or nil if none.
-  func activeDownloadProgress(itemId: Int, video: Int?, season: Int?) -> Double? {
+  private func activeDownloadProgress(itemId: Int, video: Int?, season: Int?) -> Double? {
     if let mp4 = downloadManager.activeDownloads.values.first(where: {
       $0.metadata.id == itemId && $0.metadata.metadata.video == video && $0.metadata.metadata.season == season
     }) {
@@ -364,9 +349,4 @@ final class LibraryViewState: ObservableObject {
     return nil
   }
 
-  // MARK: - Watch progress (delegated to LocalWatchProgressStore)
-
-  func watchProgress(itemId: Int, season: Int?, episode: Int?) -> Double? {
-    progressStore.entry(forId: itemId, season: season, episode: episode)?.progress
-  }
 }

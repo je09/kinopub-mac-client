@@ -33,8 +33,6 @@ enum Route: Hashable {
   case filteredCatalogQuery(CatalogQuery, String)
   /// A person search (actor/director): (query, field, title).
   case personSearch(String, String, String)
-  /// A genre browse grid: (genreId, title). genreId 0 means "all of this section".
-  case genre(Int, String)
   case bookmark(Bookmark)
   case collection(Collection)
   /// A "see all" grid of already-loaded transport items (Home shelves, Related): (items, title).
@@ -67,8 +65,6 @@ enum Route: Hashable {
       hasher.combine(13); hasher.combine(query); hasher.combine(title)
     case .personSearch(let query, let field, let title):
       hasher.combine(7); hasher.combine(query); hasher.combine(field); hasher.combine(title)
-    case .genre(let id, let title):
-      hasher.combine(8); hasher.combine(id); hasher.combine(title)
     case .bookmark(let bookmark):
       hasher.combine(9); hasher.combine(bookmark)
     case .collection(let collection):

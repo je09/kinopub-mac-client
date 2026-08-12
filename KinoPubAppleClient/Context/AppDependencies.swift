@@ -61,20 +61,13 @@ struct AppDependencies {
       fileManager: fileManager,
       documentsDirectoryURL: documents)
     let downloadedFilesDatabase = DownloadedFilesDatabase<DownloadMeta>(fileSaver: fileSaver)
-    let downloadsControlDatabase = DownloadsControlDatabase<DownloadMeta>(fileSaver: fileSaver)
-    let downloadManager = DownloadManager<DownloadMeta>(
-      fileSaver: fileSaver,
-      database: downloadedFilesDatabase,
-      controlDatabase: downloadsControlDatabase)
     let downloadNotifications = DownloadNotificationManager(
       center: .current(),
       eventCenter: notificationCenter)
-    let seasonDownloadManager = SeasonDownloadManager(
-      downloadManager: downloadManager,
-      notifications: downloadNotifications)
-    connectDownloadCallbacks(
-      downloadManager: downloadManager,
-      seasonDownloadManager: seasonDownloadManager,
+    let (downloadManager, seasonDownloadManager) = makeDownloadStack(
+      fileSaver: fileSaver,
+      database: downloadedFilesDatabase,
+      controlDatabase: DownloadsControlDatabase<DownloadMeta>(fileSaver: fileSaver),
       notifications: downloadNotifications)
 
     let apiSession = URLSessionImpl(session: URLSession(configuration: .default))
@@ -110,7 +103,6 @@ struct AppDependencies {
       repository: libraryRepository,
       downloadManager: downloadManager,
       downloadedFilesDatabase: downloadedFilesDatabase,
-      progressStore: localProgressStore,
       fileMetadata: fileMetadata)
 
     let navigationState = NavigationState()
@@ -226,18 +218,12 @@ struct AppDependencies {
     let sessionConfiguration = URLSessionConfiguration.ephemeral
     sessionConfiguration.urlCache = nil
     sessionConfiguration.protocolClasses = [PreviewBlockingURLProtocol.self]
-    let downloadManager = DownloadManager<DownloadMeta>(
+    let downloadNotifications = NoopDownloadNotifications()
+    let (downloadManager, seasonDownloadManager) = makeDownloadStack(
       fileSaver: fileSaver,
       database: downloadedFilesDatabase,
+      notifications: downloadNotifications,
       sessionConfiguration: sessionConfiguration)
-    let downloadNotifications = NoopDownloadNotifications()
-    let seasonDownloadManager = SeasonDownloadManager(
-      downloadManager: downloadManager,
-      notifications: downloadNotifications)
-    connectDownloadCallbacks(
-      downloadManager: downloadManager,
-      seasonDownloadManager: seasonDownloadManager,
-      notifications: downloadNotifications)
 
     let actionsService = UserActionsServiceMock()
     let contentService = VideoContentServiceMock()
@@ -254,7 +240,6 @@ struct AppDependencies {
       repository: libraryRepository,
       downloadManager: downloadManager,
       downloadedFilesDatabase: downloadedFilesDatabase,
-      progressStore: localProgressStore,
       fileMetadata: fileMetadata)
 
     let navigationState = NavigationState()
@@ -422,6 +407,31 @@ struct AppDependencies {
         lifecycle: lifecycle,
         authState: authState,
         errorHandler: errorHandler))
+  }
+
+  /// Shared download stack wiring (manager + season groups + finish/fail callbacks), used by both
+  /// the production graph and the preview graph.
+  @MainActor
+  private static func makeDownloadStack(
+    fileSaver: FileSaving,
+    database: DownloadedFilesDatabase<DownloadMeta>,
+    controlDatabase: DownloadsControlDatabase<DownloadMeta>? = nil,
+    notifications: any DownloadNotifying,
+    sessionConfiguration: URLSessionConfiguration? = nil
+  ) -> (downloadManager: DownloadManager<DownloadMeta>, seasonDownloadManager: SeasonDownloadManager) {
+    let downloadManager = DownloadManager<DownloadMeta>(
+      fileSaver: fileSaver,
+      database: database,
+      controlDatabase: controlDatabase,
+      sessionConfiguration: sessionConfiguration)
+    let seasonDownloadManager = SeasonDownloadManager(
+      downloadManager: downloadManager,
+      notifications: notifications)
+    connectDownloadCallbacks(
+      downloadManager: downloadManager,
+      seasonDownloadManager: seasonDownloadManager,
+      notifications: notifications)
+    return (downloadManager, seasonDownloadManager)
   }
 
   @MainActor

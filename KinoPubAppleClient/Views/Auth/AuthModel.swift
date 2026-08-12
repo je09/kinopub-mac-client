@@ -20,7 +20,6 @@ final class AuthModel: ObservableObject {
   private let platform: AuthorizationPlatformServices
 
   @Published var deviceCode: String = ""
-  @Published var close: Bool = false
   /// The page the user opens to enter the code (shown as a hint, e.g. "kino.pub/device").
   @Published var verificationURL: String = ""
   @Published private(set) var phase: DeviceAuthorizationCoordinator.State = .idle
@@ -57,10 +56,6 @@ final class AuthModel: ObservableObject {
       }
       await coordinator.requestCode()
     }
-  }
-
-  func cancelPolling() {
-    Task { await coordinator.cancel() }
   }
 
   func copyCode() {

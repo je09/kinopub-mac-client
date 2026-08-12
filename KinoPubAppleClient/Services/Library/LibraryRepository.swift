@@ -465,7 +465,7 @@ actor LibraryRepository {
 
   /// Drop a folder from the cached list after it's deleted on its detail screen, so the Bookmarks
   /// list (which observes this) removes it without a full refetch. Also clears item→folder records.
-  func removeCachedBookmarkFolder(id: Int) {
+  private func removeCachedBookmarkFolder(id: Int) {
     ensureLoaded()
     bookmarkFolders.removeAll { $0.id == id }
     for (itemId, var record) in records where record.bookmarkFolderIds.contains(id) {

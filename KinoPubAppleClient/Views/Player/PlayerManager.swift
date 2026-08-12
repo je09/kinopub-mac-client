@@ -11,8 +11,7 @@ import SwiftUI
 final class PlayerManager: ObservableObject {
   @Published private(set) var playbackState: PlaybackState = .preparing
   @Published private(set) var isPlaying = false
-  @Published var watchMark: WatchData?
-  @Published var continueTime: TimeInterval?
+  private var continueTime: TimeInterval?
   @Published var playbackError: String?
   @Published private(set) var playbackErrorTitle = "Playback failed"
   @Published private(set) var hasNextEpisode = false
@@ -162,12 +161,12 @@ final class PlayerManager: ObservableObject {
     var remoteTime: TimeInterval = 0
     do {
       let metadata = playItem.metadata
-      watchMark = try await watchProgressSync.fetch(
+      let mark = try await watchProgressSync.fetch(
         id: metadata.id,
         video: metadata.video,
         season: metadata.season)
-      remoteTime = watchMark?.item.videos?.first?.time
-        ?? watchMark?.item.seasons?.first?.episodes.first?.time
+      remoteTime = mark.item.videos?.first?.time
+        ?? mark.item.seasons?.first?.episodes.first?.time
         ?? 0
     } catch is CancellationError {
       return
@@ -199,10 +198,6 @@ final class PlayerManager: ObservableObject {
         self.seekObservation = nil
       }
     }
-  }
-
-  func cancelContinueWatching() {
-    continueTime = nil
   }
 
   func setThreeDMode(_ mode: ThreeDMode) {
