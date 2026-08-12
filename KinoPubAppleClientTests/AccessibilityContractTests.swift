@@ -62,7 +62,8 @@ final class AccessibilityContractTests: XCTestCase {
     ]
 
     for (appearance, colorScheme, typeSize, locale) in variants {
-      let root = OfflineUnavailableView(
+      let root = EmptyStateView(
+        systemImage: "wifi.slash",
         title: "Для этого раздела требуется подключение",
         message: "Подключитесь к сети или откройте загрузки, чтобы посмотреть сохранённые видео.",
         actionTitle: "Открыть загрузки",

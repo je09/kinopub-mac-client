@@ -19,7 +19,7 @@ count_matches() {
 app_context_refs="$(count_matches 'AppContext\.shared' KinoPubAppleClient -g '*.swift')"
 view_backend_imports="$(count_matches '^import KinoPubBackend$' KinoPubAppleClient/Views -g '*.swift')"
 # Transitional ratchet: lower this ceiling in the same PR that migrates a feature to Domain.
-view_backend_import_limit=49
+view_backend_import_limit=46
 ui_backend_imports="$(count_matches '^import KinoPubBackend$' Packages/KinoPubUI/Sources -g '*.swift')"
 transport_force_unwraps="$(count_matches '(as!|try!|[[:alnum:]_)\]]!)' Packages/KinoPubBackend/Sources -g '*.swift')"
 production_force_operations="$(count_matches '(as!|try!|[[:alnum:]_)\]]!)' KinoPubAppleClient Packages/*/Sources -g '*.swift')"

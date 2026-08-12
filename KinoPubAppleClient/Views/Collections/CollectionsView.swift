@@ -157,51 +157,6 @@ struct CollectionsView: View {
   }
 }
 
-/// A poster tile for a single collection.
-struct CollectionCard: View {
-  let collection: Collection
-  
-  private var imageURL: String? {
-    collection.posters?.big ?? collection.posters?.medium ?? collection.posters?.small
-  }
-  
-  var body: some View {
-    Color.KinoPub.skeleton
-      .aspectRatio(3.0 / 4.0, contentMode: .fit)
-      .frame(maxWidth: .infinity)
-      .overlay {
-        CachedAsyncImage(url: URL(string: imageURL ?? "")) { image in
-          image
-            .resizable()
-            .renderingMode(.original)
-            .aspectRatio(contentMode: .fill)
-        } placeholder: {
-          Color.KinoPub.skeleton
-        }
-      }
-      .overlay(alignment: .bottom) {
-        // Stronger scrim so the title stays legible over busy poster art.
-        LinearGradient(
-          colors: [.clear, .black.opacity(0.5), .black.opacity(0.97)],
-          startPoint: .top, endPoint: .bottom)
-      }
-      .overlay(alignment: .bottomLeading) {
-        Text(collection.title)
-          .font(.system(size: 15, weight: .bold))
-          .foregroundStyle(.white)
-          .lineLimit(2)
-          .multilineTextAlignment(.leading)
-          .shadow(radius: 4)
-          .padding(10)
-      }
-      .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-      .overlay(
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-          .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
-      )
-  }
-}
-
 struct CollectionsView_Previews: PreviewProvider {
   static var previews: some View {
     let dependencies = AppDependencies.preview()
