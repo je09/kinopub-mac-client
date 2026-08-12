@@ -64,19 +64,6 @@ nonisolated final class VideoContentServiceImpl: VideoContentService, Sendable {
     return response
   }
   
-  func itemsByPerson(name: String, field: String, page: Int?) async throws -> PaginatedData<MediaItem> {
-    // No contentType → no `type` param → all of the person's films & series. Uses the documented,
-    // reliable cast=/director= filter rather than the flaky search?field=cast full-text match.
-    let request = FilterItemsRequest(
-      director: field == "director" ? name : nil,
-      cast: field == "cast" ? name : nil,
-      page: page)
-    let response = try await apiClient.performRequest(
-      with: request,
-      decodingType: PaginatedData<MediaItem>.self)
-    return response
-  }
-  
   func fetchGenres(type: MediaType?) async throws -> [MediaGenre] {
     let request = GenresRequest(type: type)
     let response = try await apiClient.performRequest(
@@ -111,14 +98,6 @@ nonisolated final class VideoContentServiceImpl: VideoContentService, Sendable {
     try await apiClient.performRequest(
       with: MediaVideoLinkRequest(file: file, type: type),
       decodingType: MediaVideoLinkData.self)
-  }
-  
-  func fetchBookmarks() async throws -> ArrayData<Bookmark> {
-    let request = BookmarksRequest()
-    let response = try await apiClient.performRequest(
-      with: request,
-      decodingType: ArrayData<Bookmark>.self)
-    return response
   }
   
   func fetchBookmarkItems(id: String) async throws -> ArrayData<MediaItem> {
@@ -156,14 +135,6 @@ nonisolated final class VideoContentServiceImpl: VideoContentService, Sendable {
       with: request,
       decodingType: TVChannelsData.self)
     return response.channels
-  }
-  
-  func fetchComments(for id: Int) async throws -> CommentsData {
-    let request = CommentsRequest(id: id)
-    let response = try await apiClient.performRequest(
-      with: request,
-      decodingType: CommentsData.self)
-    return response
   }
   
 }

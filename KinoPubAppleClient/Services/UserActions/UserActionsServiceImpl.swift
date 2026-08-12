@@ -70,22 +70,8 @@ nonisolated final class UserActionsServiceImpl: UserActionsService {
     return response.folders.map { $0.id }
   }
   
-  // MARK: - History management
-  
-  func clearHistory(forMedia id: Int) async throws {
-    try await clearHistory(scope: .media, id: id)
-  }
-  
-  func clearHistory(forSeason id: Int) async throws {
-    try await clearHistory(scope: .season, id: id)
-  }
-  
   func clearHistory(forItem id: Int) async throws {
-    try await clearHistory(scope: .item, id: id)
-  }
-  
-  private func clearHistory(scope: ClearHistoryRequest.Scope, id: Int) async throws {
-    let request = ClearHistoryRequest(scope: scope, id: id)
+    let request = ClearHistoryRequest(scope: .item, id: id)
     _ = try await apiClient.performRequest(with: request, decodingType: EmptyResponseData.self)
   }
   
