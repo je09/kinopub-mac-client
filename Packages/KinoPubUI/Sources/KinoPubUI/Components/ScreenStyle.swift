@@ -22,14 +22,14 @@ public extension View {
     self
   }
 
-  /// Extends cinematic content beneath a permanently translucent unified toolbar. This avoids the
-  /// native scroll-edge transition switching between glass and an opaque titlebar while the hero
-  /// carousel changes or settles at the top.
   @ViewBuilder
   func heroNavBar() -> some View {
-    self
-      .ignoresSafeArea(.container, edges: .top)
-      .background(WindowGlassProbe())
+    ignoresSafeArea(.container, edges: .top)
+  }
+
+  @ViewBuilder
+  func kinoWindowChrome() -> some View {
+    background(WindowGlassProbe())
   }
 
   /// Shapes the context-menu "lift" preview to a rounded rectangle so a surrounding ScrollView /

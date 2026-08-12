@@ -42,14 +42,17 @@ public struct OfflineBanner: View {
     HStack(spacing: 8) {
       Image(systemName: tone.icon)
       Text(title)
-        .font(.system(size: 13, weight: .semibold))
+        .font(.subheadline.weight(.semibold))
       Spacer(minLength: 0)
     }
-    .foregroundStyle(.white)
+    .foregroundStyle(Color.primary)
     .padding(.horizontal, 16)
     .padding(.vertical, 9)
     .frame(maxWidth: .infinity)
-    .background(tone.color)
+    .background(tone.color.opacity(0.18))
+    .overlay(alignment: .bottom) {
+      Rectangle().fill(tone.color).frame(height: 1)
+    }
   }
 }
 
@@ -71,26 +74,21 @@ public struct OfflineUnavailableView: View {
   public var body: some View {
     VStack(spacing: 14) {
       Image(systemName: "wifi.slash")
-        .font(.system(size: 44, weight: .light))
+        .font(.largeTitle.weight(.light))
         .foregroundStyle(Color.KinoPub.subtitle)
+        .accessibilityHidden(true)
       Text(title)
-        .font(.system(size: 16, weight: .medium))
+        .font(.headline)
         .foregroundStyle(Color.KinoPub.text)
         .multilineTextAlignment(.center)
       Text(message)
-        .font(.system(size: 13))
+        .font(.subheadline)
         .foregroundStyle(Color.KinoPub.subtitle)
         .multilineTextAlignment(.center)
-      Button(action: action) {
-        Text(actionTitle)
-          .font(.system(size: 14, weight: .semibold))
-          .foregroundStyle(.white)
-          .padding(.horizontal, 18)
-          .padding(.vertical, 10)
-          .background(Capsule().fill(Color.accentColor))
-      }
-      .buttonStyle(.plain)
-      .padding(.top, 4)
+      Button(actionTitle, action: action)
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .padding(.top, 4)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .padding(40)

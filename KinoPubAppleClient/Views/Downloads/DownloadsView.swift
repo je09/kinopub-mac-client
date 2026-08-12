@@ -78,7 +78,7 @@ struct DownloadsView: View {
             Image(systemName: "internaldrive")
             Text("Storage used".localized)
             Spacer()
-            Text(ByteCountFormatter.string(fromByteCount: catalog.totalBytes, countStyle: .file))
+            Text(catalog.totalBytes.formatted(.byteCount(style: .file)))
               .foregroundStyle(Color.KinoPub.subtitle)
             Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Color.KinoPub.subtitle)
           }

@@ -16,21 +16,30 @@ extension View {
   /// - Parameter state: A binding to the error state.
   /// - Returns: A modified view with error handling.
   func handleError(state: Binding<ErrorHandler.State>) -> some View {
-    // A bottom overlay (not a full-screen popup): only the toast itself captures taps, so the
-    // rest of the screen stays interactive. Tap the toast — or wait 5s — to dismiss it.
-    self.overlay(alignment: .bottom) {
-      if state.showError.wrappedValue {
-        ToastContentView(message: .error(state.error.wrappedValue ?? ""))
-          .padding()
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .onTapGesture { state.showError.wrappedValue = false }
-          .task(id: state.error.wrappedValue) {
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            state.showError.wrappedValue = false
-          }
-      }
-    }
-    .animation(.spring(), value: state.showError.wrappedValue)
+    modifier(ErrorStateModifier(state: state))
   }
-  
+}
+
+private struct ErrorStateModifier: ViewModifier {
+  @Binding var state: ErrorHandler.State
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  func body(content: Content) -> some View {
+    content
+      .overlay(alignment: .bottom) {
+        if state.showError {
+          ToastContentView(message: .error(state.error ?? ""))
+            .padding()
+            .transition(
+              reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            .onTapGesture { state.showError = false }
+            .task(id: state.error) {
+              try? await Task.sleep(for: .seconds(5))
+              guard !Task.isCancelled else { return }
+              state.showError = false
+            }
+        }
+      }
+      .animation(reduceMotion ? nil : .spring(), value: state.showError)
+  }
 }

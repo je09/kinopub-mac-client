@@ -100,6 +100,7 @@ public struct DownloadedItemView: View {
             .font(.system(size: 20))
             .foregroundStyle(Color.accentColor)
             .padding(.trailing, 16)
+            .accessibilityLabel("Downloaded")
         }
       }
     }
@@ -125,25 +126,19 @@ public struct DownloadedItemView: View {
   private var transferString: String? {
     var parts: [String] = []
     if let speed, speed > 0 {
-      parts.append("\(ByteCountFormatter.string(fromByteCount: Int64(speed), countStyle: .file))/s")
+      parts.append("\(Int64(speed).formatted(.byteCount(style: .file)))/s")
     }
-    if let remaining, remaining > 0, let eta = Self.etaFormatter.string(from: remaining) {
-      parts.append(String(format: "%@ %@", eta, "left".localized))
+    if let remaining, remaining > 0 {
+      let eta = Swift.Duration.seconds(remaining).formatted(
+        .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2))
+      parts.append(String.localizedStringWithFormat("%@ %@", eta, "left".localized))
     }
     return parts.isEmpty ? nil : parts.joined(separator: " · ")
   }
   
-  private static let etaFormatter: DateComponentsFormatter = {
-    let f = DateComponentsFormatter()
-    f.allowedUnits = [.hour, .minute, .second]
-    f.unitsStyle = .abbreviated
-    f.maximumUnitCount = 2
-    return f
-  }()
-  
   private var fileSizeString: String? {
     guard let fileSize, fileSize > 0 else { return nil }
-    return ByteCountFormatter.string(fromByteCount: fileSize, countStyle: .file)
+    return fileSize.formatted(.byteCount(style: .file))
   }
   
   var image: some View {

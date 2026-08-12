@@ -19,6 +19,7 @@ public extension View {
 
 private struct ToastModifier: ViewModifier {
   @Binding var message: ToastMessage?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let duration: TimeInterval
 
   func body(content: Content) -> some View {
@@ -28,13 +29,15 @@ private struct ToastModifier: ViewModifier {
           ToastContentView(message: message)
             .padding(.horizontal, 20)
             .padding(.bottom, 40)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(
+              reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             .task(id: message) {
-              try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
-              withAnimation { self.message = nil }
+              try? await Task.sleep(for: .seconds(duration))
+              guard !Task.isCancelled else { return }
+              withAnimation(reduceMotion ? nil : .default) { self.message = nil }
             }
         }
       }
-      .animation(.easeInOut(duration: 0.25), value: message)
+      .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: message)
   }
 }

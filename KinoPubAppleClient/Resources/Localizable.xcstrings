@@ -31,6 +31,20 @@
     },
     "·" : {
 
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "·"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "·"
+          }
+        }
+      }
     },
     "“%@” failed to download (no file was produced)." : {
       "extractionState" : "stale",
@@ -400,6 +414,9 @@
         }
       }
     },
+    "%lld active filters" : {
+
+    },
     "%lld%%" : {
 
     },
@@ -425,6 +442,71 @@
     },
     "3D mode" : {
 
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D mode"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Режим 3D"
+          }
+        }
+      }
+    },
+    "4K" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4K"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4K"
+          }
+        }
+      }
+    },
+    "200 Wide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "200 Wide"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "200 по ширине"
+          }
+        }
+      }
+    },
+    "About" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "О приложении"
+          }
+        }
+      }
     },
     "Accent color" : {
       "extractionState" : "manual",
@@ -439,6 +521,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Акцентный цвет"
+          }
+        }
+      }
+    },
+    "Activation failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activation failed"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось активировать"
+          }
+        }
+      }
+    },
+    "Activation is taking longer; continuing to wait…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activation is taking longer; continuing to wait…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Активация занимает больше времени; продолжаем ждать…"
           }
         }
       }
@@ -1806,6 +1922,23 @@
         }
       }
     },
+    "Anonymous" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anonymous"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Аноним"
+          }
+        }
+      }
+    },
     "Any" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3030,6 +3163,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Yana tarmoqda"
+          }
+        }
+      }
+    },
+    "Backdrop carousel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backdrop carousel"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Карусель фонов"
           }
         }
       }
@@ -5254,6 +5404,40 @@
         }
       }
     },
+    "Clear search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear search"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить поиск"
+          }
+        }
+      }
+    },
+    "Code expired; requesting a new code…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code expired; requesting a new code…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Код истёк; запрашиваем новый…"
+          }
+        }
+      }
+    },
     "Collections" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5486,6 +5670,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Izohlar"
+          }
+        }
+      }
+    },
+    "Community fork maintained by je09. Not affiliated with kino.pub." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community fork maintained by je09. Not affiliated with kino.pub."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Форк сообщества, поддерживаемый je09. Не связан с kino.pub."
           }
         }
       }
@@ -6944,6 +7145,23 @@
         }
       }
     },
+    "Delete bookmark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete bookmark"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить закладку"
+          }
+        }
+      }
+    },
     "Delete folder" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7162,6 +7380,23 @@
         }
       }
     },
+    "Detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detail"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подробнее"
+          }
+        }
+      }
+    },
     "Details" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7364,8 +7599,39 @@
         }
       }
     },
+    "Device authorized" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device authorized"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Устройство авторизовано"
+          }
+        }
+      }
+    },
     "Device code" : {
 
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device code"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Код устройства"
+          }
+        }
+      }
     },
     "Device settings" : {
       "extractionState" : "stale",
@@ -8797,7 +9063,6 @@
       }
     },
     "Downloaded" : {
-      "extractionState" : "stale",
       "localizations" : {
         "az" : {
           "stringUnit" : {
@@ -9823,6 +10088,9 @@
         }
       }
     },
+    "Featured item %lld of %lld" : {
+
+    },
     "Films, Serials and Collections can't be hidden." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -9841,7 +10109,6 @@
       }
     },
     "Filter" : {
-      "extractionState" : "stale",
       "localizations" : {
         "az" : {
           "stringUnit" : {
@@ -11507,6 +11774,40 @@
         }
       }
     },
+    "HDR" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HDR"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HDR"
+          }
+        }
+      }
+    },
+    "HEVC" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HEVC"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HEVC"
+          }
+        }
+      }
+    },
     "History" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -11911,6 +12212,23 @@
         }
       }
     },
+    "Hover over Library in the sidebar, then choose Edit to reorder items by dragging." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hover over Library in the sidebar, then choose Edit to reorder items by dragging."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Наведите указатель на «Библиотеку» в боковой панели, выберите «Изменить» и перетаскивайте элементы для изменения порядка."
+          }
+        }
+      }
+    },
     "Icons" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12227,6 +12545,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Rasmlar"
+          }
+        }
+      }
+    },
+    "IMDb" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IMDb"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IMDb"
           }
         }
       }
@@ -12833,6 +13168,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Yapon tili"
+          }
+        }
+      }
+    },
+    "Kinopoisk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kinopoisk"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кинопоиск"
           }
         }
       }
@@ -16020,6 +16372,23 @@
         }
       }
     },
+    "More actions" : {
+
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More actions"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другие действия"
+          }
+        }
+      }
+    },
     "More from %@" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -16538,6 +16907,57 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Koʻp ovozli"
+          }
+        }
+      }
+    },
+    "My Library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Library"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Моя библиотека"
+          }
+        }
+      }
+    },
+    "Negative review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative review"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отрицательная рецензия"
+          }
+        }
+      }
+    },
+    "Neutral review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neutral review"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нейтральная рецензия"
           }
         }
       }
@@ -17674,6 +18094,43 @@
         }
       }
     },
+    "Next backdrop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next backdrop"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующий фон"
+          }
+        }
+      }
+    },
+    "No results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No results"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет результатов"
+          }
+        }
+      }
+    },
+    "Next featured item" : {
+
+    },
     "No" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18298,6 +18755,7 @@
       }
     },
     "No resuts" : {
+      "extractionState" : "stale",
       "localizations" : {
         "az" : {
           "stringUnit" : {
@@ -19240,9 +19698,37 @@
     },
     "Open Activation Page" : {
 
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Activation Page"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть страницу активации"
+          }
+        }
+      }
     },
     "Open the activation page, sign in to kino.pub, and enter this code." : {
 
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the activation page, sign in to kino.pub, and enter this code."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откройте страницу активации, войдите в kino.pub и введите этот код."
+          }
+        }
+      }
     },
     "Orange" : {
       "extractionState" : "manual",
@@ -19463,6 +19949,12 @@
         }
       }
     },
+    "Pause download" : {
+      "extractionState" : "manual"
+    },
+    "Pause preview" : {
+      "extractionState" : "manual"
+    },
     "Period" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -19678,6 +20170,26 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Koʻrish"
+          }
+        }
+      }
+    },
+    "Play preview" : {
+      "extractionState" : "manual"
+    },
+    "Positive review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Positive review"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Положительная рецензия"
           }
         }
       }
@@ -20321,6 +20833,26 @@
           }
         }
       }
+    },
+    "Previous backdrop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous backdrop"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущий фон"
+          }
+        }
+      }
+    },
+    "Previous featured item" : {
+
     },
     "Profile" : {
       "extractionState" : "stale",
@@ -21142,6 +21674,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Oʻchirish"
+          }
+        }
+      }
+    },
+    "Remove device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove device"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить устройство"
           }
         }
       }
@@ -22158,6 +22707,20 @@
     },
     "Requesting a device code…" : {
 
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requesting a device code…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запрашиваем код устройства…"
+          }
+        }
+      }
     },
     "Restarting the app" : {
       "localizations" : {
@@ -22276,6 +22839,23 @@
         }
       }
     },
+    "Restore Sidebar Defaults" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore Sidebar Defaults"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восстановить боковую панель"
+          }
+        }
+      }
+    },
     "Resume" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -22376,6 +22956,9 @@
           }
         }
       }
+    },
+    "Resume download" : {
+      "extractionState" : "manual"
     },
     "Reviews" : {
       "extractionState" : "stale",
@@ -24262,8 +24845,24 @@
         }
       }
     },
+    "Some results couldn't be loaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some results couldn't be loaded"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось загрузить часть результатов"
+          }
+        }
+      }
+    },
     "Sort" : {
-      "extractionState" : "stale",
       "localizations" : {
         "az" : {
           "stringUnit" : {
@@ -24780,6 +25379,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Stendaplar"
+          }
+        }
+      }
+    },
+    "Standard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стандартный"
           }
         }
       }
@@ -25508,6 +26124,7 @@
       }
     },
     "This collection is empty" : {
+      "extractionState" : "stale",
       "localizations" : {
         "az" : {
           "stringUnit" : {
@@ -27055,6 +27672,23 @@
         }
       }
     },
+    "Try a different search." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try a different search."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Попробуйте изменить запрос."
+          }
+        }
+      }
+    },
     "Try a different title, actor or director." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -28384,6 +29018,23 @@
         }
       }
     },
+    "Waiting for activation…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for activation…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ожидание активации…"
+          }
+        }
+      }
+    },
     "Want 4K" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -29289,6 +29940,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "HD’siz"
+          }
+        }
+      }
+    },
+    "X Large Type" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "X Large Type"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очень крупный текст"
           }
         }
       }

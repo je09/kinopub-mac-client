@@ -9,6 +9,6 @@ import Foundation
 
 extension Double {
   var scoreFormatted: String {
-    String(format: "%.1f", self)
+    formatted(.number.precision(.fractionLength(1)))
   }
 }

@@ -53,6 +53,7 @@ public struct HeroBackdrop<Overlay: View>: View {
   private let overlay: Overlay
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.colorSchemeContrast) private var colorSchemeContrast
   @Environment(\.kinoRemoteVideoPlaybackEnabled) private var remoteVideoPlaybackEnabled
   @Environment(\.kinoBackdropVideoProvider) private var videoProvider
   @State private var imageIndex = 0
@@ -209,19 +210,28 @@ public struct HeroBackdrop<Overlay: View>: View {
         if remoteVideoPlaybackEnabled, videoURL != nil, !reduceMotion {
           Button { videoPaused.toggle() } label: {
             Image(systemName: videoPaused ? "play.fill" : "pause.fill")
+              .frame(width: 28, height: 28)
+              .contentShape(Rectangle())
           }
           .help(videoPaused ? "Play preview" : "Pause preview")
+          .accessibilityLabel(videoPaused ? "Play preview" : "Pause preview")
         }
         if imageURLs.count > 1 {
           Button { selectPrevious() } label: {
             Image(systemName: "chevron.left")
+              .frame(width: 28, height: 28)
+              .contentShape(Rectangle())
           }
+          .accessibilityLabel("Previous backdrop")
           Text("\(imageIndex + 1) / \(imageURLs.count)")
             .font(.caption.monospacedDigit())
             .frame(minWidth: 34)
           Button { selectNext() } label: {
             Image(systemName: "chevron.right")
+              .frame(width: 28, height: 28)
+              .contentShape(Rectangle())
           }
+          .accessibilityLabel("Next backdrop")
         }
       }
       .buttonStyle(.plain)
@@ -229,9 +239,11 @@ public struct HeroBackdrop<Overlay: View>: View {
       .padding(.horizontal, 12)
       .padding(.vertical, 8)
       .systemGlass(in: Capsule())
-      .opacity(isHoveringControls ? 1 : 0.72)
+      .opacity(colorSchemeContrast == .increased || isHoveringControls ? 1 : 0.72)
       .onHover { hovering in
-        withAnimation(.easeOut(duration: 0.15)) { isHoveringControls = hovering }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) {
+          isHoveringControls = hovering
+        }
       }
       .padding(16)
       .accessibilityElement(children: .contain)
@@ -244,7 +256,7 @@ public struct HeroBackdrop<Overlay: View>: View {
     if !imageURLs.indices.contains(imageIndex) { imageIndex = 0 }
     guard imageURLs.count > 1, !reduceMotion else { return }
     while !Task.isCancelled {
-      try? await Task.sleep(nanoseconds: 6_000_000_000)
+      try? await Task.sleep(for: .seconds(6))
       guard !Task.isCancelled else { return }
       selectNext()
     }
@@ -252,14 +264,14 @@ public struct HeroBackdrop<Overlay: View>: View {
 
   private func selectPrevious() {
     guard !imageURLs.isEmpty else { return }
-    withAnimation(.easeInOut(duration: 1.1)) {
+    withAnimation(reduceMotion ? nil : .easeInOut(duration: 1.1)) {
       imageIndex = (imageIndex - 1 + imageURLs.count) % imageURLs.count
     }
   }
 
   private func selectNext() {
     guard !imageURLs.isEmpty else { return }
-    withAnimation(.easeInOut(duration: 1.1)) {
+    withAnimation(reduceMotion ? nil : .easeInOut(duration: 1.1)) {
       imageIndex = (imageIndex + 1) % imageURLs.count
     }
   }

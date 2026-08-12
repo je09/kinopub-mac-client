@@ -262,6 +262,7 @@ enum FactGlyph {
 /// A review card with an editorial serif body, clamped to 4 lines and expandable in place.
 struct ReviewCard: View {
   let review: KpReview
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var expanded = false
 
   private var bodyText: String { KinopoiskTextSanitizer.plain(review.description ?? "") }
@@ -270,9 +271,10 @@ struct ReviewCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      // Sentiment dot + author + date.
       HStack(spacing: 7) {
-        Circle().fill(typeColor).frame(width: 7, height: 7)
+        Image(systemName: sentimentIcon)
+          .foregroundStyle(typeColor)
+          .accessibilityLabel(sentimentTitle)
         Group {
           if let author = review.author, !author.isEmpty {
             Text(author)
@@ -308,7 +310,9 @@ struct ReviewCard: View {
 
       if isExpandable {
         Button(expanded ? "Show less".localized : "Show more".localized) {
-          withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
+          withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+            expanded.toggle()
+          }
         }
         .font(.system(size: 13, weight: .semibold))
         .foregroundStyle(Color.accentColor)
@@ -334,10 +338,23 @@ struct ReviewCard: View {
     parser.locale = Locale(identifier: "en_US_POSIX")
     parser.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
     guard let date = parser.date(from: raw) else { return nil }
-    let out = DateFormatter()
-    out.dateStyle = .long
-    out.timeStyle = .none
-    return out.string(from: date)
+    return date.formatted(date: .long, time: .omitted)
+  }
+
+  private var sentimentIcon: String {
+    switch (review.type ?? "").uppercased() {
+    case "POSITIVE": return "hand.thumbsup.fill"
+    case "NEGATIVE": return "hand.thumbsdown.fill"
+    default: return "minus.circle.fill"
+    }
+  }
+
+  private var sentimentTitle: String {
+    switch (review.type ?? "").uppercased() {
+    case "POSITIVE": return "Positive review".localized
+    case "NEGATIVE": return "Negative review".localized
+    default: return "Neutral review".localized
+    }
   }
 }
 

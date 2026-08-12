@@ -80,22 +80,24 @@ struct MediaPeopleShelvesSection: View {
     if let director = model.primaryDirector {
       if !model.recommendations.moreFromDirector.isEmpty {
         peopleShelf(
-          String(format: "More from %@".localized, director),
+          String.localizedStringWithFormat("More from %@".localized, director),
           items: model.recommendations.moreFromDirector,
           headerValue: Route.personSearch(director, "director", director))
       } else if !model.recommendations.moreFromLoaded {
-        skeletonPosterShelf(String(format: "More from %@".localized, director))
+        skeletonPosterShelf(
+          String.localizedStringWithFormat("More from %@".localized, director))
       }
     }
 
     if let actor = model.primaryActor {
       if !model.recommendations.moreWithActor.isEmpty {
         peopleShelf(
-          String(format: "More with %@".localized, actor),
+          String.localizedStringWithFormat("More with %@".localized, actor),
           items: model.recommendations.moreWithActor,
           headerValue: Route.personSearch(actor, "cast", actor))
       } else if !model.recommendations.moreWithLoaded {
-        skeletonPosterShelf(String(format: "More with %@".localized, actor))
+        skeletonPosterShelf(
+          String.localizedStringWithFormat("More with %@".localized, actor))
       }
     }
   }
@@ -249,7 +251,7 @@ struct MediaDescriptionSection: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(
         RoundedRectangle(cornerRadius: 14, style: .continuous)
-          .fill(Color.white.opacity(0.06))
+          .fill(Color.KinoPub.surface)
       )
       .padding(.horizontal, 20)
     }
@@ -350,7 +352,7 @@ struct MediaCommentsSection: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
           RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(Color.white.opacity(0.06))
+            .fill(Color.KinoPub.surface)
         )
         .padding(.horizontal, 20)
       }

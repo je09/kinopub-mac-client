@@ -49,10 +49,6 @@ struct KinoPubAppleClientApp: App {
     // navigation destination without its own title never displays the default “KinoPub” label.
     WindowGroup("\u{200B}") {
       RootView()
-        // The app is dark-only; the color assets' "Any" (light) appearance is authored inconsistently
-        // (dark background but black text), so on a Light-mode Mac text/icons render invisible. Force
-        // dark so the assets always resolve their Dark variant.
-        .preferredColorScheme(.dark)
         .environment(\.featureFactories, dependencies.featureFactories)
         .environment(\.kinoImageLoader, dependencies.imageLoader)
         .environment(\.kinoBackdropVideoProvider, AppBackdropVideoProvider())
@@ -101,7 +97,6 @@ struct KinoPubAppleClientApp: App {
         .environmentObject(sectionVisibility)
         .tint(appearanceSettings.accent.color)
         .accentColor(appearanceSettings.accent.color)
-        .preferredColorScheme(.dark)
     }
   }
 }

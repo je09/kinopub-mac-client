@@ -10,29 +10,25 @@ import SwiftUI
 import KinoPubUI
 import KinoPubBackend
 
-/// Shared, lazily-built formatter for programme times ("12:00"). Allocating one per row in
-/// `body` would be wasteful, so the whole Sport screen reuses this single instance.
 enum EPGTimeFormat {
-  static let time: DateFormatter = {
-    let formatter = DateFormatter()
-    formatter.timeStyle = .short
-    formatter.dateStyle = .none
-    return formatter
-  }()
+  static func time(_ date: Date) -> String {
+    date.formatted(date: .omitted, time: .shortened)
+  }
   
-  /// Date + time (relative, e.g. "Today at 14:30" / "5 Jul at 14:30") — for the "guide updated"
-  /// caption, since the guide now refreshes at most once a day so the date matters.
-  static let dateTime: DateFormatter = {
+  private static let relativeDateTime: DateFormatter = {
     let formatter = DateFormatter()
-    formatter.timeStyle = .short
     formatter.dateStyle = .medium
+    formatter.timeStyle = .short
     formatter.doesRelativeDateFormatting = true
     return formatter
   }()
+
+  static func dateTime(_ date: Date) -> String {
+    relativeDateTime.string(from: date)
+  }
   
-  /// "12:00 – 13:30" in the user's local timezone.
   static func range(_ start: Date, _ stop: Date) -> String {
-    "\(time.string(from: start)) – \(time.string(from: stop))"
+    "\(time(start)) – \(time(stop))"
   }
 }
 
@@ -54,7 +50,7 @@ struct ChannelEPGRow: View {
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .overlay(
           RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+            .strokeBorder(Color.KinoPub.separator, lineWidth: 0.5)
         )
       
       VStack(alignment: .leading, spacing: 4) {
@@ -123,7 +119,7 @@ struct ChannelEPGRow: View {
   private func nextLine(_ program: EPGProgram) -> some View {
     (Text("\("Next".localized): ").foregroundColor(Color.KinoPub.subtitle)
      + Text(program.title).foregroundColor(Color.KinoPub.text)
-     + Text(" · \(EPGTimeFormat.time.string(from: program.start))").foregroundColor(Color.KinoPub.subtitle))
+     + Text(" · \(EPGTimeFormat.time(program.start))").foregroundColor(Color.KinoPub.subtitle))
     .font(.system(size: 12))
     .lineLimit(1)
   }

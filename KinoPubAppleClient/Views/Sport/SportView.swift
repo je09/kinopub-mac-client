@@ -92,7 +92,7 @@ struct SportView: View {
           Image(systemName: "checkmark.circle.fill")
             .font(.system(size: 11))
             .foregroundStyle(Color.accentColor)
-          Text("\("Guide updated".localized) \(EPGTimeFormat.dateTime.string(from: updated))")
+          Text("\("Guide updated".localized) \(EPGTimeFormat.dateTime(updated))")
             .font(.system(size: 12))
             .foregroundStyle(Color.KinoPub.subtitle)
           Spacer(minLength: 0)

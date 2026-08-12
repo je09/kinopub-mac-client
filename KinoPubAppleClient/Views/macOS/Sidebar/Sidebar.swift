@@ -19,6 +19,7 @@ struct Sidebar: View {
   @EnvironmentObject private var appearance: AppearanceSettings
   @EnvironmentObject private var libraryState: LibraryViewState
   @EnvironmentObject private var visibility: SectionVisibilityStore
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var isEditingSections = false
   @State private var isHoveringLibraryHeader = false
   @State private var draggedItem: SidebarItem?
@@ -76,9 +77,15 @@ struct Sidebar: View {
       ideal: appearance.sidebarDensity.idealWidth,
       max: 340
     )
-    .animation(.easeInOut(duration: 0.2), value: appearance.sidebarDensity)
-    .animation(.easeInOut(duration: 0.2), value: appearance.sidebarAppearance)
-    .animation(.easeInOut(duration: 0.2), value: isEditingSections)
+    .animation(
+      reduceMotion ? nil : .easeInOut(duration: 0.2),
+      value: appearance.sidebarDensity)
+    .animation(
+      reduceMotion ? nil : .easeInOut(duration: 0.2),
+      value: appearance.sidebarAppearance)
+    .animation(
+      reduceMotion ? nil : .easeInOut(duration: 0.2),
+      value: isEditingSections)
     .task(id: networkMonitor.isOnline) {
       if networkMonitor.isOnline { await libraryState.loadBookmarkFoldersIfNeeded() }
     }
@@ -105,13 +112,15 @@ struct Sidebar: View {
     } label: {
       Label {
         Text("Profile".localized)
-          .foregroundStyle(Color.primary)
+          .foregroundStyle(
+            selection == .profile ? appearance.accent.foregroundColor : Color.primary)
         Spacer(minLength: 0)
       } icon: {
         Image(systemName: "person.crop.circle.fill")
           .font(.system(size: 24))
           .symbolRenderingMode(.hierarchical)
-          .foregroundStyle(selection == .profile ? Color.white : iconColor(for: .profile))
+          .foregroundStyle(
+            selection == .profile ? appearance.accent.foregroundColor : iconColor(for: .profile))
           .frame(width: 26)
       }
       .padding(.horizontal, 8)
@@ -139,19 +148,22 @@ struct Sidebar: View {
       if appearance.showsSectionHeaders { Text("Library".localized) }
       Spacer()
       Button(isEditingSections ? "Done".localized : "Edit".localized) {
-        withAnimation(.easeInOut(duration: 0.2)) { isEditingSections.toggle() }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+          isEditingSections.toggle()
+        }
       }
       .buttonStyle(.plain)
       .foregroundStyle(.secondary)
-      .opacity(isHoveringLibraryHeader || isEditingSections ? 1 : 0)
-      .allowsHitTesting(isHoveringLibraryHeader || isEditingSections)
+      .opacity(isHoveringLibraryHeader || isEditingSections ? 1 : 0.7)
       .help("Customize Sidebar".localized)
     }
     .font(.caption)
     .padding(.trailing, 8)
     .contentShape(Rectangle())
     .onHover { hovering in
-      withAnimation(.easeOut(duration: 0.12)) { isHoveringLibraryHeader = hovering }
+      withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) {
+        isHoveringLibraryHeader = hovering
+      }
     }
   }
   
@@ -161,7 +173,7 @@ struct Sidebar: View {
     if isEditingSections && isConfigurable(item) {
       let visible = visibility.isVisible(item)
       Button {
-        withAnimation(.easeInOut(duration: 0.15)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) {
           visibility.setVisible(item, !visible)
         }
       } label: {
@@ -191,7 +203,8 @@ struct Sidebar: View {
         delegate: SidebarItemDropDelegate(
           target: item,
           draggedItem: $draggedItem,
-          visibility: visibility
+          visibility: visibility,
+          reduceMotion: reduceMotion
         ))
     } else {
       Label {
@@ -270,10 +283,11 @@ private struct SidebarItemDropDelegate: DropDelegate {
   let target: SidebarItem
   @Binding var draggedItem: SidebarItem?
   let visibility: SectionVisibilityStore
+  let reduceMotion: Bool
   
   func dropEntered(info: DropInfo) {
     guard let draggedItem, draggedItem != target else { return }
-    withAnimation(.easeInOut(duration: 0.15)) {
+    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) {
       visibility.move(draggedItem, before: target)
     }
   }
@@ -298,24 +312,30 @@ private struct SidebarBackground: ViewModifier {
   func body(content: Content) -> some View {
     switch style {
     case .system:
-      // Keep the sidebar's structural material seamless with the titlebar. A standalone glass
-      // effect draws its own top edge below the toolbar, which looks like an unwanted divider.
       content
         .scrollContentBackground(.hidden)
-        .background(.ultraThinMaterial)
+        .background {
+          Rectangle()
+            .fill(.ultraThinMaterial)
+            .ignoresSafeArea(.container, edges: .top)
+        }
     case .tinted:
       content
         .scrollContentBackground(.hidden)
-        .background(
+        .background {
           LinearGradient(
             colors: [accent.opacity(0.14), Color.KinoPub.background.opacity(0.92)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing)
-        )
+            .ignoresSafeArea(.container, edges: .top)
+        }
     case .solid:
       content
         .scrollContentBackground(.hidden)
-        .background(Color.KinoPub.background)
+        .background {
+          Color.KinoPub.background
+            .ignoresSafeArea(.container, edges: .top)
+        }
     }
   }
 }

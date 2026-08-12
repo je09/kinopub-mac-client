@@ -54,6 +54,18 @@ final class ScreenHierarchyTests: XCTestCase {
     XCTAssertNil(loadedImage)
   }
 
+  func testSearchRendersAccessibilityEnvironment() throws {
+    let dependencies = AppDependencies.preview()
+    let view = SearchView(
+      model: dependencies.featureFactories.browse.makeSearchModel()
+    )
+    .appPreviewEnvironment(dependencies)
+    .environment(\.dynamicTypeSize, .accessibility5)
+    .environment(\.colorScheme, .light)
+
+    XCTAssertNoThrow(try view.inspect().find(ViewType.TextField.self))
+  }
+
   func testAuthLoadingHierarchyExposesScreenAndLoadingState() throws {
     let errorHandler = ErrorHandler()
     let model = makeAuthModel(errorHandler: errorHandler)

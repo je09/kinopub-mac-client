@@ -19,6 +19,7 @@ struct HomeView: View {
   @State private var featuredIndex = 0
   @State private var heroHovered = false
   @State private var trailerReadyItemID: Int?
+  @State private var heroIsVisible = true
   @FocusState private var focusedHeroID: Int?
   
   init(model: @autoclosure @escaping () -> HomeModel) {
@@ -50,6 +51,10 @@ struct HomeView: View {
           .background(Color.KinoPub.background)
         }
       }
+      .coordinateSpace(name: "home-hero-scroll")
+      .onPreferenceChange(WindowHeroOffsetPreferenceKey.self) { minY in
+        heroIsVisible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
+      }
       .background(Color.clear)
       .accessibilityIdentifier(AccessibilityID.homeScreen)
       .refreshable { await model.refresh() }
@@ -62,7 +67,7 @@ struct HomeView: View {
               !reduceMotion,
               !(item.trailer?.url?.isEmpty ?? true)
         else { return }
-        try? await Task.sleep(nanoseconds: 3_000_000_000)
+        try? await Task.sleep(for: .seconds(3))
         guard !Task.isCancelled, currentFeaturedItem?.id == item.id else { return }
         trailerReadyItemID = item.id
       }
@@ -115,6 +120,9 @@ struct HomeView: View {
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
+        .preference(
+          key: WindowHeroOffsetPreferenceKey.self,
+          value: proxy.frame(in: .named("home-hero-scroll")).minY)
         .onHover { heroHovered = $0 }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: featuredIndex)
       }
@@ -138,7 +146,7 @@ struct HomeView: View {
   /// Publish poster and trailer together so the window can preload video behind the poster. The
   /// poster remains fully visible for three seconds and until the trailer reports a renderable frame.
   private var windowBackdropMedia: WindowHeroMedia? {
-    guard let item = currentFeaturedItem else { return nil }
+    guard heroIsVisible, let item = currentFeaturedItem else { return nil }
     let trailerURL = item.trailer?.url
     let trailer = (!reduceMotion && !(trailerURL?.isEmpty ?? true)) ? trailerURL : nil
     return WindowHeroMedia(
@@ -158,8 +166,12 @@ struct HomeView: View {
           Circle()
             .fill(index == featuredIndex ? Color.white : Color.white.opacity(0.42))
             .frame(width: 6, height: 6)
+            .frame(width: 24, height: 24)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Featured item \(index + 1) of \(model.featured.count)")
+        .accessibilityAddTraits(index == featuredIndex ? .isSelected : [])
       }
     }
     .padding(8)
@@ -175,9 +187,11 @@ struct HomeView: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .foregroundStyle(.white.opacity(0.75))
-    .opacity(heroHovered && model.featured.count > 1 ? 1 : 0)
-    .animation(.easeOut(duration: 0.15), value: heroHovered)
+    .accessibilityLabel(offset < 0 ? "Previous featured item" : "Next featured item")
+    .foregroundStyle(.white.opacity(0.82))
+    .opacity(model.featured.count > 1 ? (heroHovered ? 1 : 0.65) : 0)
+    .allowsHitTesting(model.featured.count > 1)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: heroHovered)
   }
   
   private func selectFeatured(offset: Int) {
@@ -188,7 +202,7 @@ struct HomeView: View {
   private func selectFeatured(index: Int) {
     guard model.featured.indices.contains(index) else { return }
     focusedHeroID = nil
-    withAnimation(.easeInOut(duration: 0.8)) { featuredIndex = index }
+    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.8)) { featuredIndex = index }
   }
   
   @ViewBuilder

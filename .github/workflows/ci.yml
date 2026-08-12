@@ -110,6 +110,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="" \
             build
 
+      - name: Audit localization keys
+        if: matrix.lane == 'latest'
+        run: scripts/localization-audit.py
+
       - name: Record architecture baseline
         if: matrix.lane == 'latest'
         run: |

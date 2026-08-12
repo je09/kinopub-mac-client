@@ -152,7 +152,7 @@ struct FilterView: View {
       HStack {
         Text(title)
         Spacer()
-        Text(String(format: "%.1f", value.wrappedValue))
+        Text(value.wrappedValue.formatted(.number.precision(.fractionLength(1))))
           .foregroundStyle(Color.accentColor)
           .monospacedDigit()
       }

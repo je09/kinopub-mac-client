@@ -114,7 +114,7 @@ struct CollectionsView: View {
   private func moreCard(_ count: Int) -> some View {
     VStack(alignment: .leading, spacing: 6) {
       RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .fill(Color.white.opacity(0.06))
+        .fill(Color.KinoPub.surface)
         .frame(width: 140, height: 210)
         .overlay {
           VStack(spacing: 8) {
@@ -132,7 +132,7 @@ struct CollectionsView: View {
         }
         .overlay(
           RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+            .strokeBorder(Color.KinoPub.separator, lineWidth: 0.5)
         )
     }
     .frame(width: 140)

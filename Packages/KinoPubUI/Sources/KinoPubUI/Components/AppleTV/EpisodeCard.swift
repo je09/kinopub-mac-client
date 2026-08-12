@@ -71,6 +71,7 @@ public struct EpisodeCard: View {
               .foregroundStyle(Color.KinoPub.subtitle)
           }
           .buttonStyle(.plain)
+          .accessibilityLabel("More actions")
         }
       }
     }

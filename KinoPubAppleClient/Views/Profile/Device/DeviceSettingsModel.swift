@@ -11,11 +11,12 @@ import OSLog
 import KinoPubLogging
 
 @MainActor
-class DeviceSettingsModel: ObservableObject {
+final class DeviceSettingsModel: ObservableObject {
   
   private let deviceService: DeviceService
   private let errorHandler: ErrorHandler
   private var deviceId: Int?
+  private var confirmationTask: Task<Void, Never>?
   
   @Published var settings: DeviceSettings = DeviceSettings()
   @Published var isLoading: Bool = false
@@ -59,12 +60,17 @@ class DeviceSettingsModel: ObservableObject {
     }
   }
   
-  /// Brief native confirmation after settings are saved.
   private func confirmSaved() {
+    confirmationTask?.cancel()
     didSave = true
-    Task {
-      try? await Task.sleep(nanoseconds: 1_800_000_000)
-      didSave = false
+    confirmationTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(1.8))
+      guard !Task.isCancelled else { return }
+      self?.didSave = false
     }
+  }
+
+  isolated deinit {
+    confirmationTask?.cancel()
   }
 }

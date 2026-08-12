@@ -17,7 +17,7 @@ struct PlayerContinueWatchingView: View {
   
   var body: some View {
     VStack {
-      Text("Continue Watching")
+      Text("Continue Watching".localized)
         .font(Font.KinoPub.small)
       Text(formatTimeInterval(time))
         .font(Font.KinoPub.small)
@@ -33,11 +33,8 @@ struct PlayerContinueWatchingView: View {
   }
   
   func formatTimeInterval(_ interval: TimeInterval) -> String {
-    let formatter = DateComponentsFormatter()
-    formatter.allowedUnits = [.hour, .minute, .second]
-    formatter.unitsStyle = .positional
-    formatter.zeroFormattingBehavior = .pad
-    return formatter.string(from: interval) ?? "00:00:00"
+    Swift.Duration.seconds(interval).formatted(
+      .time(pattern: .hourMinuteSecond(padHourToLength: 2)))
   }
   
 }

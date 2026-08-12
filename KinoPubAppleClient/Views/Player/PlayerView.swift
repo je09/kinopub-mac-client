@@ -17,6 +17,7 @@ struct PlayerView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.appNotificationCenter) private var notificationCenter
   @Environment(\.kinoRemoteVideoPlaybackEnabled) private var remoteVideoPlaybackEnabled
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @EnvironmentObject var navigationState: NavigationState
   @State private var columnVisibilityBeforePlayback: NavigationSplitViewVisibility?
   
@@ -74,7 +75,7 @@ struct PlayerView: View {
   
   private func restoreSidebarAfterPlayback() {
     guard let previous = columnVisibilityBeforePlayback else { return }
-    withAnimation(.easeInOut(duration: 0.25)) {
+    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
       navigationState.columnVisibility = previous
     }
     columnVisibilityBeforePlayback = nil

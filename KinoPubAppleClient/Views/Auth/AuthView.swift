@@ -17,7 +17,9 @@ struct AuthView: View {
   @StateObject var model: AuthModel
   @EnvironmentObject var errorHandler: ErrorHandler
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var copied = false
+  @State private var copyResetTask: Task<Void, Never>?
   
   init(model: @autoclosure @escaping () -> AuthModel) {
     _model = StateObject(wrappedValue: model())
@@ -30,7 +32,7 @@ struct AuthView: View {
         
         VStack(spacing: 8) {
           Text("Auth_CodeActivationTitle")
-            .font(.system(size: 28, weight: .semibold))
+            .font(.title.weight(.semibold))
             .foregroundStyle(Color.KinoPub.text)
           
           Text("Open the activation page, sign in to kino.pub, and enter this code.")
@@ -68,6 +70,7 @@ struct AuthView: View {
       if shouldClose { dismiss() }
     }
     .handleError(state: $errorHandler.state)
+    .onDisappear { copyResetTask?.cancel() }
   }
   
   private var activationIcon: some View {
@@ -97,7 +100,7 @@ struct AuthView: View {
       } else {
         HStack(spacing: 16) {
           Text(model.deviceCode)
-            .font(.system(size: 32, weight: .semibold, design: .monospaced))
+            .font(.title.monospaced().weight(.semibold))
             .tracking(4)
             .foregroundStyle(Color.KinoPub.text)
             .textSelection(.enabled)
@@ -109,9 +112,12 @@ struct AuthView: View {
           
           Button {
             model.copyCode()
-            withAnimation(.easeInOut(duration: 0.15)) { copied = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-              withAnimation(.easeInOut(duration: 0.15)) { copied = false }
+            copyResetTask?.cancel()
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) { copied = true }
+            copyResetTask = Task { @MainActor in
+              try? await Task.sleep(for: .seconds(1.6))
+              guard !Task.isCancelled else { return }
+              withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) { copied = false }
             }
           } label: {
             Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")

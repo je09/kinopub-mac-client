@@ -28,10 +28,11 @@ final class KinoPubUITests: XCTestCase {
   // MARK: - Double formatting
 
   func testScoreFormatted_RoundsToOneDecimal() {
-    XCTAssertEqual((8.0).scoreFormatted, "8.0")
-    XCTAssertEqual((7.34).scoreFormatted, "7.3")
-    XCTAssertEqual((8.16).scoreFormatted, "8.2")
-    XCTAssertEqual((0.0).scoreFormatted, "0.0")
+    let separator = Locale.current.decimalSeparator ?? "."
+    XCTAssertEqual((8.0).scoreFormatted, "8\(separator)0")
+    XCTAssertEqual((7.34).scoreFormatted, "7\(separator)3")
+    XCTAssertEqual((8.16).scoreFormatted, "8\(separator)2")
+    XCTAssertEqual((0.0).scoreFormatted, "0\(separator)0")
   }
 
   @MainActor

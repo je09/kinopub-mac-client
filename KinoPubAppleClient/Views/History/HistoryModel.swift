@@ -197,13 +197,6 @@ struct HistorySection: Identifiable {
     if calendar.isDateInYesterday(day) {
       return "Yesterday".localized
     }
-    return HistorySection.dateFormatter.string(from: day)
+    return day.formatted(date: .abbreviated, time: .omitted)
   }
-  
-  private static let dateFormatter: DateFormatter = {
-    let formatter = DateFormatter()
-    formatter.dateStyle = .medium
-    formatter.timeStyle = .none
-    return formatter
-  }()
 }

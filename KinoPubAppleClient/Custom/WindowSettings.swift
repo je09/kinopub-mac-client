@@ -38,6 +38,10 @@ enum AppAccent: String, CaseIterable, Identifiable {
     case .green: return .green
     }
   }
+
+  var foregroundColor: Color {
+    self == .system ? Color(nsColor: .selectedControlTextColor) : .black
+  }
 }
 
 enum SidebarAppearance: String, CaseIterable, Identifiable {

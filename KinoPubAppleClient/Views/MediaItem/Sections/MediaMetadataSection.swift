@@ -153,18 +153,13 @@ struct MediaMetadataSection: View {
   }
 
   private static func clock(_ seconds: Double) -> String {
-    let formatter = DateComponentsFormatter()
-    formatter.allowedUnits = [.hour, .minute, .second]
-    formatter.unitsStyle = .positional
-    formatter.zeroFormattingBehavior = .pad
-    return formatter.string(from: seconds) ?? ""
+    Swift.Duration.seconds(seconds).formatted(
+      .time(pattern: .hourMinuteSecond(padHourToLength: 2)))
   }
 
   private static func abbreviated(_ seconds: Double) -> String {
-    let formatter = DateComponentsFormatter()
-    formatter.allowedUnits = [.day, .hour, .minute]
-    formatter.unitsStyle = .abbreviated
-    return formatter.string(from: seconds) ?? ""
+    Swift.Duration.seconds(seconds).formatted(
+      .units(allowed: [.days, .hours, .minutes], width: .abbreviated))
   }
 
   // MARK: - Languages

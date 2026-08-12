@@ -101,7 +101,7 @@ struct SearchDiscoverySection: View {
       .frame(width: 150, alignment: .leading)
     }
     .padding(8)
-    .background(Color.white.opacity(0.06))
+    .background(Color.KinoPub.surface)
     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
   }
 }

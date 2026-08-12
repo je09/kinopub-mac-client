@@ -8,15 +8,6 @@
 import Foundation
 import SwiftUI
 
-/// The visual style for KinoPub buttons.
-///
-/// Renders a filled, rounded-corner background using the supplied
-/// ``KinoPubButtonColor`` and reacts to interaction:
-/// - **Pressed**: slightly dims and scales down using `configuration.isPressed`.
-/// - **Disabled**: dims via `@Environment(\.isEnabled)`.
-///
-/// The normal, enabled appearance is intentionally unchanged from the original
-/// style (white label on the color background with a 6pt corner radius).
 public struct KinoPubButtonStyle: ButtonStyle {
 
   /// Appearance tuning constants for interactive states.
@@ -32,6 +23,7 @@ public struct KinoPubButtonStyle: ButtonStyle {
 
   /// Tracks the enabled state so the style can present a disabled appearance.
   @Environment(\.isEnabled) private var isEnabled: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   public init(buttonColor: KinoPubButtonColor) {
     self.buttonColor = buttonColor
@@ -41,11 +33,13 @@ public struct KinoPubButtonStyle: ButtonStyle {
     configuration.label
       .foregroundColor(.white)
       .background(buttonColor.color)
-      .cornerRadius(Appearance.cornerRadius)
+      .clipShape(RoundedRectangle(cornerRadius: Appearance.cornerRadius))
       .contentShape(RoundedRectangle(cornerRadius: Appearance.cornerRadius))
       .opacity(opacity(isPressed: configuration.isPressed))
       .scaleEffect(configuration.isPressed ? Appearance.pressedScale : 1.0)
-      .animation(.easeInOut(duration: Appearance.animationDuration), value: configuration.isPressed)
+      .animation(
+        reduceMotion ? nil : .easeInOut(duration: Appearance.animationDuration),
+        value: configuration.isPressed)
   }
 
   /// Resolves the label opacity for the current interaction / enabled state.

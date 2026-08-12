@@ -104,7 +104,7 @@ class BookmarkModel: ObservableObject {
     items.removeAll { $0.id == item.id }  // optimistic
     do {
       try await libraryState.setBookmark(itemId: item.id, folderId: bookmark.id, isOn: false)
-      toastMessage = .info(String(format: "Removed from %@".localized, bookmark.title))
+      toastMessage = .info(String.localizedStringWithFormat("Removed from %@".localized, bookmark.title))
     } catch is CancellationError {
       items = previous  // revert
     } catch {

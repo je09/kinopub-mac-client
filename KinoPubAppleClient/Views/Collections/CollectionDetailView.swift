@@ -101,6 +101,8 @@ struct CollectionDetailView: View {
       .foregroundStyle(Color.accentColor)
     }
     .menuStyle(.borderlessButton)
+    .accessibilityLabel("Sort")
+    .accessibilityValue(model.selectedSort.localizedTitle)
   }
   
   private var itemsGrid: some View {
@@ -124,25 +126,15 @@ struct CollectionDetailView: View {
   
   // MARK: - Formatting
   
-  /// Compact count, e.g. 12_345 -> "12.3K".
   private static func compact(_ value: Int) -> String {
-    let formatter = NumberFormatter()
-    formatter.numberStyle = .decimal
-    formatter.maximumFractionDigits = 1
-    if value >= 1_000_000 {
-      return (formatter.string(from: NSNumber(value: Double(value) / 1_000_000)) ?? "\(value)") + "M"
-    } else if value >= 1_000 {
-      return (formatter.string(from: NSNumber(value: Double(value) / 1_000)) ?? "\(value)") + "K"
-    }
-    return "\(value)"
+    value.formatted(
+      .number
+        .notation(.compactName)
+        .precision(.fractionLength(0...1)))
   }
   
   private static func dateText(from timestamp: Int) -> String {
-    let date = Date(timeIntervalSince1970: TimeInterval(timestamp))
-    let formatter = DateFormatter()
-    formatter.dateStyle = .medium
-    formatter.timeStyle = .none
-    return formatter.string(from: date)
+    Date(timeIntervalSince1970: TimeInterval(timestamp)).formatted(date: .abbreviated, time: .omitted)
   }
   
   // MARK: - States
@@ -162,7 +154,7 @@ struct CollectionDetailView: View {
       Image(systemName: "rectangle.stack")
         .font(.system(size: 44))
         .foregroundStyle(Color.KinoPub.subtitle)
-      Text("This collection is empty")
+      Text("This collection is empty".localized)
         .font(.system(size: 16, weight: .medium))
         .foregroundStyle(Color.KinoPub.subtitle)
         .multilineTextAlignment(.center)

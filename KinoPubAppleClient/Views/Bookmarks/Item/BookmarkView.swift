@@ -72,6 +72,8 @@ struct BookmarkView: View {
     } label: {
       Image(systemName: "arrow.up.arrow.down")
     }
+    .accessibilityLabel("Sort")
+    .accessibilityValue(model.sort.title)
   }
   
   // Folder delete is the only management action kino.pub's API supports (no rename endpoint exists).
@@ -81,6 +83,7 @@ struct BookmarkView: View {
     } label: {
       Image(systemName: "trash")
     }
+    .accessibilityLabel("Delete bookmark")
   }
   
   var listView: some View {

@@ -154,7 +154,8 @@ struct MediaDownloadMenu: View {
       imageURL: episode.thumbnail,
       overline: "\("Episode".localized) \(episode.number)",
       title: episode.fixedTitle,
-      footnote: "\(max(episode.duration / 60, 1)) мин",
+      footnote: Swift.Duration.seconds(max(episode.duration, 60)).formatted(
+        .units(allowed: [.minutes], width: .abbreviated)),
       progress: progress
     )
     .padding(14)

@@ -11,6 +11,7 @@ import KinoPubUI
 struct SettingsView: View {
   @EnvironmentObject private var windowSettings: WindowSettings
   @EnvironmentObject private var appearance: AppearanceSettings
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var cacheBytes = 0
 
   private let imageCache: ImageCacheActions
@@ -31,7 +32,13 @@ struct SettingsView: View {
         .tabItem { Label("Storage".localized, systemImage: "internaldrive") }
     }
     .padding(20)
-    .frame(width: 520, height: 390)
+    .frame(
+      minWidth: 480,
+      idealWidth: 560,
+      maxWidth: 720,
+      minHeight: 390,
+      idealHeight: 460,
+      maxHeight: 640)
     .onAppear { refreshCacheUsage() }
   }
   
@@ -79,7 +86,9 @@ struct SettingsView: View {
     HStack(spacing: 14) {
       ForEach(AppAccent.allCases) { accent in
         Button {
-          withAnimation(.easeInOut(duration: 0.15)) { appearance.accent = accent }
+          withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) {
+            appearance.accent = accent
+          }
         } label: {
           ZStack {
             Circle()
@@ -88,7 +97,7 @@ struct SettingsView: View {
             if appearance.accent == accent {
               Image(systemName: "checkmark")
                 .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(accent.foregroundColor)
                 .shadow(radius: 1)
             }
           }
@@ -129,9 +138,7 @@ struct SettingsView: View {
       Section {
         LabeledContent(
           "Image cache".localized,
-          value: ByteCountFormatter.string(
-            fromByteCount: Int64(cacheBytes),
-            countStyle: .file))
+          value: Int64(cacheBytes).formatted(.byteCount(style: .file)))
         HStack {
           Spacer()
           Button("Clear image cache".localized) {

@@ -12,15 +12,15 @@ public extension Font {
   
   struct KinoPub {
     public static var header: Font {
-      .system(size: 22.0)
+      .title2
     }
     
     public static var subheader: Font {
-      .system(size: 17.0)
+      .headline
     }
     
     public static var small: Font {
-      .system(size: 14.0)
+      .subheadline
     }
   }
   

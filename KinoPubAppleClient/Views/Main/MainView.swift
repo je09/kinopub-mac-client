@@ -50,6 +50,8 @@ struct MainView: View {
           } label: {
             SortDotIcon(active: catalog.isSortNonDefault)
           }
+          .accessibilityLabel("Sort")
+          .accessibilityValue(catalog.sort.titleKey.localized)
         }
         
         ToolbarItem(placement: toolbarItemPlacement) {
@@ -58,6 +60,8 @@ struct MainView: View {
           } label: {
             FilterBadgeIcon(count: catalog.activeFilterCount)
           }
+          .accessibilityLabel("Filter")
+          .accessibilityValue("\(catalog.activeFilterCount) active filters")
         }
       }
       .background(Color.KinoPub.background)
@@ -109,9 +113,14 @@ struct MainView: View {
   }
   
   var emptyView: some View {
-    Text("No resuts")
-      .foregroundStyle(Color.KinoPub.text)
-      .font(Font.KinoPub.subheader)
+    EmptyStateView(
+      systemImage: "magnifyingglass",
+      title: "No results".localized,
+      message: "Try a different search.".localized,
+      actionTitle: "Clear search".localized
+    ) {
+      catalog.query = ""
+    }
   }
 }
 

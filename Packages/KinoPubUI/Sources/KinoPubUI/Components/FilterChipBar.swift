@@ -22,6 +22,7 @@ public struct FilterChipBar: View {
 
   private let items: [FilterChipItem]
   @Binding private var selection: String
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   public init(items: [FilterChipItem], selection: Binding<String>) {
     self.items = items
@@ -46,16 +47,21 @@ public struct FilterChipBar: View {
       selection = item.id
     } label: {
       Text(item.title)
-        .font(.system(size: 14, weight: .semibold))
-        .foregroundStyle(isSelected ? Color.white : Color.KinoPub.text)
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(Color.KinoPub.text)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background {
           Capsule(style: .continuous)
-            .fill(isSelected ? Color.accentColor : Color.KinoPub.selectionBackground)
+            .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.KinoPub.selectionBackground)
+            .overlay {
+              Capsule(style: .continuous)
+                .strokeBorder(isSelected ? Color.accentColor : Color.KinoPub.separator)
+            }
         }
     }
     .buttonStyle(.plain)
-    .animation(.easeInOut(duration: 0.15), value: isSelected)
+    .accessibilityAddTraits(isSelected ? .isSelected : [])
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isSelected)
   }
 }

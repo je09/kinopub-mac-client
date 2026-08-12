@@ -16,6 +16,7 @@ struct SidebarView: View {
   
   @Environment(\.featureFactories) private var injectedFeatures
   @Environment(\.appNotificationCenter) private var notificationCenter
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var errorHandler: ErrorHandler
@@ -26,6 +27,7 @@ struct SidebarView: View {
   @State private var showReconnected = false
   @State private var windowHeroMedia: WindowHeroMedia?
   @State private var readyHeroVideoURL: String?
+  @State private var reconnectTask: Task<Void, Never>?
   
   var body: some View {
     // Show auth as full-window content (not a modal sheet): a macOS sheet disables the window's
@@ -63,7 +65,9 @@ struct SidebarView: View {
             isPlaying: windowHeroMedia?.revealVideo == true
           ) {
             guard windowHeroMedia?.videoURL == video else { return }
-            withAnimation(.easeInOut(duration: 0.7)) { readyHeroVideoURL = video }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.7)) {
+              readyHeroVideoURL = video
+            }
           }
           .id(video)
         }
@@ -86,29 +90,28 @@ struct SidebarView: View {
           windowHeroTextGradient(height: media.height, strong: media.strongTextScrim)
         }
       }
-      .animation(.easeInOut(duration: 0.7), value: windowHeroMedia?.posterURL)
-      .animation(.easeInOut(duration: 0.7), value: shouldRevealHeroVideo)
+      .animation(
+        reduceMotion || windowHeroMedia == nil ? nil : .easeInOut(duration: 0.7),
+        value: windowHeroMedia?.posterURL)
+      .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: shouldRevealHeroVideo)
       .clipped()
       .ignoresSafeArea()
     }
     .onPreferenceChange(WindowHeroMediaPreferenceKey.self) { media in
-      // Preference delivery occurs during SwiftUI's update pass. Defer @State writes to the next
-      // main-loop turn to avoid "Publishing changes from within view updates" and undefined layout.
-      DispatchQueue.main.async {
-        if media?.videoURL != windowHeroMedia?.videoURL { readyHeroVideoURL = nil }
-        withAnimation(.easeInOut(duration: 0.7)) { windowHeroMedia = media }
-      }
+      Task { @MainActor in updateWindowHero(media) }
     }
-    .animation(.easeInOut(duration: 0.25), value: networkMonitor.isOnline)
-    .animation(.easeInOut(duration: 0.25), value: showReconnected)
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: networkMonitor.isOnline)
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: showReconnected)
     .onChange(of: networkMonitor.isOnline) { online in
       handleConnectivityChange(online: online)
     }
     .onChange(of: navigationState.sidebarSelection) { selection in
-      // Bounce a tap on a locked (network-only) row back to Downloads while offline.
       if !networkMonitor.isOnline, let selection, !selection.isAvailableOffline {
         navigationState.sidebarSelection = .downloads
+        return
       }
+      readyHeroVideoURL = nil
+      windowHeroMedia = nil
     }
     // Tapping a download notification selects the Downloads section.
     .onReceive(notificationCenter.publisher(for: .openDownloads)) { _ in
@@ -116,6 +119,7 @@ struct SidebarView: View {
     }
     .environmentObject(navigationState)
     .environmentObject(errorHandler)
+    .onDisappear { reconnectTask?.cancel() }
     .task {
       // Hosted unit tests launch the app; avoid keychain access and token refresh in that process.
       guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
@@ -126,6 +130,13 @@ struct SidebarView: View {
   private var shouldRevealHeroVideo: Bool {
     guard let media = windowHeroMedia, media.revealVideo, let video = media.videoURL else { return false }
     return readyHeroVideoURL == video
+  }
+
+  private func updateWindowHero(_ media: WindowHeroMedia?) {
+    if media?.videoURL != windowHeroMedia?.videoURL { readyHeroVideoURL = nil }
+    withAnimation(reduceMotion || media == nil ? nil : .easeInOut(duration: 0.7)) {
+      windowHeroMedia = media
+    }
   }
   
   /// Window-level artwork needs a window-level scrim so both poster/video and their gradient span
@@ -193,7 +204,9 @@ struct SidebarView: View {
   }
   
   private func handleConnectivityChange(online: Bool) {
+    reconnectTask?.cancel()
     if !online {
+      showReconnected = false
       let current = navigationState.sidebarSelection ?? .new
       if !current.isAvailableOffline { sectionBeforeOffline = current }
       navigationState.sidebarSelection = .downloads
@@ -203,8 +216,9 @@ struct SidebarView: View {
         navigationState.sidebarSelection = previous
       }
       sectionBeforeOffline = nil
-      Task {
-        try? await Task.sleep(nanoseconds: 2_500_000_000)
+      reconnectTask = Task { @MainActor in
+        try? await Task.sleep(for: .seconds(2.5))
+        guard !Task.isCancelled else { return }
         showReconnected = false
       }
     }

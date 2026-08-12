@@ -50,10 +50,12 @@ public struct ProgressButton: View {
         Image(systemName: progressState == .resume ? "pause.fill" : "play.fill")
           .foregroundColor(Color.accentColor)
           .font(.headline)
-          .frame(width: 20, height: 20)
-          .background(Color.clear)
-          .clipShape(Circle())
+          .frame(width: 40, height: 40)
+          .contentShape(Circle())
       }
+      .buttonStyle(.plain)
+      .accessibilityLabel(progressState == .resume ? "Pause download" : "Resume download")
+      .accessibilityValue(progress.formatted(.percent.precision(.fractionLength(0))))
     }
   }
 }

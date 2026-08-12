@@ -44,7 +44,7 @@ struct ProfileView: View {
               .skeleton(enabled: model.userData.skeleton ?? false)
             infoRow(
               "User Subscription",
-              "\(model.userData.subscription.remainingDays) \("days".localized) · \(model.userData.subscription.endDateFormatted)"
+              "\(remainingSubscriptionDuration) · \(model.userData.subscription.endDateFormatted)"
             )
             .skeleton(enabled: model.userData.skeleton ?? false)
             infoRow("Registration Date", "\(model.userData.registrationDateFormatted)")
@@ -137,6 +137,11 @@ struct ProfileView: View {
       )
     }
   }
+  private var remainingSubscriptionDuration: String {
+    Swift.Duration.seconds(model.userData.subscription.remainingDays * 86_400).formatted(
+      .units(allowed: [.days], width: .wide))
+  }
+
   /// A leading-aligned label/value row. Avoids `LabeledContent`/`Form`'s macOS right-aligned label
   /// gutter, which clips long labels off the left edge of the Profile sheet.
   private func infoRow(_ label: String, _ value: String) -> some View {

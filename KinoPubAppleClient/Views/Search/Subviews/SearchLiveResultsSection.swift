@@ -48,7 +48,7 @@ struct SearchLiveResultsSection: View {
           .padding(.horizontal, 16).padding(.vertical, 12)
         }
         .buttonStyle(.plain)
-        Divider().background(Color.white.opacity(0.06))
+        Divider().background(Color.KinoPub.separator)
       }
 
       if model.searching && model.allResults.isEmpty {
@@ -63,7 +63,7 @@ struct SearchLiveResultsSection: View {
       } else {
         ForEach(model.allResults.prefix(25), id: \.id) { item in
           resultRow(item)
-          Divider().background(Color.white.opacity(0.06)).padding(.leading, 16)
+          Divider().background(Color.KinoPub.separator).padding(.leading, 16)
         }
       }
 
@@ -120,6 +120,7 @@ struct SearchLiveResultsSection: View {
           .frame(width: 44, height: 44)
           .contentShape(Rectangle())
       }
+      .accessibilityLabel("More actions")
     }
     .padding(.horizontal, 16).padding(.vertical, 8)
   }

@@ -27,7 +27,7 @@ public struct RatingBadge: View {
   }
 
   public static var imdb: RatingBadge { RatingBadge(text: "IMDb", background: RatingBrand.imdbGold, foreground: .black) }
-  public static var kinopoisk: RatingBadge { RatingBadge(text: "КП", background: RatingBrand.kinopoiskOrange, foreground: .white) }
+  public static var kinopoisk: RatingBadge { RatingBadge(text: "КП", background: RatingBrand.kinopoiskOrange, foreground: .black) }
   public static var kinopub: RatingBadge { RatingBadge(text: "kino.pub", background: RatingBrand.kinopubTeal, foreground: .black) }
 
   public var body: some View {
@@ -86,7 +86,7 @@ public struct RatingsDetailRow: View {
   private static func text(score: Double, votes: Int?) -> String {
     let scoreString = score.scoreFormatted
     guard let votes, votes > 0 else { return scoreString }
-    let votesString = NumberFormatter.localizedString(from: NSNumber(value: votes), number: .decimal)
+    let votesString = votes.formatted(.number)
     return "\(scoreString) / \(votesString)"
   }
 }
@@ -122,7 +122,7 @@ public struct ContentItemRatingView: View {
     } else {
       HStack(spacing: 5) {
         if hasKinopoisk {
-          badge("КП", background: Self.kinopoiskOrange, foreground: .white)
+          badge("КП", background: Self.kinopoiskOrange, foreground: .black)
           score(kinopoiskScore)
         }
         if hasImdb {

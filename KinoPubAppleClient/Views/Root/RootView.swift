@@ -52,6 +52,22 @@ struct WindowHeroMediaPreferenceKey: PreferenceKey {
   }
 }
 
+struct WindowHeroOffsetPreferenceKey: PreferenceKey {
+  static let defaultValue: CGFloat = 0
+
+  static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+    value = nextValue()
+  }
+}
+
+enum WindowHeroPolicy {
+  static let titlebarClearance: CGFloat = 80
+
+  static func isVisible(minY: CGFloat, height: CGFloat) -> Bool {
+    minY + height > titlebarClearance
+  }
+}
+
 extension EnvironmentValues {
   var sectionEmbedded: Bool {
     get { self[SectionEmbeddedKey.self] }
@@ -87,6 +103,7 @@ struct RootView: View {
   
   var body: some View {
     SidebarView()
+      .kinoWindowChrome()
       .tint(appearance.accent.color)
     // Custom drawing uses `Color.accentColor`; keep it synchronized with native control tint.
       .accentColor(appearance.accent.color)

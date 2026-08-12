@@ -46,7 +46,7 @@ struct CommentsView: View {
         LazyVStack(alignment: .leading, spacing: 0) {
           ForEach(comments.map(CommentRowModel.init)) { comment in
             CommentRow(model: comment)
-            Divider().background(Color.white.opacity(0.08))
+            Divider().background(Color.KinoPub.separator)
           }
         }
         .padding(.vertical, 8)

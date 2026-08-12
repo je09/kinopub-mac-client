@@ -36,6 +36,7 @@ struct MediaItemView: View {
   /// Person picked in the Cast & Crew modal — pushed onto this page's stack after the modal closes.
   @State private var pendingPersonRoute: Route?
   @State private var showPerson: Bool = false
+  @State private var heroIsVisible = true
   
   init(model: @autoclosure @escaping () -> MediaItemModel) {
     _itemModel = StateObject(wrappedValue: model())
@@ -88,6 +89,7 @@ struct MediaItemView: View {
   private let heroHeight: CGFloat = 552
 
   private var windowBackdropMedia: WindowHeroMedia? {
+    guard heroIsVisible else { return nil }
     let poster = mediaItem.posters.wide ?? mediaItem.posters.big
     let trailerURL = mediaItem.trailer?.url
     let trailer = (!reduceMotion && !(trailerURL?.isEmpty ?? true)) ? trailerURL : nil
@@ -109,6 +111,13 @@ struct MediaItemView: View {
           showCreateFolder: $showCreateFolder,
           newFolderName: $newFolderName,
           usesSidebar: usesSidebarSections)
+          .background {
+            GeometryReader { proxy in
+              Color.clear.preference(
+                key: WindowHeroOffsetPreferenceKey.self,
+                value: proxy.frame(in: .named("media-hero-scroll")).minY)
+            }
+          }
         MediaEpisodesSection(model: itemModel)
         MediaTrailersSection(model: itemModel)
         MediaStillsSection(extras: itemModel.extras, itemLoaded: itemModel.itemLoaded, stillSelection: $stillSelection)
@@ -136,6 +145,10 @@ struct MediaItemView: View {
           Color.KinoPub.background
         }
       }
+    }
+    .coordinateSpace(name: "media-hero-scroll")
+    .onPreferenceChange(WindowHeroOffsetPreferenceKey.self) { minY in
+      heroIsVisible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
     }
     .background(Color.clear)
     .accessibilityIdentifier(AccessibilityID.detailScreen)

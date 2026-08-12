@@ -119,7 +119,9 @@ struct DevicesView: View {
           Text(software).font(.caption).foregroundStyle(Color.KinoPub.subtitle)
         }
         if let last = device.lastSeen {
-          Text(String(format: "Last seen %@".localized, Self.dateText(last)))
+          Text(String.localizedStringWithFormat(
+            "Last seen %@".localized,
+            Self.dateText(last)))
             .font(.caption2).foregroundStyle(Color.KinoPub.subtitle)
         }
       }
@@ -133,6 +135,7 @@ struct DevicesView: View {
           Image(systemName: "trash")
         }
         .buttonStyle(.borderless)
+        .accessibilityLabel("Remove device")
       }
     }
   }
@@ -144,10 +147,7 @@ struct DevicesView: View {
     return hardware.isEmpty ? "Unknown device".localized : hardware
   }
   
-  private static func dateText(_ ts: TimeInterval) -> String {
-    let f = DateFormatter()
-    f.dateStyle = .medium
-    f.timeStyle = .short
-    return f.string(from: Date(timeIntervalSince1970: ts))
+  private static func dateText(_ timestamp: TimeInterval) -> String {
+    Date(timeIntervalSince1970: timestamp).formatted(date: .abbreviated, time: .shortened)
   }
 }

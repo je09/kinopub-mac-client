@@ -26,6 +26,7 @@ final class StorageBreakdownStore: ObservableObject {
   @Published var toast: ToastMessage?
 
   private let service: StorageUsageService
+  private var operationTask: Task<Void, Never>?
 
   init(service: StorageUsageService) {
     self.service = service
@@ -34,8 +35,11 @@ final class StorageBreakdownStore: ObservableObject {
   func load() {
     guard !isBusy else { return }
     isBusy = true
-    Task {
-      usage = await service.load()
+    operationTask = Task { @MainActor [weak self] in
+      guard let self else { return }
+      let usage = await service.load()
+      guard !Task.isCancelled else { return }
+      self.usage = usage
       isBusy = false
     }
   }
@@ -51,11 +55,13 @@ final class StorageBreakdownStore: ObservableObject {
   private func clear(using operation: @escaping () async -> Int64) {
     guard !isBusy else { return }
     isBusy = true
-    Task {
+    operationTask = Task { @MainActor [weak self] in
+      guard let self else { return }
       let freed = await operation()
+      guard !Task.isCancelled else { return }
       toast =
         freed > 0
-        ? .success(String(format: "Freed %@".localized, format(freed)))
+        ? .success(String.localizedStringWithFormat("Freed %@".localized, format(freed)))
         : .info("Nothing to clear".localized)
       usage = await service.load()
       isBusy = false
@@ -63,6 +69,10 @@ final class StorageBreakdownStore: ObservableObject {
   }
 
   func format(_ bytes: Int64) -> String {
-    ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    bytes.formatted(.byteCount(style: .file))
+  }
+
+  isolated deinit {
+    operationTask?.cancel()
   }
 }

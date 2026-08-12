@@ -14,6 +14,7 @@ import KinoPubUI
 struct MediaHeroSection: View {
   @ObservedObject var model: MediaItemModel
   @EnvironmentObject private var libraryState: LibraryViewState
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Binding var plotExpanded: Bool
   @Binding var showCreateFolder: Bool
   @Binding var newFolderName: String
@@ -51,8 +52,8 @@ struct MediaHeroSection: View {
               .foregroundStyle(.white.opacity(0.95))
               .lineLimit(plotExpanded ? nil : 2)
               .multilineTextAlignment(.leading)
-            Button(plotExpanded ? "Свернуть" : "ЕЩЕ") {
-              withAnimation { plotExpanded.toggle() }
+            Button(plotExpanded ? "Show less".localized : "Show more".localized) {
+              withAnimation(reduceMotion ? nil : .default) { plotExpanded.toggle() }
             }
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(Color.accentColor)
@@ -229,7 +230,7 @@ struct MediaHeroSection: View {
         Image(systemName: active ? filled : outline)
           .font(.system(size: 13, weight: .semibold))
         if count > 0 {
-          Text(NumberFormatter.localizedString(from: NSNumber(value: count), number: .decimal))
+          Text(count.formatted(.number))
             .font(.system(size: 13, weight: .semibold))
         }
       }
@@ -382,11 +383,10 @@ struct MediaHeroSection: View {
   }
 
   private static func resumeTime(_ seconds: Int) -> String {
-    let formatter = DateComponentsFormatter()
-    formatter.allowedUnits = seconds >= 3600 ? [.hour, .minute, .second] : [.minute, .second]
-    formatter.unitsStyle = .positional
-    formatter.zeroFormattingBehavior = .pad
-    return formatter.string(from: TimeInterval(seconds)) ?? ""
+    let duration = Swift.Duration.seconds(seconds)
+    return seconds >= 3600
+      ? duration.formatted(.time(pattern: .hourMinuteSecond(padHourToLength: 2)))
+      : duration.formatted(.time(pattern: .minuteSecond(padMinuteToLength: 2)))
   }
 
   private func circleIcon(_ systemName: String) -> some View {

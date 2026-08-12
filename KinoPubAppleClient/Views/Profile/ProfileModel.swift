@@ -11,7 +11,7 @@ import KinoPubLogging
 import OSLog
 
 @MainActor
-class ProfileModel: ObservableObject {
+final class ProfileModel: ObservableObject {
   
   private let userService: UserService
   private let errorHandler: ErrorHandler
@@ -28,6 +28,9 @@ class ProfileModel: ObservableObject {
   @Published var isLoggingOut: Bool = false
   /// Flips true once logout finishes, so the presenting Profile modal can dismiss itself.
   @Published var didLogout: Bool = false
+
+  private var fetchTask: Task<Void, Never>?
+  private var logoutTask: Task<Void, Never>?
   
   let availableLanguages = [
     "en": "English",
@@ -64,9 +67,15 @@ class ProfileModel: ObservableObject {
     self.streamQuality = preferences.streamQuality
   }
   func fetch() {
-    Task {
+    fetchTask?.cancel()
+    fetchTask = Task { @MainActor [weak self] in
+      guard let self else { return }
       do {
-        self.userData = try await userService.fetchUserData()
+        let userData = try await userService.fetchUserData()
+        guard !Task.isCancelled else { return }
+        self.userData = userData
+      } catch is CancellationError {
+        return
       } catch {
         errorHandler.setError(error)
       }
@@ -76,8 +85,10 @@ class ProfileModel: ObservableObject {
   func logout() {
     guard !isLoggingOut else { return }
     isLoggingOut = true
-    Task {
+    logoutTask = Task { @MainActor [weak self] in
+      guard let self else { return }
       await authState.logout()
+      guard !Task.isCancelled else { return }
       isLoggingOut = false
       didLogout = true
     }
@@ -96,5 +107,10 @@ class ProfileModel: ObservableObject {
 
   func restartApplication() {
     lifecycle.restart()
+  }
+
+  isolated deinit {
+    fetchTask?.cancel()
+    logoutTask?.cancel()
   }
 }
