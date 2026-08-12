@@ -42,25 +42,11 @@ struct FeatureFactories {
 }
 
 struct AuthFeatureFactory {
-  private let authService: AuthorizationService
-  private let authState: AuthState
-  private let errorHandler: ErrorHandler
-  private let platform: AuthorizationPlatformServices
-  private let pollingClock: AuthorizationPollingClock
-
-  init(
-    authService: AuthorizationService,
-    authState: AuthState,
-    errorHandler: ErrorHandler,
-    platform: AuthorizationPlatformServices,
-    pollingClock: AuthorizationPollingClock
-  ) {
-    self.authService = authService
-    self.authState = authState
-    self.errorHandler = errorHandler
-    self.platform = platform
-    self.pollingClock = pollingClock
-  }
+  let authService: AuthorizationService
+  let authState: AuthState
+  let errorHandler: ErrorHandler
+  let platform: AuthorizationPlatformServices
+  let pollingClock: AuthorizationPollingClock
 
   @MainActor
   func makeModel() -> AuthModel {
@@ -74,37 +60,15 @@ struct AuthFeatureFactory {
 }
 
 struct BrowseFeatureFactory {
-  private let contentService: VideoContentService
-  private let epgService: EPGService
-  private let collectionsService: CollectionsService
-  private let searchRepository: any SearchRepository
-  private let recentsRepository: any RecentSearchRepository
-  private let localProgressStore: LocalWatchProgressStore
-  private let authState: AuthState
-  private let errorHandler: ErrorHandler
-  private let clock: AppClock
-
-  init(
-    contentService: VideoContentService,
-    epgService: EPGService,
-    collectionsService: CollectionsService,
-    searchRepository: any SearchRepository,
-    recentsRepository: any RecentSearchRepository,
-    localProgressStore: LocalWatchProgressStore,
-    authState: AuthState,
-    errorHandler: ErrorHandler,
-    clock: AppClock
-  ) {
-    self.contentService = contentService
-    self.epgService = epgService
-    self.collectionsService = collectionsService
-    self.searchRepository = searchRepository
-    self.recentsRepository = recentsRepository
-    self.localProgressStore = localProgressStore
-    self.authState = authState
-    self.errorHandler = errorHandler
-    self.clock = clock
-  }
+  let contentService: VideoContentService
+  let epgService: EPGService
+  let collectionsService: CollectionsService
+  let searchRepository: any SearchRepository
+  let recentsRepository: any RecentSearchRepository
+  let localProgressStore: LocalWatchProgressStore
+  let authState: AuthState
+  let errorHandler: ErrorHandler
+  let clock: AppClock
 
   @MainActor func makeSearchModel() -> SearchModel {
     SearchModel(
@@ -179,28 +143,12 @@ struct BrowseFeatureFactory {
 }
 
 struct LibraryFeatureFactory {
-  private let contentService: VideoContentService
-  private let actionsService: UserActionsService
-  private let localProgressStore: LocalWatchProgressStore
-  private let libraryState: LibraryViewState
-  private let authState: AuthState
-  private let errorHandler: ErrorHandler
-
-  init(
-    contentService: VideoContentService,
-    actionsService: UserActionsService,
-    localProgressStore: LocalWatchProgressStore,
-    libraryState: LibraryViewState,
-    authState: AuthState,
-    errorHandler: ErrorHandler
-  ) {
-    self.contentService = contentService
-    self.actionsService = actionsService
-    self.localProgressStore = localProgressStore
-    self.libraryState = libraryState
-    self.authState = authState
-    self.errorHandler = errorHandler
-  }
+  let contentService: VideoContentService
+  let actionsService: UserActionsService
+  let localProgressStore: LocalWatchProgressStore
+  let libraryState: LibraryViewState
+  let authState: AuthState
+  let errorHandler: ErrorHandler
 
   @MainActor func makeBookmarksCatalog() -> BookmarksCatalog {
     BookmarksCatalog(
@@ -237,55 +185,21 @@ struct LibraryFeatureFactory {
 }
 
 struct MediaFeatureFactory {
-  private let contentService: VideoContentService
-  private let actionsService: UserActionsService
-  private let downloadManager: DownloadManager<DownloadMeta>
-  private let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
-  private let localProgressStore: LocalWatchProgressStore
-  private let seasonDownloadManager: SeasonDownloadManager
-  private let libraryState: LibraryViewState
-  private let commentsRepository: any CommentsRepository
-  private let extrasService: any MediaExtrasProviding
-  private let preferences: any UserPreferences
-  private let fileMetadata: any FileMetadataReading
-  private let playbackActivity: any PlaybackActivityCoordinating
-  private let makeRemoteCommands: @MainActor () -> any PlayerRemoteCommandManaging
-  private let makeNotificationCenter: () -> NotificationCenter
-  private let errorHandler: ErrorHandler
-
-  init(
-    contentService: VideoContentService,
-    actionsService: UserActionsService,
-    downloadManager: DownloadManager<DownloadMeta>,
-    downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
-    localProgressStore: LocalWatchProgressStore,
-    seasonDownloadManager: SeasonDownloadManager,
-    libraryState: LibraryViewState,
-    commentsRepository: any CommentsRepository,
-    extrasService: any MediaExtrasProviding,
-    preferences: any UserPreferences,
-    fileMetadata: any FileMetadataReading,
-    playbackActivity: any PlaybackActivityCoordinating,
-    makeRemoteCommands: @escaping @MainActor () -> any PlayerRemoteCommandManaging,
-    makeNotificationCenter: @escaping () -> NotificationCenter,
-    errorHandler: ErrorHandler
-  ) {
-    self.contentService = contentService
-    self.actionsService = actionsService
-    self.downloadManager = downloadManager
-    self.downloadedFilesDatabase = downloadedFilesDatabase
-    self.localProgressStore = localProgressStore
-    self.seasonDownloadManager = seasonDownloadManager
-    self.libraryState = libraryState
-    self.commentsRepository = commentsRepository
-    self.extrasService = extrasService
-    self.preferences = preferences
-    self.fileMetadata = fileMetadata
-    self.playbackActivity = playbackActivity
-    self.makeRemoteCommands = makeRemoteCommands
-    self.makeNotificationCenter = makeNotificationCenter
-    self.errorHandler = errorHandler
-  }
+  let contentService: VideoContentService
+  let actionsService: UserActionsService
+  let downloadManager: DownloadManager<DownloadMeta>
+  let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
+  let localProgressStore: LocalWatchProgressStore
+  let seasonDownloadManager: SeasonDownloadManager
+  let libraryState: LibraryViewState
+  let commentsRepository: any CommentsRepository
+  let extrasService: any MediaExtrasProviding
+  let preferences: any UserPreferences
+  let fileMetadata: any FileMetadataReading
+  let playbackActivity: any PlaybackActivityCoordinating
+  let makeRemoteCommands: @MainActor () -> any PlayerRemoteCommandManaging
+  let makeNotificationCenter: () -> NotificationCenter
+  let errorHandler: ErrorHandler
 
   @MainActor func makeMediaItemModel(id: Int) -> MediaItemModel {
     MediaItemModel(
@@ -336,22 +250,10 @@ struct MediaFeatureFactory {
 }
 
 struct DownloadsFeatureFactory {
-  private let downloadsDatabase: DownloadedFilesDatabase<DownloadMeta>
-  private let downloadManager: DownloadManager<DownloadMeta>
-  private let fileMetadata: any FileMetadataReading
-  private let storageUsageService: StorageUsageService
-
-  init(
-    downloadsDatabase: DownloadedFilesDatabase<DownloadMeta>,
-    downloadManager: DownloadManager<DownloadMeta>,
-    fileMetadata: any FileMetadataReading,
-    storageUsageService: StorageUsageService
-  ) {
-    self.downloadsDatabase = downloadsDatabase
-    self.downloadManager = downloadManager
-    self.fileMetadata = fileMetadata
-    self.storageUsageService = storageUsageService
-  }
+  let downloadsDatabase: DownloadedFilesDatabase<DownloadMeta>
+  let downloadManager: DownloadManager<DownloadMeta>
+  let fileMetadata: any FileMetadataReading
+  let storageUsageService: StorageUsageService
 
   @MainActor func makeCatalog() -> DownloadsCatalog {
     DownloadsCatalog(
@@ -366,28 +268,12 @@ struct DownloadsFeatureFactory {
 }
 
 struct ProfileFeatureFactory {
-  private let userService: UserService
-  private let deviceService: DeviceService
-  private let preferences: any UserPreferences
-  private let lifecycle: ApplicationLifecycleActions
-  private let authState: AuthState
-  private let errorHandler: ErrorHandler
-
-  init(
-    userService: UserService,
-    deviceService: DeviceService,
-    preferences: any UserPreferences,
-    lifecycle: ApplicationLifecycleActions,
-    authState: AuthState,
-    errorHandler: ErrorHandler
-  ) {
-    self.userService = userService
-    self.deviceService = deviceService
-    self.preferences = preferences
-    self.lifecycle = lifecycle
-    self.authState = authState
-    self.errorHandler = errorHandler
-  }
+  let userService: UserService
+  let deviceService: DeviceService
+  let preferences: any UserPreferences
+  let lifecycle: ApplicationLifecycleActions
+  let authState: AuthState
+  let errorHandler: ErrorHandler
 
   @MainActor func makeProfileModel() -> ProfileModel {
     ProfileModel(
