@@ -2,76 +2,87 @@
 //  SettingsView.swift
 //  KinoPubAppleClient
 //
-//  Created by Kirill Kunst on 28.10.2023.
-//
 
 import SwiftUI
+import KinoPubBackend
+import KinoPubKit
 import KinoPubUI
 
 struct SettingsView: View {
   @EnvironmentObject private var windowSettings: WindowSettings
   @EnvironmentObject private var appearance: AppearanceSettings
+  @Environment(\.featureFactories) private var injectedFeatures
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @StateObject private var model: PreferencesSettingsModel
   @State private var cacheBytes = 0
+  @State private var showStorage = false
 
   private let imageCache: ImageCacheActions
+  private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
 
-  init(imageCache: ImageCacheActions) {
+  init(
+    imageCache: ImageCacheActions,
+    model: @autoclosure @escaping () -> PreferencesSettingsModel
+  ) {
     self.imageCache = imageCache
+    _model = StateObject(wrappedValue: model())
   }
 
   var body: some View {
     TabView {
       appearanceSettings
         .tabItem { Label("Appearance".localized, systemImage: "paintbrush") }
-      
-      generalSettings
+
+      NavigationStack { generalSettings }
         .tabItem { Label("General".localized, systemImage: "gearshape") }
-      
+
       storageSettings
         .tabItem { Label("Storage".localized, systemImage: "internaldrive") }
+
+      aboutSettings
+        .tabItem { Label("About".localized, systemImage: "info.circle") }
     }
     .padding(20)
     .frame(
-      minWidth: 480,
-      idealWidth: 560,
-      maxWidth: 720,
-      minHeight: 390,
-      idealHeight: 460,
-      maxHeight: 640)
+      minWidth: 540,
+      idealWidth: 620,
+      maxWidth: 760,
+      minHeight: 440,
+      idealHeight: 520,
+      maxHeight: 700)
     .onAppear { refreshCacheUsage() }
+    .sheet(isPresented: $showStorage) {
+      StorageBreakdownView(store: features.downloads.makeStorageStore())
+    }
+    .alert(isPresented: $model.shouldShowRestartAlert) {
+      Alert(
+        title: Text("Restarting the app"),
+        message: Text("The app will restart to apply the language change."),
+        primaryButton: .default(Text("OK")) { model.restartApplication() },
+        secondaryButton: .cancel())
+    }
   }
-  
+
   private var appearanceSettings: some View {
     Form {
-      Section("Accent color".localized) {
-        accentSwatches
-      }
-      
+      Section("Accent color".localized) { accentSwatches }
       Section("Sidebar".localized) {
         Picker("Background".localized, selection: $appearance.sidebarAppearance) {
-          ForEach(SidebarAppearance.allCases) { style in
-            Text(style.title.localized).tag(style)
-          }
+          ForEach(SidebarAppearance.allCases) { Text($0.title.localized).tag($0) }
         }
         .pickerStyle(.segmented)
-        
+
         Picker("Icons".localized, selection: $appearance.sidebarIcons) {
-          ForEach(SidebarIconStyle.allCases) { style in
-            Text(style.title.localized).tag(style)
-          }
+          ForEach(SidebarIconStyle.allCases) { Text($0.title.localized).tag($0) }
         }
-        
+
         Picker("Density".localized, selection: $appearance.sidebarDensity) {
-          ForEach(SidebarDensity.allCases) { density in
-            Text(density.title.localized).tag(density)
-          }
+          ForEach(SidebarDensity.allCases) { Text($0.title.localized).tag($0) }
         }
         .pickerStyle(.segmented)
-        
+
         Toggle("Show section headers".localized, isOn: $appearance.showsSectionHeaders)
       }
-      
       Section {
         HStack {
           Spacer()
@@ -81,7 +92,7 @@ struct SettingsView: View {
     }
     .formStyle(.grouped)
   }
-  
+
   private var accentSwatches: some View {
     HStack(spacing: 14) {
       ForEach(AppAccent.allCases) { accent in
@@ -91,20 +102,16 @@ struct SettingsView: View {
           }
         } label: {
           ZStack {
-            Circle()
-              .fill(accent.color)
-              .frame(width: 25, height: 25)
+            Circle().fill(accent.color).frame(width: 25, height: 25)
             if appearance.accent == accent {
               Image(systemName: "checkmark")
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(accent.foregroundColor)
-                .shadow(radius: 1)
             }
           }
           .padding(3)
           .overlay {
-            Circle()
-              .stroke(appearance.accent == accent ? Color.primary : Color.clear, lineWidth: 2)
+            Circle().stroke(appearance.accent == accent ? Color.primary : .clear, lineWidth: 2)
           }
         }
         .buttonStyle(.plain)
@@ -113,29 +120,59 @@ struct SettingsView: View {
         .accessibilityAddTraits(appearance.accent == accent ? .isSelected : [])
       }
       Spacer()
-      Text(appearance.accent.title.localized)
-        .foregroundStyle(.secondary)
+      Text(appearance.accent.title.localized).foregroundStyle(.secondary)
     }
   }
-  
+
   private var generalSettings: some View {
     Form {
-      Section {
-        Toggle("AlwaysOnTop".localized, isOn: $windowSettings.alwaysOnTop)
+      Section("Playback".localized) {
+        HStack {
+          Text("Maximum Quality".localized)
+          Spacer()
+          Picker("", selection: Binding(
+            get: { model.streamQuality },
+            set: { model.changeStreamQuality(to: $0) }
+          )) {
+            ForEach(StreamQuality.allCases) { Text($0.title).tag($0) }
+          }
+          .labelsHidden()
+        }
       }
-      
-      Section {
-        LabeledContent(
-          "App version".localized,
-          value: "\(Bundle.main.appVersionLong) (\(Bundle.main.appBuild))")
+
+      Section("Language".localized) {
+        HStack {
+          Text("Select Language".localized)
+          Spacer()
+          Picker("", selection: $model.selectedLanguage) {
+            ForEach(model.availableLanguages.keys.sorted(), id: \.self) { key in
+              Text(model.availableLanguages[key, default: key]).tag(key)
+            }
+          }
+          .labelsHidden()
+          .onChange(of: model.selectedLanguage) { model.changeLanguage(to: $0) }
+        }
+      }
+
+      Section("Content".localized) {
+        NavigationLink("Sections".localized) { SectionsSettingsView() }
+      }
+
+      Section("Device".localized) {
+        Toggle("AlwaysOnTop".localized, isOn: $windowSettings.alwaysOnTop)
+        NavigationLink("Device settings".localized) {
+          DeviceSettingsView(model: features.profile.makeDeviceSettingsModel())
+        }
       }
     }
     .formStyle(.grouped)
+    .navigationTitle("General".localized)
   }
-  
+
   private var storageSettings: some View {
     Form {
       Section {
+        Button("Storage".localized) { showStorage = true }
         LabeledContent(
           "Image cache".localized,
           value: Int64(cacheBytes).formatted(.byteCount(style: .file)))
@@ -150,6 +187,41 @@ struct SettingsView: View {
       }
     }
     .formStyle(.grouped)
+  }
+
+  private var aboutSettings: some View {
+    Form {
+      Section {
+        LabeledContent(
+          "App version".localized,
+          value: "\(Bundle.main.appVersionLong) (\(Bundle.main.appBuild))")
+      }
+
+      Section {
+        linkRow(
+          "Source Code", systemImage: "chevron.left.forwardslash.chevron.right",
+          url: "https://github.com/je09/kinopub-mac-client")
+        linkRow(
+          "Report a Problem", systemImage: "exclamationmark.bubble",
+          url: "https://github.com/je09/kinopub-mac-client/issues/new")
+        linkRow(
+          "Install Guide & FAQ", systemImage: "book",
+          url: "https://github.com/je09/kinopub-mac-client/wiki")
+      } footer: {
+        Text("Community fork maintained by je09. Not affiliated with kino.pub.".localized)
+      }
+    }
+    .formStyle(.grouped)
+  }
+
+  @ViewBuilder
+  private func linkRow(_ title: String, systemImage: String, url: String) -> some View {
+    if let url = URL(string: url) {
+      Link(destination: url) {
+        Label(title.localized, systemImage: systemImage)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+    }
   }
 
   private func refreshCacheUsage() {

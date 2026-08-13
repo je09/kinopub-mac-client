@@ -38,6 +38,13 @@ nonisolated struct MediaItemsFilter: Equatable, Hashable, Sendable {
   var withoutHD: Bool = false
   var want4K: Bool = false
   var wantAC3: Bool = false
+
+  func replacingContentType(with contentType: MediaType) -> Self {
+    var copy = self
+    copy.contentType = contentType
+    copy.rawType = nil
+    return copy
+  }
   
   /// Number of active filter facets (drives the toolbar badge). Excludes sort/type.
   var activeCount: Int {

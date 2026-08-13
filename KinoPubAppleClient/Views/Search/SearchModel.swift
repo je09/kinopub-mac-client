@@ -9,6 +9,7 @@ import Foundation
 import KinoPubDomain
 import OSLog
 import KinoPubLogging
+import KinoPubUI
 
 /// Search result scope, mirroring the kino.pub web tabs: All / Titles / Actors / Directors.
 enum SearchScope: String, CaseIterable, Identifiable {
@@ -146,6 +147,23 @@ class SearchModel: ObservableObject {
   @Published private(set) public var failedScopes: Set<SearchScope> = []
 
   @Published public var genres: [Genre] = []
+  var browseGenres: [Genre] {
+    let genresByID = Dictionary(uniqueKeysWithValues: genres.map { ($0.id, $0) })
+    return AppleTVCategoryArtwork.browseGenreIDs.compactMap { id in
+      genresByID[id] ?? Self.curatedBrowseGenresByID[id]
+    }
+  }
+
+  private static let curatedBrowseGenresByID: [Int: Genre] = Dictionary(
+    uniqueKeysWithValues: [
+    Genre(id: 2, title: "Action"),
+    Genre(id: 1, title: "Comedy"),
+    Genre(id: 9, title: "Drama"),
+    Genre(id: 7, title: "Thriller"),
+    Genre(id: 6, title: "Kids & Family"),
+    Genre(id: 4, title: "Sci-Fi"),
+    Genre(id: 5, title: "Fantasy")
+  ].compactMap { $0 }.map { ($0.id, $0) })
   @Published public var genrePosters: [Int: String] = [:]
   @Published public var recentItems: [RecentSearchItem] = []
   @Published public var searching: Bool = false
@@ -388,7 +406,7 @@ class SearchModel: ObservableObject {
   /// cards show real artwork instead of a flat gradient. Requests are bounded so we don't fire
   /// 20+ at once; failures are ignored and that genre simply falls back to the gradient.
   private func loadGenrePosters(limit: Int?) async {
-    let candidates = limit.map { Array(genres.prefix($0)) } ?? genres
+    let candidates = limit.map { Array(browseGenres.prefix($0)) } ?? browseGenres
     let genresToLoad = candidates.filter { genrePosters[$0.id] == nil }
     guard !genresToLoad.isEmpty else { return }
 

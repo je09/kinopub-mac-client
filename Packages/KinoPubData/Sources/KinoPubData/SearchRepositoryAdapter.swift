@@ -50,11 +50,13 @@ public struct SearchRepositoryAdapter: SearchRepository {
 
   public func genres() async throws -> [Genre] {
     let response = try await client.performRequest(
-      with: GenresRequest(),
+      with: GenresRequest(type: .movie),
       decodingType: ArrayData<MediaGenre>.self,
       forceRefresh: false
     )
-    return response.items.compactMap { Genre(id: $0.id, title: $0.title) }
+    return response.items
+      .filter { $0.rawType == nil || $0.rawType == MediaType.movie.rawValue }
+      .compactMap { Genre(id: $0.id, title: $0.title) }
   }
 }
 

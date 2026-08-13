@@ -7,6 +7,7 @@
 import SwiftUI
 import KinoPubUI
 import KinoPubDomain
+import KinoPubBackend
 
 struct MainView: View {
   @EnvironmentObject var navigationState: NavigationState
@@ -144,17 +145,20 @@ struct FilteredCatalogView: View {
   @StateObject private var catalog: MediaCatalog
   private let title: String
   private let linkProvider: NavigationLinkProvider
+  private let genreID: Int?
   @State private var showShortCutPicker: Bool = false
   @State private var showFilterPicker: Bool = false
   
   init(
     catalog: @autoclosure @escaping () -> MediaCatalog,
     title: String,
-    linkProvider: NavigationLinkProvider
+    linkProvider: NavigationLinkProvider,
+    genreID: Int? = nil
   ) {
     _catalog = StateObject(wrappedValue: catalog())
     self.title = title
     self.linkProvider = linkProvider
+    self.genreID = genreID
   }
   
   private var toolbarItemPlacement: ToolbarItemPlacement {
@@ -164,21 +168,39 @@ struct FilteredCatalogView: View {
   // Lands on the actual section catalog (e.g. Serials) pre-filtered, with the section's own
   // sort/filter/search chrome — a deep link into the section, not a one-off page.
   var body: some View {
-    GeometryReader { geometryProxy in
-      ContentItemsListView(
-        width: geometryProxy.size.width, items: $catalog.items,
-        onLoadMoreContent: { item in
-          catalog.loadMoreContent(after: item)
-        },
-        onRefresh: {
-          await catalog.refresh()
-        },
-        navigationLinkProvider: { item in
-          linkProvider.link(for: item)
-        }, statusOverlay: { MediaCardStatusBadge(item: $0) })
+    VStack(spacing: 0) {
+      if genreID != nil {
+        FilterChipBar(
+          items: [
+            FilterChipItem(id: MediaType.movie.rawValue, title: "Movies".localized),
+            FilterChipItem(id: MediaType.serial.rawValue, title: "TV Shows".localized)
+          ],
+          selection: Binding(
+            get: { catalog.contentType.rawValue },
+            set: { value in
+              guard let type = MediaType(rawValue: value) else { return }
+              catalog.select(contentType: type)
+            }))
+        .padding(.bottom, 4)
+        .accessibilityIdentifier("genre.content-type")
+      }
+
+      GeometryReader { geometryProxy in
+        ContentItemsListView(
+          width: geometryProxy.size.width, items: $catalog.items,
+          onLoadMoreContent: { item in
+            catalog.loadMoreContent(after: item)
+          },
+          onRefresh: {
+            await catalog.refresh()
+          },
+          navigationLinkProvider: { item in
+            linkProvider.link(for: item)
+          }, statusOverlay: { MediaCardStatusBadge(item: $0) })
+      }
     }
     .searchable(text: $catalog.query, placement: .automatic)
-    .kinoScreen(catalog.title.localized)
+    .kinoScreen(title.localized)
     .moreBackButton()
     .toolbar {
       ToolbarItem(placement: toolbarItemPlacement) {

@@ -1,4 +1,3 @@
-import Foundation
 import SwiftUI
 
 /// Apple TV-style browse tile used for genres, collections and library destinations.
@@ -6,48 +5,67 @@ public struct AppleTVCategoryCard: View {
   private let title: String
   private let imageURL: String?
   private let imageName: String?
-  private let systemImage: String
+  private let systemImage: String?
   private let tint: Color
+  private let showsTitle: Bool
 
   public init(
     title: String,
     imageURL: String? = nil,
     imageName: String? = nil,
-    systemImage: String,
-    tint: Color = .accentColor
+    systemImage: String? = nil,
+    tint: Color = .accentColor,
+    showsTitle: Bool = true
   ) {
     self.title = title
     self.imageURL = imageURL
     self.imageName = imageName
     self.systemImage = systemImage
     self.tint = tint
+    self.showsTitle = showsTitle
   }
 
   public var body: some View {
     ZStack(alignment: .bottomLeading) {
       artwork
-        .saturation(0.82)
-        .contrast(1.08)
-        .brightness(-0.04)
+        .saturation(0.68)
+        .contrast(1.12)
+        .brightness(-0.06)
+
+      // Apple TV genre artwork uses a strong, genre-specific colour grade rather than presenting
+      // the source image unchanged. `.color` preserves luminance and replaces hue; the following
+      // gradient restores highlight depth and guarantees contrast for the bottom caption.
+      tint.opacity(0.52)
+        .blendMode(.color)
 
       LinearGradient(
-        colors: [.black.opacity(0.16), .clear, .black.opacity(0.22), .black.opacity(0.9)],
-        startPoint: .top,
+        colors: [
+          tint.opacity(0.24),
+          .clear,
+          Color.black.opacity(0.18),
+          Color.black.opacity(0.9)
+        ],
+        startPoint: .topLeading,
         endPoint: .bottom)
 
-      Image(systemName: systemImage)
-        .font(.system(size: 34, weight: .semibold))
-        .foregroundStyle(.white.opacity(0.9))
-        .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      if let systemImage {
+        Image(systemName: systemImage)
+          .font(.system(size: 34, weight: .semibold))
+          .foregroundStyle(.white.opacity(0.9))
+          .padding(14)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      }
 
-      Text(title)
-        .font(.system(size: 17, weight: .bold))
-        .foregroundStyle(.white)
-        .lineLimit(3)
-        .padding(14)
+      if showsTitle {
+        Text(title)
+          .font(.system(size: 17, weight: .bold))
+          .foregroundStyle(.white)
+          .lineLimit(3)
+          .padding(14)
+      }
     }
     .frame(width: AppleTVLayout.posterWidth, height: AppleTVLayout.posterWidth * 1.5)
+    .compositingGroup()
     .clipped()
     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -78,42 +96,29 @@ public struct AppleTVCategoryCard: View {
 }
 
 public enum AppleTVCategoryArtwork {
-  public static func imageName(for title: String) -> String? {
-    let value = title
-      .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-      .lowercased()
+  public static let browseGenreIDs = [2, 1, 9, 7, 6, 4, 5]
 
-    for (keywords, name) in mappings where keywords.contains(where: value.contains) {
-      return "category_\(name)"
-    }
-    return nil
+  public static func imageName(forGenreID id: Int) -> String? {
+    [
+      1: "category_comedy",
+      2: "category_action",
+      4: "category_scifi",
+      5: "category_fantasy",
+      6: "category_family",
+      7: "category_thriller",
+      9: "category_drama"
+    ][id]
   }
 
-  private static let mappings: [([String], String)] = [
-    (["боевик", "action"], "action"),
-    (["приключ", "adventure"], "adventure"),
-    (["мульт", "animation", "cartoon"], "animation"),
-    (["аниме", "anime"], "anime"),
-    (["биограф", "autobiograph", "biograph"], "autobiography"),
-    (["катастроф", "catastroph", "disaster"], "catastrophy"),
-    (["комеди", "comedy"], "comedy"),
-    (["концерт", "concert"], "concert"),
-    (["кримин", "crime"], "crime"),
-    (["детектив", "detective", "mystery"], "detective"),
-    (["документ", "document"], "documentray"),
-    (["мелодрам", "роман", "melodrama", "romance"], "melodrama"),
-    (["истор", "histor"], "historical"),
-    (["драм", "drama"], "drama"),
-    (["семейн", "family"], "family"),
-    (["фэнтези", "fantasy"], "fantasy"),
-    (["ужас", "horror"], "horror"),
-    (["детск", "kids", "children"], "kids"),
-    (["военн", "military", "war"], "military"),
-    (["мюзикл", "musical"], "musical"),
-    (["фантаст", "sci-fi", "science fiction"], "scifi"),
-    (["спорт", "sport"], "sport"),
-    (["стендап", "stand-up", "standup"], "standup"),
-    (["триллер", "thriller"], "thriller"),
-    (["вестерн", "western"], "western")
-  ]
+  public static func tint(forGenreID id: Int) -> Color {
+    [
+      1: Color(red: 0.18, green: 0.72, blue: 0.48),
+      2: Color(red: 1.0, green: 0.38, blue: 0.08),
+      4: Color(red: 0.18, green: 0.72, blue: 0.82),
+      5: Color(red: 0.56, green: 0.30, blue: 0.86),
+      6: Color(red: 0.92, green: 0.28, blue: 0.56),
+      7: Color(red: 0.18, green: 0.42, blue: 0.76),
+      9: Color(red: 0.12, green: 0.34, blue: 0.58)
+    ][id] ?? .accentColor
+  }
 }

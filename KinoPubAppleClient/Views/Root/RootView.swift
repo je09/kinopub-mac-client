@@ -43,6 +43,7 @@ struct WindowHeroMedia: Equatable {
   let posterURL: String?
   let videoURL: String?
   let revealVideo: Bool
+  let videoMuted: Bool
   let height: CGFloat
   /// Keeps the detail-page text scrim fixed to the window during scroll rubber-banding.
   let strongTextScrim: Bool
@@ -100,6 +101,7 @@ extension View {
       .environmentObject(dependencies.networkMonitor)
       .environmentObject(dependencies.appearanceSettings)
       .environmentObject(dependencies.sectionVisibility)
+      .environmentObject(dependencies.accountProfile)
       .environment(\.featureFactories, dependencies.featureFactories)
       .environment(\.kinoImageLoader, dependencies.imageLoader)
       .environment(

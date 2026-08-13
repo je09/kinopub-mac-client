@@ -5,6 +5,7 @@
 //  Created by Kirill Kunst on 24.06.2026.
 //
 
+import AppKit
 import SwiftUI
 import KinoPubUI
 import KinoPubBackend
@@ -22,6 +23,7 @@ struct HomeView: View {
   @State private var featuredIndex = 0
   @State private var heroHovered = false
   @State private var trailerReadyItemID: Int?
+  @State private var heroVideoMuted = true
   @State private var heroIsVisible = true
   @FocusState private var focusedHeroID: Int?
   
@@ -131,6 +133,15 @@ struct HomeView: View {
           .padding(.horizontal, 6)
           
           VStack {
+            HStack {
+              Spacer()
+              if !usesNativeBackgroundExtension,
+                 currentFeaturedItem?.trailer?.url?.isEmpty == false {
+                heroMuteButton
+              }
+            }
+            .padding(.top, 16)
+            .padding(.trailing, 16)
             Spacer()
             homeCarouselControls
               .padding(.bottom, 18)
@@ -140,6 +151,20 @@ struct HomeView: View {
         .contentShape(Rectangle())
         .legacyWindowHeroOffset(proxy.frame(in: .named("home-hero-scroll")).minY)
         .onHover { heroHovered = $0 }
+        .highPriorityGesture(heroSwipeGesture, including: .all)
+        .overlay {
+          HeroTrackpadSwipeCapture { offset in
+            selectFeatured(offset: offset)
+          }
+          .allowsHitTesting(false)
+        }
+        .accessibilityAdjustableAction { direction in
+          switch direction {
+          case .increment: selectFeatured(offset: 1)
+          case .decrement: selectFeatured(offset: -1)
+          @unknown default: break
+          }
+        }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: featuredIndex)
       }
       .frame(height: heroHeight)
@@ -180,10 +205,30 @@ struct HomeView: View {
       posterURL: item.posters.wide ?? item.posters.big,
       videoURL: trailer,
       revealVideo: trailerReadyItemID == item.id,
+      videoMuted: heroVideoMuted,
       height: heroHeight,
       strongTextScrim: false)
   }
   
+  private var heroMuteButton: some View {
+    Button {
+      heroVideoMuted.toggle()
+    } label: {
+      Image(systemName: heroVideoMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(.white)
+        .frame(width: 32, height: 32)
+        .background(Color.black.opacity(0.42), in: Circle())
+        .overlay {
+          Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.5)
+        }
+        .contentShape(Circle())
+    }
+    .buttonStyle(.plain)
+    .help(heroVideoMuted ? "Turn on preview sound" : "Mute preview")
+    .accessibilityLabel(heroVideoMuted ? "Turn on preview sound" : "Mute preview")
+  }
+
   private var homeCarouselControls: some View {
     HStack(spacing: 7) {
       ForEach(model.featured.indices, id: \.self) { index in
@@ -221,6 +266,18 @@ struct HomeView: View {
     .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: heroHovered)
   }
   
+  private var heroSwipeGesture: some Gesture {
+    DragGesture(minimumDistance: HeroCarouselSwipe.minimumDistance)
+      .onEnded { value in
+        guard model.featured.count > 1,
+              let offset = HeroCarouselSwipe.offset(
+                translation: value.translation,
+                predictedEndTranslation: value.predictedEndTranslation)
+        else { return }
+        selectFeatured(offset: offset)
+      }
+  }
+
   private func selectFeatured(offset: Int) {
     guard !model.featured.isEmpty else { return }
     selectFeatured(index: (featuredIndex + offset + model.featured.count) % model.featured.count)
@@ -229,6 +286,7 @@ struct HomeView: View {
   private func selectFeatured(index: Int) {
     guard model.featured.indices.contains(index) else { return }
     focusedHeroID = nil
+    heroVideoMuted = true
     withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.8)) { featuredIndex = index }
   }
   
@@ -238,7 +296,8 @@ struct HomeView: View {
       imageURL: hero.posters.wide ?? hero.posters.big,
       videoURL: hero.trailer?.url,
       height: heroHeight,
-      style: .splitView
+      style: .splitView,
+      videoMuted: $heroVideoMuted
     ) {
       VStack(alignment: .leading, spacing: 8) {
         Text(hero.localizedTitle)
@@ -350,6 +409,89 @@ struct HomeView: View {
   }
 }
 
+private struct HeroTrackpadSwipeCapture: NSViewRepresentable {
+  let onSwipe: (Int) -> Void
+
+  func makeCoordinator() -> Coordinator { Coordinator(onSwipe: onSwipe) }
+
+  func makeNSView(context: Context) -> NSView {
+    let view = NSView()
+    context.coordinator.install(for: view)
+    return view
+  }
+
+  func updateNSView(_ view: NSView, context: Context) {
+    context.coordinator.onSwipe = onSwipe
+  }
+
+  static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
+    coordinator.removeMonitor()
+  }
+
+  @MainActor
+  final class Coordinator {
+    var onSwipe: (Int) -> Void
+    private weak var view: NSView?
+    private var monitor: Any?
+    private var accumulatedX: CGFloat = 0
+    private var didTrigger = false
+
+    init(onSwipe: @escaping (Int) -> Void) {
+      self.onSwipe = onSwipe
+    }
+
+    func install(for view: NSView) {
+      self.view = view
+      monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+        self?.handle(event)
+        return event
+      }
+    }
+
+    func removeMonitor() {
+      if let monitor { NSEvent.removeMonitor(monitor) }
+      monitor = nil
+    }
+
+    private func handle(_ event: NSEvent) {
+      guard let view, view.window != nil,
+            view.convert(view.bounds, to: nil).contains(event.locationInWindow)
+      else { return }
+
+      if event.phase == .began || event.momentumPhase == .began {
+        accumulatedX = 0
+        didTrigger = false
+      }
+      guard !didTrigger,
+            abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) * 1.25
+      else { return }
+
+      accumulatedX += event.scrollingDeltaX
+      guard abs(accumulatedX) >= 52 else { return }
+      didTrigger = true
+      onSwipe(accumulatedX > 0 ? 1 : -1)
+    }
+  }
+}
+
+enum HeroCarouselSwipe {
+  static let minimumDistance: CGFloat = 20
+  private static let switchThreshold: CGFloat = 52
+  private static let horizontalDominance: CGFloat = 1.25
+
+  static func offset(
+    translation: CGSize,
+    predictedEndTranslation: CGSize
+  ) -> Int? {
+    guard abs(translation.width) > abs(translation.height) * horizontalDominance else { return nil }
+    let horizontal = abs(predictedEndTranslation.width) > abs(translation.width)
+      ? predictedEndTranslation.width
+      : translation.width
+    guard abs(horizontal) >= switchThreshold else { return nil }
+    return horizontal < 0 ? 1 : -1
+  }
+}
+
 private struct HomeBrowseSections: View {
   @StateObject private var searchModel: SearchModel
   @StateObject private var collectionsModel: CollectionsModel
@@ -366,12 +508,11 @@ private struct HomeBrowseSections: View {
   var body: some View {
     Group {
       libraryShelf
-      typeShelf
       genreShelf
       collectionShelf
     }
     .task {
-      await searchModel.loadGenres(previewLimit: 12)
+      await searchModel.loadGenres(previewLimit: AppleTVCategoryArtwork.browseGenreIDs.count)
       await libraryState.loadBookmarkFoldersIfNeeded()
     }
   }
@@ -395,49 +536,18 @@ private struct HomeBrowseSections: View {
     .accessibilityIdentifier("home.library")
   }
 
-  private var typeShelf: some View {
-    MediaShelf(title: "Browse by Type".localized, showsChevron: false) {
-      ForEach(browseTypes, id: \.title) { item in
-        NavigationLink(value: Route.catalog(item.filter, item.title.localized)) {
-          AppleTVCategoryCard(
-            title: item.title.localized,
-            imageName: AppleTVCategoryArtwork.imageName(for: item.title.localized),
-            systemImage: item.icon,
-            tint: item.tint)
-        }
-        .buttonStyle(.plain)
+  private var genreShelf: some View {
+    MediaShelf(title: "Browse by Genre".localized, showsChevron: false) {
+      ForEach(searchModel.browseGenres, id: \.id) { genre in
+        GenreBrowseCard(
+          genre: genre,
+          imageURL: searchModel.genrePosters[genre.id],
+          tint: AppleTVCategoryArtwork.tint(forGenreID: genre.id))
       }
-      browseLink(.sport, title: "Sport".localized, icon: "sportscourt.fill", tint: .green)
     }
     .accessibilityElement(children: .contain)
-    .accessibilityLabel("Browse by Type".localized)
-    .accessibilityIdentifier("home.browse.types")
-  }
-
-  @ViewBuilder
-  private var genreShelf: some View {
-    if !searchModel.genres.isEmpty {
-      MediaShelf(title: "Browse by Genre".localized, showsChevron: false) {
-        ForEach(Array(searchModel.genres.prefix(12)), id: \.id) { genre in
-          NavigationLink(
-            value: Route.catalog(
-              MediaItemsFilter(contentType: .movie, genres: [genre.id], countries: []),
-              genre.title)
-          ) {
-            AppleTVCategoryCard(
-              title: genre.title,
-              imageURL: searchModel.genrePosters[genre.id],
-              imageName: AppleTVCategoryArtwork.imageName(for: genre.title),
-              systemImage: "theatermasks.fill",
-              tint: genreTint(genre.id))
-          }
-          .buttonStyle(.plain)
-        }
-      }
-      .accessibilityElement(children: .contain)
-      .accessibilityLabel("Browse by Genre".localized)
-      .accessibilityIdentifier("home.browse.genres")
-    }
+    .accessibilityLabel("Browse by Genre".localized)
+    .accessibilityIdentifier("home.browse.genres")
   }
 
   @ViewBuilder
@@ -468,59 +578,19 @@ private struct HomeBrowseSections: View {
     _ route: Route,
     title: String,
     icon: String,
-    tint: Color
+    tint: Color,
+    imageName: String? = nil
   ) -> some View {
     NavigationLink(value: route) {
       AppleTVCategoryCard(
         title: title,
-        imageName: AppleTVCategoryArtwork.imageName(for: title),
+        imageName: imageName,
         systemImage: icon,
         tint: tint)
     }
     .buttonStyle(.plain)
   }
 
-  private var browseTypes: [(title: String, filter: MediaItemsFilter, icon: String, tint: Color)] {
-    let categories = SidebarItem.libraryCategories
-      .filter { $0 != .movie && $0 != .serial }
-      .map { type in
-        (
-          title: type.title,
-          filter: MediaItemsFilter(contentType: type, genres: [], countries: []),
-          icon: type.systemImage,
-          tint: typeTint(type))
-      }
-    let presets = CatalogPreset.visible.map { preset in
-      (
-        title: preset.title,
-        filter: preset.filter,
-        icon: preset.systemImage,
-        tint: presetTint(preset))
-    }
-    return categories + presets
-  }
-
-  private func typeTint(_ type: MediaType) -> Color {
-    switch type {
-    case .concert: return .pink
-    case .documovie, .docuserial: return .teal
-    case .tvshow: return .blue
-    default: return .orange
-    }
-  }
-
-  private func presetTint(_ preset: CatalogPreset) -> Color {
-    switch preset {
-    case .cartoons, .cartoonSeries: return .orange
-    case .anime: return .pink
-    case .standup: return .purple
-    case .threeD: return .cyan
-    }
-  }
-
-  private func genreTint(_ id: Int) -> Color {
-    [.blue, .purple, .pink, .orange, .teal, .indigo][abs(id) % 6]
-  }
 }
 
 private struct HeroBookmarkButton: View {

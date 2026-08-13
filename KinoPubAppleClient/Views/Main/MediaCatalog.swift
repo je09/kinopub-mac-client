@@ -181,6 +181,15 @@ class MediaCatalog: ObservableObject {
   }
   
   @MainActor
+  func select(contentType: MediaType) {
+    guard self.contentType != contentType else { return }
+    let filter = (activeFilter
+      ?? MediaItemsFilter(contentType: contentType, genres: [], countries: []))
+      .replacingContentType(with: contentType)
+    apply(filter: filter)
+  }
+
+  @MainActor
   func clearFilter() {
     guard activeFilter != nil else { return }
     activeFilter = nil

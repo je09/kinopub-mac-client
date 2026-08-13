@@ -36,31 +36,11 @@ struct SearchDiscoverySection: View {
         .frame(height: AppleTVLayout.shelfHeaderHeight)
 
       LazyVGrid(columns: columns, alignment: .leading, spacing: AppleTVLayout.shelfSpacing) {
-        if model.genres.isEmpty {
-          ForEach(0..<10, id: \.self) { index in
-            AppleTVCategoryCard(
-              title: "Browse".localized,
-              systemImage: "theatermasks.fill",
-              tint: genreTint(index))
-              .redacted(reason: .placeholder)
-              .opacity(0.45)
-          }
-        } else {
-          ForEach(model.genres, id: \.id) { genre in
-            NavigationLink(
-              value: Route.filteredCatalogQuery(
-                CatalogQuery(kind: .movie, genreID: genre.id),
-                genre.title)
-            ) {
-              AppleTVCategoryCard(
-                title: genre.title,
-                imageURL: model.genrePosters[genre.id],
-                imageName: AppleTVCategoryArtwork.imageName(for: genre.title),
-                systemImage: "theatermasks.fill",
-                tint: genreTint(genre.id))
-            }
-            .buttonStyle(.plain)
-          }
+        ForEach(model.browseGenres, id: \.id) { genre in
+          GenreBrowseCard(
+            genre: genre,
+            imageURL: model.genrePosters[genre.id],
+            tint: AppleTVCategoryArtwork.tint(forGenreID: genre.id))
         }
       }
     }
@@ -107,7 +87,23 @@ struct SearchDiscoverySection: View {
     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
   }
 
-  private func genreTint(_ id: Int) -> Color {
-    [.blue, .purple, .pink, .orange, .teal, .indigo][abs(id) % 6]
+}
+
+struct GenreBrowseCard: View {
+  let genre: Genre
+  let imageURL: String?
+  let tint: Color
+
+  var body: some View {
+    NavigationLink(value: Route.genreCatalog(genre.id, genre.title)) {
+      AppleTVCategoryCard(
+        title: genre.title,
+        imageURL: imageURL,
+        imageName: AppleTVCategoryArtwork.imageName(forGenreID: genre.id),
+        tint: tint)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(genre.title)
+    .accessibilityHint("Browse Movies and TV Shows".localized)
   }
 }

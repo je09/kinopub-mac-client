@@ -9,12 +9,22 @@
 import SwiftUI
 
 public protocol BackdropVideoProviding: Sendable {
-  @MainActor func video(url: URL, isPlaying: Bool, onReady: @escaping () -> Void) -> AnyView
+  @MainActor func video(
+    url: URL,
+    isPlaying: Bool,
+    isMuted: Bool,
+    onReady: @escaping () -> Void
+  ) -> AnyView
 }
 
 public struct DisabledBackdropVideoProvider: BackdropVideoProviding {
   public init() {}
-  public func video(url: URL, isPlaying: Bool, onReady: @escaping () -> Void) -> AnyView {
+  public func video(
+    url: URL,
+    isPlaying: Bool,
+    isMuted: Bool,
+    onReady: @escaping () -> Void
+  ) -> AnyView {
     AnyView(Color.clear)
   }
 }
@@ -122,6 +132,7 @@ public struct HeroBackdrop<Overlay: View>: View {
   private let bottomScrim: Bool
   private let transparentBase: Bool
   private let extendsBackground: Bool
+  private let videoMuted: Binding<Bool>?
   private let overlay: Overlay
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -131,7 +142,7 @@ public struct HeroBackdrop<Overlay: View>: View {
   @State private var imageIndex = 0
   @State private var isHoveringControls = false
   @State private var artworkScale: CGFloat = 1
-  @State private var videoPaused = false
+  @State private var internalVideoMuted = true
 
   public init(imageURL: String?,
               videoURL: String? = nil,
@@ -140,6 +151,7 @@ public struct HeroBackdrop<Overlay: View>: View {
               bottomScrim: Bool = true,
               style: HeroBackdropStyle = .standard,
               transparentBase: Bool? = nil,
+              videoMuted: Binding<Bool>? = nil,
               @ViewBuilder overlay: () -> Overlay) {
     self.init(imageURLs: imageURL.map { [$0] } ?? [],
               videoURL: videoURL,
@@ -148,6 +160,7 @@ public struct HeroBackdrop<Overlay: View>: View {
               bottomScrim: bottomScrim,
               style: style,
               transparentBase: transparentBase,
+              videoMuted: videoMuted,
               overlay: overlay)
   }
 
@@ -159,6 +172,7 @@ public struct HeroBackdrop<Overlay: View>: View {
               bottomScrim: Bool = true,
               style: HeroBackdropStyle = .standard,
               transparentBase: Bool? = nil,
+              videoMuted: Binding<Bool>? = nil,
               @ViewBuilder overlay: () -> Overlay) {
     var seen = Set<String>()
     self.imageURLs = imageURLs.filter { !$0.isEmpty && seen.insert($0).inserted }
@@ -168,6 +182,7 @@ public struct HeroBackdrop<Overlay: View>: View {
     self.bottomScrim = bottomScrim
     self.extendsBackground = style.usesNativeBackgroundExtension
     self.transparentBase = transparentBase ?? (style == .splitView && !self.extendsBackground)
+    self.videoMuted = videoMuted
     self.overlay = overlay()
   }
 
@@ -198,7 +213,7 @@ public struct HeroBackdrop<Overlay: View>: View {
       }
       .overlay {
         if !transparentBase, let url = playableVideoURL {
-          videoProvider.video(url: url, isPlaying: !videoPaused, onReady: {})
+          videoProvider.video(url: url, isPlaying: true, isMuted: isVideoMuted, onReady: {})
         }
       }
       .overlay {
@@ -266,13 +281,13 @@ public struct HeroBackdrop<Overlay: View>: View {
     if imageURLs.count > 1 || (remoteVideoPlaybackEnabled && videoURL != nil) {
       HStack(spacing: 10) {
         if remoteVideoPlaybackEnabled, videoURL != nil, !reduceMotion {
-          Button { videoPaused.toggle() } label: {
-            Image(systemName: videoPaused ? "play.fill" : "pause.fill")
+          Button { toggleVideoMuted() } label: {
+            Image(systemName: isVideoMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
               .frame(width: 28, height: 28)
               .contentShape(Rectangle())
           }
-          .help(videoPaused ? "Play preview" : "Pause preview")
-          .accessibilityLabel(videoPaused ? "Play preview" : "Pause preview")
+          .help(isVideoMuted ? "Turn on preview sound" : "Mute preview")
+          .accessibilityLabel(isVideoMuted ? "Turn on preview sound" : "Mute preview")
         }
         if imageURLs.count > 1 {
           Button { selectPrevious() } label: {
@@ -306,6 +321,18 @@ public struct HeroBackdrop<Overlay: View>: View {
       .padding(16)
       .accessibilityElement(children: .contain)
       .accessibilityLabel("Backdrop carousel")
+    }
+  }
+
+  private var isVideoMuted: Bool {
+    videoMuted?.wrappedValue ?? internalVideoMuted
+  }
+
+  private func toggleVideoMuted() {
+    if let videoMuted {
+      videoMuted.wrappedValue.toggle()
+    } else {
+      internalVideoMuted.toggle()
     }
   }
 
@@ -348,18 +375,25 @@ public struct CinematicBackdropVideo: View {
 
   private let url: URL
   private let isPlaying: Bool
+  private let isMuted: Bool
   private let onReady: () -> Void
 
-  public init(url: URL, isPlaying: Bool = true, onReady: @escaping () -> Void = {}) {
+  public init(
+    url: URL,
+    isPlaying: Bool = true,
+    isMuted: Bool = true,
+    onReady: @escaping () -> Void = {}
+  ) {
     self.url = url
     self.isPlaying = isPlaying
+    self.isMuted = isMuted
     self.onReady = onReady
   }
 
   @ViewBuilder
   public var body: some View {
     if remoteVideoPlaybackEnabled {
-      videoProvider.video(url: url, isPlaying: isPlaying, onReady: onReady)
+      videoProvider.video(url: url, isPlaying: isPlaying, isMuted: isMuted, onReady: onReady)
     } else {
       Color.clear
     }

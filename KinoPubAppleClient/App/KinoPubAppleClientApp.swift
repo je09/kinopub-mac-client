@@ -62,13 +62,17 @@ struct KinoPubAppleClientApp: App {
         .environmentObject(networkMonitor)
         .environmentObject(appearanceSettings)
         .environmentObject(sectionVisibility)
+        .environmentObject(dependencies.accountProfile)
         .environment(\.libraryViewState, dependencies.libraryState)
         .environmentObject(dependencies.libraryState)
         .onAppear { windowSettings.updateWindowLevel() }
         // Register this device's name once authorized, so it isn't listed as "unknown".
         .task(id: authState.userState) {
           if authState.userState == .authorized {
+            dependencies.accountProfile.fetch()
             await dependencies.registerAuthorizedDevice()
+          } else {
+            dependencies.accountProfile.reset()
           }
         }
         // Ask once for permission to post download-complete notifications.
@@ -92,7 +96,10 @@ struct KinoPubAppleClientApp: App {
     }
 
     Settings {
-      SettingsView(imageCache: dependencies.imageCacheActions)
+      SettingsView(
+        imageCache: dependencies.imageCacheActions,
+        model: dependencies.featureFactories.profile.makePreferencesSettingsModel())
+        .environment(\.featureFactories, dependencies.featureFactories)
         .environmentObject(windowSettings)
         .environmentObject(appearanceSettings)
         .environmentObject(sectionVisibility)

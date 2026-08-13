@@ -61,6 +61,8 @@ public struct FilterChipBar: View {
         }
     }
     .buttonStyle(.plain)
+    .accessibilityLabel(item.title)
+    .accessibilityIdentifier("filter-chip.\(item.id)")
     .accessibilityAddTraits(isSelected ? .isSelected : [])
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isSelected)
   }

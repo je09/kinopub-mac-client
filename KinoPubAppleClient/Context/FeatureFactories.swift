@@ -269,7 +269,6 @@ struct DownloadsFeatureFactory {
 }
 
 struct ProfileFeatureFactory {
-  let userService: UserService
   let deviceService: DeviceService
   let preferences: any UserPreferences
   let lifecycle: ApplicationLifecycleActions
@@ -277,12 +276,11 @@ struct ProfileFeatureFactory {
   let errorHandler: ErrorHandler
 
   @MainActor func makeProfileModel() -> ProfileModel {
-    ProfileModel(
-      userService: userService,
-      errorHandler: errorHandler,
-      authState: authState,
-      preferences: preferences,
-      lifecycle: lifecycle)
+    ProfileModel(authState: authState)
+  }
+
+  @MainActor func makePreferencesSettingsModel() -> PreferencesSettingsModel {
+    PreferencesSettingsModel(preferences: preferences, lifecycle: lifecycle)
   }
 
   @MainActor func makeDeviceSettingsModel() -> DeviceSettingsModel {

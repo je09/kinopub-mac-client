@@ -16,10 +16,11 @@ struct Sidebar: View {
   @EnvironmentObject private var navigationState: NavigationState
   @EnvironmentObject private var networkMonitor: NetworkMonitor
   @EnvironmentObject private var appearance: AppearanceSettings
+  @EnvironmentObject private var account: AccountProfileState
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   
   var body: some View {
-    List(selection: selectionBinding) {
+    List {
       Section {
         ForEach(SidebarItem.appleTVPrimary) { row($0) }
       }
@@ -31,8 +32,6 @@ struct Sidebar: View {
       }
     }
     .listStyle(.sidebar)
-    // Apple TV keeps selection neutral and reserves the app accent for the selected symbol.
-    .tint(AppleTVLayout.sidebarSelection)
     .safeAreaInset(edge: .bottom, spacing: 0) {
       profileRow
     }
@@ -56,31 +55,29 @@ struct Sidebar: View {
       value: appearance.sidebarAppearance)
   }
   
-  private var selectionBinding: Binding<SidebarItem?> {
-    Binding(
-      get: { selection },
-      set: { newValue in
-        selection = newValue
-        if let newValue { navigationState.popToRoot(for: newValue) }
-      }
-    )
-  }
-  
   private var profileRow: some View {
     Button {
       selection = .profile
       navigationState.popToRoot(for: .profile)
     } label: {
-      Label {
-        Text("Profile".localized)
+      HStack(alignment: .center, spacing: 8) {
+        CachedAsyncImage(url: account.avatarURL) { image in
+          image.resizable().aspectRatio(contentMode: .fill)
+        } placeholder: {
+          Image(systemName: "person.crop.circle.fill")
+            .resizable()
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(selection == .profile ? appearance.accent.color : Color.secondary)
+        }
+        .frame(width: 34, height: 34)
+        .clipShape(Circle())
+        .frame(width: 38, height: 34)
+
+        Text(account.displayName)
+          .lineLimit(1)
           .foregroundStyle(selection == .profile ? Color.white : Color.primary)
+
         Spacer(minLength: 0)
-      } icon: {
-        Image(systemName: "person.crop.circle.fill")
-          .font(.system(size: 34))
-          .symbolRenderingMode(.hierarchical)
-          .foregroundStyle(selection == .profile ? appearance.accent.color : Color.secondary)
-          .frame(width: 38)
       }
       .padding(.horizontal, 8)
       .frame(height: 44)
@@ -107,24 +104,37 @@ struct Sidebar: View {
     let locked = !networkMonitor.isOnline && !item.isAvailableOffline
     let selected = selection == item
     let foreground = selected ? Color.white : Color.primary
-    return Label {
-      HStack {
-        Text(item.title.localized)
-        if locked {
-          Spacer(minLength: 6)
-          Image(systemName: "lock.fill")
-            .font(.caption2)
-            .accessibilityLabel("Needs a connection".localized)
+    return Button {
+      selection = item
+      navigationState.popToRoot(for: item)
+    } label: {
+      Label {
+        HStack {
+          Text(item.title.localized)
+          if locked {
+            Spacer(minLength: 6)
+            Image(systemName: "lock.fill")
+              .font(.caption2)
+              .accessibilityLabel("Needs a connection".localized)
+          }
         }
+        .foregroundStyle(locked ? Color.secondary : foreground)
+      } icon: {
+        Image(systemName: item.systemImage)
+          .symbolRenderingMode(.hierarchical)
+          .foregroundStyle(locked ? Color.secondary : selected ? appearance.accent.color : Color.secondary)
+          .frame(width: 18)
       }
-      .foregroundStyle(locked ? Color.secondary : foreground)
-    } icon: {
-      Image(systemName: item.systemImage)
-        .symbolRenderingMode(.hierarchical)
-        .foregroundStyle(locked ? Color.secondary : selected ? appearance.accent.color : Color.secondary)
-        .frame(width: 18)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .contentShape(Rectangle())
+      .background {
+        RoundedRectangle(cornerRadius: 7, style: .continuous)
+          .fill(selected ? AppleTVLayout.sidebarSelection : Color.clear)
+          .padding(.horizontal, -6)
+          .padding(.vertical, -3)
+      }
     }
-    .tag(item)
+    .buttonStyle(.plain)
     .disabled(locked)
     .help(locked ? "Needs a connection".localized : item.title.localized)
   }

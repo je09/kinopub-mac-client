@@ -72,10 +72,12 @@ final class SearchRepositoryAdapterTests: XCTestCase {
     XCTAssertEqual(page.items.map(\.id), [6])
   }
 
-  func testGenresMapsValidEntriesAndDropsEmptyTitles() async throws {
+  func testGenresRequestsMoviesAndDropsOtherTaxonomiesAndEmptyTitles() async throws {
     let json = """
     {"items":[
       {"id": 1, "title": "Action", "type": "movie"},
+      {"id": 30, "title": "Alternative", "type": "music"},
+      {"id": 93, "title": "Technology", "type": "docu"},
       {"id": 2, "title": " ", "type": null}
     ]}
     """
@@ -86,6 +88,7 @@ final class SearchRepositoryAdapterTests: XCTestCase {
 
     XCTAssertEqual(genres.map(\.id), [1])
     XCTAssertEqual(genres[0].title, "Action")
+    XCTAssertEqual(client.lastRequest?.parameters?["type"]?.encodedValue, "movie")
   }
 
   private static func mediaItemWithEmptyTitle() throws -> MediaItem {

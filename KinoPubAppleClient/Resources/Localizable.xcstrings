@@ -247,6 +247,9 @@
         }
       }
     },
+    "@%@" : {
+
+    },
     "%@ %@" : {
       "localizations" : {
         "en" : {
@@ -13307,6 +13310,7 @@
       }
     },
     "Language" : {
+      "extractionState" : "stale",
       "localizations" : {
         "az" : {
           "stringUnit" : {
@@ -16372,6 +16376,7 @@
       }
     },
     "More actions" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16908,6 +16913,9 @@
           }
         }
       }
+    },
+    "Mute preview" : {
+
     },
     "My Library" : {
       "extractionState" : "manual",
@@ -27786,6 +27794,9 @@
         }
       }
     },
+    "Turn on preview sound" : {
+
+    },
     "TV Show" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28814,6 +28825,7 @@
       }
     },
     "Video Quality" : {
+      "extractionState" : "stale",
       "localizations" : {
         "az" : {
           "stringUnit" : {

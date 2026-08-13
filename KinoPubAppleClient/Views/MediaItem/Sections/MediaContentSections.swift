@@ -44,23 +44,29 @@ struct MediaTrailersSection: View {
 
 /// "Related" shelf (same genre & content type). Skeleton until the recommendations loader settles.
 struct MediaRelatedSection: View {
-  @ObservedObject var model: MediaItemModel
+  let model: MediaItemModel
+  @ObservedObject private var recommendations: MediaRecommendationsLoader
+
+  init(model: MediaItemModel) {
+    self.model = model
+    _recommendations = ObservedObject(wrappedValue: model.recommendations)
+  }
 
   @ViewBuilder
   var body: some View {
-    if !model.recommendations.relatedItems.isEmpty {
+    if !recommendations.relatedItems.isEmpty {
       MediaShelf(
         title: "Related".localized,
-        headerValue: Route.mediaList(model.recommendations.relatedItems, "Related".localized)
+        headerValue: Route.mediaList(recommendations.relatedItems, "Related".localized)
       ) {
-        ForEach(model.recommendations.relatedItems) { item in
+        ForEach(recommendations.relatedItems) { item in
           NavigationLink(value: model.linkProvider.link(for: item)) {
             PosterCard(imageURL: item.posters.medium, title: item.localizedTitle)
           }
           .buttonStyle(.plain)
         }
       }
-    } else if model.itemLoaded && !model.recommendations.relatedLoaded {
+    } else if model.itemLoaded && !recommendations.relatedLoaded {
       skeletonPosterShelf("Related".localized)
     }
   }
@@ -76,29 +82,35 @@ struct MediaRelatedSection: View {
 
 /// "More from this director" / "More with this actor" shelves.
 struct MediaPeopleShelvesSection: View {
-  @ObservedObject var model: MediaItemModel
+  let model: MediaItemModel
+  @ObservedObject private var recommendations: MediaRecommendationsLoader
+
+  init(model: MediaItemModel) {
+    self.model = model
+    _recommendations = ObservedObject(wrappedValue: model.recommendations)
+  }
 
   @ViewBuilder
   var body: some View {
     if let director = model.primaryDirector {
-      if !model.recommendations.moreFromDirector.isEmpty {
+      if !recommendations.moreFromDirector.isEmpty {
         peopleShelf(
           String.localizedStringWithFormat("More from %@".localized, director),
-          items: model.recommendations.moreFromDirector,
+          items: recommendations.moreFromDirector,
           headerValue: Route.personSearch(director, "director", director))
-      } else if !model.recommendations.moreFromLoaded {
+      } else if !recommendations.moreFromLoaded {
         skeletonPosterShelf(
           String.localizedStringWithFormat("More from %@".localized, director))
       }
     }
 
     if let actor = model.primaryActor {
-      if !model.recommendations.moreWithActor.isEmpty {
+      if !recommendations.moreWithActor.isEmpty {
         peopleShelf(
           String.localizedStringWithFormat("More with %@".localized, actor),
-          items: model.recommendations.moreWithActor,
+          items: recommendations.moreWithActor,
           headerValue: Route.personSearch(actor, "cast", actor))
-      } else if !model.recommendations.moreWithLoaded {
+      } else if !recommendations.moreWithLoaded {
         skeletonPosterShelf(
           String.localizedStringWithFormat("More with %@".localized, actor))
       }

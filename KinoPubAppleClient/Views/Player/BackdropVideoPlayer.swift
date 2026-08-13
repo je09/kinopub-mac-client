@@ -4,8 +4,17 @@ import KinoPubUI
 import SwiftUI
 
 struct AppBackdropVideoProvider: BackdropVideoProviding {
-  func video(url: URL, isPlaying: Bool, onReady: @escaping () -> Void) -> AnyView {
-    AnyView(LoopingBackdropVideo(url: url, isPlaying: isPlaying, onReady: onReady))
+  func video(
+    url: URL,
+    isPlaying: Bool,
+    isMuted: Bool,
+    onReady: @escaping () -> Void
+  ) -> AnyView {
+    AnyView(LoopingBackdropVideo(
+      url: url,
+      isPlaying: isPlaying,
+      isMuted: isMuted,
+      onReady: onReady))
   }
 }
 
@@ -39,6 +48,7 @@ final class PreviewPlaybackCoordinator {
 private struct LoopingBackdropVideo: NSViewRepresentable {
   let url: URL
   let isPlaying: Bool
+  let isMuted: Bool
   let onReady: () -> Void
 
   func makeNSView(context: Context) -> BackdropVideoView {
@@ -46,6 +56,7 @@ private struct LoopingBackdropVideo: NSViewRepresentable {
     view.onReady = onReady
     view.configure(url: url)
     view.setPlaying(isPlaying)
+    view.setMuted(isMuted)
     return view
   }
 
@@ -53,6 +64,7 @@ private struct LoopingBackdropVideo: NSViewRepresentable {
     view.onReady = onReady
     view.configure(url: url)
     view.setPlaying(isPlaying)
+    view.setMuted(isMuted)
   }
 
   static func dismantleNSView(_ view: BackdropVideoView, coordinator: Void) {
@@ -68,6 +80,8 @@ private final class BackdropVideoView: NSView {
   private var currentURL: URL?
   private var readyObservation: NSKeyValueObservation?
   private var didReportReady = false
+  private var isPlaying = false
+  private var isMuted = true
   var onReady: () -> Void = {}
 
   override init(frame frameRect: NSRect) {
@@ -119,7 +133,15 @@ private final class BackdropVideoView: NSView {
     PreviewPlaybackCoordinator.shared.unregister(self)
   }
 
+  func setMuted(_ muted: Bool) {
+    guard muted != isMuted else { return }
+    isMuted = muted
+    player?.isMuted = muted
+  }
+
   func setPlaying(_ playing: Bool) {
+    guard playing != isPlaying else { return }
+    isPlaying = playing
     if playing && !PreviewPlaybackCoordinator.shared.hasExclusivePlayback {
       player?.play()
     } else {
@@ -133,6 +155,8 @@ private final class BackdropVideoView: NSView {
     looper = nil
     player = nil
     playerLayer.player = nil
+    isPlaying = false
+    isMuted = true
     currentURL = nil
   }
 }

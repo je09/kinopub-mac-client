@@ -194,26 +194,69 @@ final class AccessibilityContractTests: XCTestCase {
       "Scroll gradient is cropped at sidebar (sidebar change: \(sidebarChange), detail: \(detailChange))")
   }
 
-  func testCuratedCategoryArtworkMappings() {
+  func testAccountIdentityUsesProfileNameAndValidatedAvatar() {
+    XCTAssertEqual(
+      AccountProfileState.displayName(profileName: "  Display Name  ", username: "login"),
+      "Display Name")
+    XCTAssertEqual(
+      AccountProfileState.displayName(profileName: " ", username: "login"),
+      "login")
+    XCTAssertEqual(
+      AccountProfileState.avatarURL("https://example.com/avatar.jpg")?.absoluteString,
+      "https://example.com/avatar.jpg")
+    XCTAssertNil(AccountProfileState.avatarURL("avatar.jpg"))
+  }
+
+  func testHeroSwipeRequiresHorizontalIntent() {
+    XCTAssertEqual(
+      HeroCarouselSwipe.offset(
+        translation: CGSize(width: -70, height: 8),
+        predictedEndTranslation: CGSize(width: -90, height: 10)),
+      1)
+    XCTAssertEqual(
+      HeroCarouselSwipe.offset(
+        translation: CGSize(width: 70, height: 8),
+        predictedEndTranslation: CGSize(width: 90, height: 10)),
+      -1)
+    XCTAssertNil(HeroCarouselSwipe.offset(
+      translation: CGSize(width: 35, height: 70),
+      predictedEndTranslation: CGSize(width: 40, height: 100)))
+    XCTAssertNil(HeroCarouselSwipe.offset(
+      translation: CGSize(width: 20, height: 2),
+      predictedEndTranslation: CGSize(width: 30, height: 3)))
+  }
+
+  func testGenreContentTypeSwitchPreservesGenreID() {
+    let movie = MediaItemsFilter(
+      contentType: .movie,
+      rawType: "movie,serial",
+      genres: [2],
+      countries: [])
+
+    let serial = movie.replacingContentType(with: .serial)
+
+    XCTAssertEqual(serial.contentType, .serial)
+    XCTAssertEqual(serial.genres, [2])
+    XCTAssertNil(serial.rawType)
+  }
+
+  func testCuratedCategoryArtworkUsesGenreIDs() {
     let expected = [
-      "Боевик": "category_action",
-      "Комедия": "category_comedy",
-      "Мелодрама": "category_melodrama",
-      "Драма": "category_drama",
-      "Триллер": "category_thriller",
-      "Ужасы": "category_horror",
-      "Фантастика": "category_scifi",
-      "Фэнтези": "category_fantasy",
-      "Детектив": "category_detective",
-      "Криминал": "category_crime",
-      "Приключения": "category_adventure",
-      "Семейный": "category_family"
+      2: "category_action",
+      1: "category_comedy",
+      9: "category_drama",
+      7: "category_thriller",
+      6: "category_family",
+      4: "category_scifi",
+      5: "category_fantasy"
     ]
 
-    for (title, imageName) in expected {
-      XCTAssertEqual(AppleTVCategoryArtwork.imageName(for: title), imageName)
+    XCTAssertEqual(AppleTVCategoryArtwork.browseGenreIDs, [2, 1, 9, 7, 6, 4, 5])
+    for (id, imageName) in expected {
+      XCTAssertEqual(AppleTVCategoryArtwork.imageName(forGenreID: id), imageName)
       XCTAssertNotNil(NSImage(named: imageName), "Missing asset: \(imageName)")
     }
+    XCTAssertNil(AppleTVCategoryArtwork.imageName(forGenreID: 999))
   }
 
   func testAppleTVSidebarSelectionStaysNeutral() throws {
@@ -363,6 +406,7 @@ private struct WhiteHeroDetail: View {
                   posterURL: "https://fixture.invalid/white.png",
                   videoURL: nil,
                   revealVideo: false,
+                  videoMuted: true,
                   height: 620,
                   strongTextScrim: false)
                 : nil)

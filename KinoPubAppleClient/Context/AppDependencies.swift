@@ -32,6 +32,7 @@ struct AppDependencies {
   let windowSettings: WindowSettings
   let sectionVisibility: SectionVisibilityStore
   let libraryState: LibraryViewState
+  let accountProfile: AccountProfileState
   let featureFactories: FeatureFactories
   let imageLoader: any KinoImageLoading
   let imageCacheActions: ImageCacheActions
@@ -107,6 +108,7 @@ struct AppDependencies {
 
     let navigationState = NavigationState()
     let errorHandler = ErrorHandler()
+    let accountProfile = AccountProfileState(userService: userService, errorHandler: errorHandler)
     let accountKeyDefaultsKey = "library.accountPartitionKey"
     let accountKeyProvider = { () async -> String? in
       // Keep a resolved identity stable across refresh-token rotation and offline launches. Logout
@@ -159,7 +161,7 @@ struct AppDependencies {
       epgService: epgService,
       collectionsService: collectionsService,
       deviceService: deviceService,
-      userService: userService,
+      accountProfile: accountProfile,
       actionsService: actionsService,
       searchRepository: SearchRepositoryAdapter(client: apiClient),
       recentsRepository: UserDefaultsRecentSearchRepository(defaults: defaults),
@@ -192,6 +194,7 @@ struct AppDependencies {
       windowSettings: windowSettings,
       sectionVisibility: sectionVisibility,
       libraryState: libraryState,
+      accountProfile: accountProfile,
       featureFactories: featureFactories,
       imageLoader: ImagePipelineLoader(cache: imageCache),
       imageCacheActions: imageCacheActions,
@@ -244,6 +247,7 @@ struct AppDependencies {
 
     let navigationState = NavigationState()
     let errorHandler = ErrorHandler()
+    let accountProfile = AccountProfileState(userService: userService, errorHandler: errorHandler)
     let authState = AuthState(
       authService: authService,
       accessTokenService: accessTokenService,
@@ -263,7 +267,7 @@ struct AppDependencies {
       epgService: epgService,
       collectionsService: collectionsService,
       deviceService: deviceService,
-      userService: userService,
+      accountProfile: accountProfile,
       actionsService: actionsService,
       searchRepository: SearchRepositoryStub(),
       recentsRepository: InMemoryRecentSearchRepository(),
@@ -296,6 +300,7 @@ struct AppDependencies {
       windowSettings: windowSettings,
       sectionVisibility: sectionVisibility,
       libraryState: libraryState,
+      accountProfile: accountProfile,
       featureFactories: featureFactories,
       imageLoader: DisabledImageLoader(),
       imageCacheActions: .disabled,
@@ -331,7 +336,7 @@ struct AppDependencies {
     epgService: EPGService,
     collectionsService: CollectionsService,
     deviceService: DeviceService,
-    userService: UserService,
+    accountProfile: AccountProfileState,
     actionsService: UserActionsService,
     searchRepository: any SearchRepository,
     recentsRepository: any RecentSearchRepository,
@@ -401,7 +406,6 @@ struct AppDependencies {
         fileMetadata: fileMetadata,
         storageUsageService: storageService),
       profile: ProfileFeatureFactory(
-        userService: userService,
         deviceService: deviceService,
         preferences: preferences,
         lifecycle: lifecycle,

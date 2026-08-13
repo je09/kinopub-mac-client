@@ -243,6 +243,28 @@ final class RequestEndpointsTests: XCTestCase {
     XCTAssertNil(items["page"])
   }
 
+  func testGenreIgnoresUnknownOptionalType() throws {
+    let genre = try JSONDecoder().decode(
+      MediaGenre.self,
+      from: Data(#"{"id":10,"title":"Disaster","type":"docu"}"#.utf8))
+
+    XCTAssertEqual(genre.id, 10)
+    XCTAssertEqual(genre.title, "Disaster")
+    XCTAssertNil(genre.type)
+  }
+
+  func testArrayDataDecodesWrappedAndPlainArrays() throws {
+    struct Item: Codable, Equatable { let id: Int }
+    let decoder = JSONDecoder()
+
+    XCTAssertEqual(
+      try decoder.decode(ArrayData<Item>.self, from: Data(#"{"items":[{"id":1}]}"#.utf8)).items,
+      [Item(id: 1)])
+    XCTAssertEqual(
+      try decoder.decode(ArrayData<Item>.self, from: Data(#"[{"id":2}]"#.utf8)).items,
+      [Item(id: 2)])
+  }
+
   // MARK: - GenresRequest / CountriesRequest
 
   func testGenresRequest_BuildsCorrectPath() {

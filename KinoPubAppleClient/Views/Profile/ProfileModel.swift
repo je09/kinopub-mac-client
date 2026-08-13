@@ -11,62 +11,39 @@ import KinoPubLogging
 import OSLog
 
 @MainActor
-final class ProfileModel: ObservableObject {
-  
+final class AccountProfileState: ObservableObject {
+  @Published private(set) var userData: UserData = .mock()
+
   private let userService: UserService
   private let errorHandler: ErrorHandler
-  private let authState: AuthState
-  private let preferences: any UserPreferences
-  private let lifecycle: ApplicationLifecycleActions
-  
-  @Published public var userData: UserData = UserData.mock()
-  @Published var selectedLanguage: String
-  @Published var streamQuality: StreamQuality
-  @Published var shouldShowExitAlert: Bool = false
-  /// True while the async logout (deregister device → clear session) is in flight, so the UI can
-  /// disable the button and show a spinner.
-  @Published var isLoggingOut: Bool = false
-  /// Flips true once logout finishes, so the presenting Profile modal can dismiss itself.
-  @Published var didLogout: Bool = false
-
   private var fetchTask: Task<Void, Never>?
-  private var logoutTask: Task<Void, Never>?
-  
-  let availableLanguages = [
-    "en": "English",
-    "ru": "Русский",
-    "uk": "Українська",
-    "be": "Беларуская",
-    "kk": "Қазақша",
-    "uz": "Oʻzbekcha",
-    "hy": "Հայերեն",
-    "az": "Azərbaycan",
-    "ka": "ქართული",
-    "lt": "Lietuvių",
-    "lv": "Latviešu",
-    "et": "Eesti",
-    "ky": "Кыргызча",
-    "tg": "Тоҷикӣ",
-    "tk": "Türkmençe",
-    "ro": "Română",
-  ]
-  
-  init(
-    userService: UserService,
-    errorHandler: ErrorHandler,
-    authState: AuthState,
-    preferences: any UserPreferences,
-    lifecycle: ApplicationLifecycleActions
-  ) {
+
+  init(userService: UserService, errorHandler: ErrorHandler) {
     self.userService = userService
     self.errorHandler = errorHandler
-    self.authState = authState
-    self.preferences = preferences
-    self.lifecycle = lifecycle
-    self.selectedLanguage = preferences.selectedLanguage
-    self.streamQuality = preferences.streamQuality
   }
-  func fetch() {
+
+  var displayName: String {
+    guard userData.skeleton != true else { return "Profile".localized }
+    return Self.displayName(profileName: userData.profile.name, username: userData.username)
+  }
+  var avatarURL: URL? { Self.avatarURL(userData.profile.avatar) }
+
+  static func displayName(profileName: String?, username: String) -> String {
+    let name = profileName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return name.isEmpty ? username : name
+  }
+
+  static func avatarURL(_ avatar: String?) -> URL? {
+    guard let value = avatar?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !value.isEmpty,
+          let url = URL(string: value),
+          url.scheme == "https" || url.scheme == "http"
+    else { return nil }
+    return url
+  }
+
+  func fetch(reportErrors: Bool = false) {
     fetchTask?.cancel()
     fetchTask = Task { @MainActor [weak self] in
       guard let self else { return }
@@ -77,9 +54,33 @@ final class ProfileModel: ObservableObject {
       } catch is CancellationError {
         return
       } catch {
-        errorHandler.setError(error)
+        if reportErrors { errorHandler.setError(error) }
       }
     }
+  }
+
+  func reset() {
+    fetchTask?.cancel()
+    userData = .mock()
+  }
+
+  isolated deinit { fetchTask?.cancel() }
+}
+
+@MainActor
+final class ProfileModel: ObservableObject {
+
+  private let authState: AuthState
+  /// True while the async logout (deregister device → clear session) is in flight, so the UI can
+  /// disable the button and show a spinner.
+  @Published var isLoggingOut: Bool = false
+  /// Flips true once logout finishes, so the presenting Profile modal can dismiss itself.
+  @Published var didLogout: Bool = false
+
+  private var logoutTask: Task<Void, Never>?
+
+  init(authState: AuthState) {
+    self.authState = authState
   }
   
   func logout() {
@@ -94,10 +95,38 @@ final class ProfileModel: ObservableObject {
     }
   }
   
+  isolated deinit {
+    logoutTask?.cancel()
+  }
+}
+
+@MainActor
+final class PreferencesSettingsModel: ObservableObject {
+  private let preferences: any UserPreferences
+  private let lifecycle: ApplicationLifecycleActions
+
+  @Published var selectedLanguage: String
+  @Published var streamQuality: StreamQuality
+  @Published var shouldShowRestartAlert = false
+
+  let availableLanguages = [
+    "en": "English", "ru": "Русский", "uk": "Українська", "be": "Беларуская",
+    "kk": "Қазақша", "uz": "Oʻzbekcha", "hy": "Հայերեն", "az": "Azərbaycan",
+    "ka": "ქართული", "lt": "Lietuvių", "lv": "Latviešu", "et": "Eesti",
+    "ky": "Кыргызча", "tg": "Тоҷикӣ", "tk": "Türkmençe", "ro": "Română"
+  ]
+
+  init(preferences: any UserPreferences, lifecycle: ApplicationLifecycleActions) {
+    self.preferences = preferences
+    self.lifecycle = lifecycle
+    selectedLanguage = preferences.selectedLanguage
+    streamQuality = preferences.streamQuality
+  }
+
   func changeLanguage(to language: String) {
     selectedLanguage = language
     preferences.setSelectedLanguage(language)
-    shouldShowExitAlert = true
+    shouldShowRestartAlert = true
   }
 
   func changeStreamQuality(to quality: StreamQuality) {
@@ -105,12 +134,5 @@ final class ProfileModel: ObservableObject {
     preferences.setStreamQuality(quality)
   }
 
-  func restartApplication() {
-    lifecycle.restart()
-  }
-
-  isolated deinit {
-    fetchTask?.cancel()
-    logoutTask?.cancel()
-  }
+  func restartApplication() { lifecycle.restart() }
 }

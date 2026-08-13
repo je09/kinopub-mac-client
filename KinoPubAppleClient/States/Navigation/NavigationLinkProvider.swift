@@ -88,6 +88,13 @@ struct RouteDestinationView: View {
         catalog: features.browse.makeCatalog(filter: MediaItemsFilter(query: query)),
         title: title,
         linkProvider: RouteLinkProvider())
+    case .genreCatalog(let genreID, let title):
+      FilteredCatalogView(
+        catalog: features.browse.makeCatalog(
+          filter: MediaItemsFilter(contentType: .movie, genres: [genreID], countries: [])),
+        title: title,
+        linkProvider: RouteLinkProvider(),
+        genreID: genreID)
     case .personSearch(let query, let field, let title):
       PersonSearchView(
         model: features.browse.makeSearchModel(),

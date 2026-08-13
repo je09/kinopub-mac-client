@@ -18,16 +18,14 @@ struct SearchView: View {
   @StateObject private var model: SearchModel
 
   @State private var bookmarkTarget: BookmarkTarget?
-  /// True after the user commits a search (Return or tapping a suggestion) → show the sectioned
-  /// layout. It is NOT tied to raw focus: incidental focus loss (opening a row's "…" menu, scrolling)
-  /// must keep the live list, otherwise a row appears to vanish the moment you interact with it.
-  @State private var committed = false
-
   init(model: @autoclosure @escaping () -> SearchModel) {
     _model = StateObject(wrappedValue: model())
   }
 
   private var trimmedQuery: String { model.query.trimmingCharacters(in: .whitespaces) }
+  private var searchContentID: String {
+    trimmedQuery.isEmpty ? "browse" : "results:\(trimmedQuery.lowercased())"
+  }
 
   var body: some View {
     NavigationStack(path: $navigationState.searchRoutes) {
@@ -35,30 +33,25 @@ struct SearchView: View {
         ScrollView {
             if trimmedQuery.isEmpty {
               SearchDiscoverySection(model: model, availableWidth: width)
-            } else if committed {
-              SearchSectionsSection(model: model)
             } else {
-              SearchLiveResultsSection(
+              SearchSectionsSection(
                 model: model,
-                onBookmark: { bookmarkTarget = BookmarkTarget(item: $0) },
-                onCommit: { committed = true }
-              )
+                onBookmark: { bookmarkTarget = BookmarkTarget(item: $0) })
             }
           }
+        .id(searchContentID)
         .searchContentMargins()
       }
       .searchable(
         text: $model.query,
         placement: .toolbarPrincipal,
         prompt: "Search".localized)
-      .onSubmit(of: .search) { committed = true }
       .background(Color.KinoPub.background)
       .accessibilityIdentifier(AccessibilityID.searchScreen)
       .navigationTitle(Text(verbatim: "\u{200B}"))
       .routeDestinations()
       .handleError(state: $errorHandler.state)
-      .onChange(of: model.query) { _ in committed = false }
-      .task { await model.loadGenres() }
+      .task { await model.loadGenres(previewLimit: AppleTVCategoryArtwork.browseGenreIDs.count) }
       .sheet(item: $bookmarkTarget) { target in
         BookmarkActionSheet(
           model: features.library.makeBookmarkActionModel(item: target.item))

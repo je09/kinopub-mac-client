@@ -66,6 +66,7 @@ struct MediaItemView: View {
       posterURL: poster,
       videoURL: trailer,
       revealVideo: trailer != nil,
+      videoMuted: true,
       height: heroHeight,
       strongTextScrim: true)
   }

@@ -31,6 +31,8 @@ enum Route: Hashable {
   /// A filtered catalog opened from the search browse cards (domain query; the resolver maps it to
   /// the transport filter so the search feature stays backend-free).
   case filteredCatalogQuery(CatalogQuery, String)
+  /// A genre catalog with an in-page Movies / TV Shows switcher.
+  case genreCatalog(Int, String)
   /// A person search (actor/director): (query, field, title).
   case personSearch(String, String, String)
   case bookmark(Bookmark)
@@ -72,6 +74,8 @@ enum Route: Hashable {
       hasher.combine(6); hasher.combine(filter); hasher.combine(title)
     case .filteredCatalogQuery(let query, let title):
       hasher.combine(13); hasher.combine(query); hasher.combine(title)
+    case .genreCatalog(let genreID, let title):
+      hasher.combine(23); hasher.combine(genreID); hasher.combine(title)
     case .personSearch(let query, let field, let title):
       hasher.combine(7); hasher.combine(query); hasher.combine(field); hasher.combine(title)
     case .bookmark(let bookmark):

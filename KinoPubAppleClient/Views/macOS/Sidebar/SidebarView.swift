@@ -167,11 +167,15 @@ struct SidebarView: View {
         if let video = windowHeroMedia?.videoURL, let url = URL(string: video) {
           CinematicBackdropVideo(
             url: url,
-            isPlaying: windowHeroMedia?.revealVideo == true
+            isPlaying: windowHeroMedia?.revealVideo == true,
+            isMuted: windowHeroMedia?.videoMuted != false
           ) {
-            guard windowHeroMedia?.videoURL == video else { return }
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.7)) {
-              readyHeroVideoURL = video
+            Task { @MainActor in
+              await Task.yield()
+              guard windowHeroMedia?.videoURL == video else { return }
+              withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.7)) {
+                readyHeroVideoURL = video
+              }
             }
           }
           .id(video)

@@ -1,149 +1,116 @@
 //
-//  SettingsView.swift
+//  ProfileView.swift
 //  KinoPubAppleClient
 //
-//  Created by Kirill Kunst on 22.07.2023.
-//
+
 import SwiftUI
 import KinoPubBackend
-import KinoPubKit
 import KinoPubUI
 
 struct ProfileView: View {
-  
-  @EnvironmentObject var navigationState: NavigationState
-  @EnvironmentObject var errorHandler: ErrorHandler
+  @EnvironmentObject private var account: AccountProfileState
   @Environment(\.featureFactories) private var injectedFeatures
-  private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
-  @StateObject private var model: ProfileModel
-  
-  @State private var showLogoutAlert: Bool = false
-  @State private var showStorage: Bool = false
   @Environment(\.sectionEmbedded) private var sectionEmbedded
   @Environment(\.dismiss) private var dismiss
-  
+  @StateObject private var model: ProfileModel
+  @State private var showLogoutAlert = false
+
+  private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
+
   init(model: @autoclosure @escaping () -> ProfileModel) {
     _model = StateObject(wrappedValue: model())
   }
-  
+
   var body: some View {
-    if sectionEmbedded {
-      profileContent
-    } else {
-      NavigationStack { profileContent }
+    Group {
+      if sectionEmbedded { profileContent } else { NavigationStack { profileContent } }
     }
-  }
-  
-  private var profileContent: some View {
-    ZStack {
-      Color.KinoPub.background.edgesIgnoringSafeArea(.all)
-      VStack(alignment: .leading) {
-        Form {
-          Section {
-            infoRow("User Name", model.userData.username)
-              .skeleton(enabled: model.userData.skeleton ?? false)
-            infoRow(
-              "User Subscription",
-              "\(remainingSubscriptionDuration) · \(model.userData.subscription.endDateFormatted)"
-            )
-            .skeleton(enabled: model.userData.skeleton ?? false)
-            infoRow("Registration Date", "\(model.userData.registrationDateFormatted)")
-              .skeleton(enabled: model.userData.skeleton ?? false)
-            infoRow("App version", "\(Bundle.main.appVersionLong) (\(Bundle.main.appBuild))")
-          }
-          
-          languageSection
-          
-          videoQualitySection
-          
-          Section {
-            Button {
-              showStorage = true
-            } label: {
-              HStack {
-                Text("Storage".localized).foregroundStyle(Color.KinoPub.text)
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.KinoPub.subtitle)
-              }
-              .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-          }
-          
-          Section {
-            NavigationLink("Sections".localized) {
-              SectionsSettingsView()
-            }
-            NavigationLink("Device settings".localized) {
-              DeviceSettingsView(model: features.profile.makeDeviceSettingsModel())
-            }
-            NavigationLink("Devices".localized) {
-              DevicesView(model: features.profile.makeDevicesModel())
-            }
-          }
-          
-          aboutSection
-          
-          Section {
-            Button(
-              action: {
-                showLogoutAlert = true
-              },
-              label: {
-                HStack {
-                  Text("Logout").foregroundStyle(model.isLoggingOut ? Color.KinoPub.subtitle : Color.red)
-                  if model.isLoggingOut {
-                    Spacer()
-                    ProgressView()
-                  }
-                }
-              }
-            )
-            .disabled(model.isLoggingOut)
-            .skeleton(enabled: model.userData.skeleton ?? false)
-            .buttonStyle(.plain)
-          }
-        }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .background(Color.KinoPub.background)
-        .frame(maxWidth: 760)
-      }
-      .frame(maxWidth: .infinity)
-    }
-    .kinoScreen("Profile".localized)
-    .onAppear(perform: {
-      model.fetch()
-    })
-    // Close the profile modal once logout finishes (the activation screen takes over).
     .onChange(of: model.didLogout) { done in
       if done { dismiss() }
-    }
-    .sheet(isPresented: $showStorage) {
-      StorageBreakdownView(store: features.downloads.makeStorageStore())
     }
     .alert("Are you sure?", isPresented: $showLogoutAlert) {
       Button("Logout", role: .destructive) { model.logout() }
       Button("Cancel", role: .cancel) {}
     }
-    .alert(isPresented: $model.shouldShowExitAlert) {
-      Alert(
-        title: Text("Restarting the app"),
-        message: Text("The app will restart to apply the language change."),
-        primaryButton: .default(Text("OK")) {
-          model.restartApplication()
-        },
-        secondaryButton: .cancel()
-      )
-    }
   }
+
+  private var profileContent: some View {
+    ZStack {
+      Color.KinoPub.background.ignoresSafeArea()
+      Form {
+        profileHeader
+
+        Section("Account".localized) {
+          infoRow("User Name", account.userData.username)
+          infoRow(
+            "User Subscription",
+            "\(remainingSubscriptionDuration) · \(account.userData.subscription.endDateFormatted)")
+          infoRow("Registration Date", account.userData.registrationDateFormatted)
+        }
+        .skeleton(enabled: account.userData.skeleton ?? false)
+
+        Section("Devices".localized) {
+          NavigationLink("Devices".localized) {
+            DevicesView(model: features.profile.makeDevicesModel())
+          }
+        }
+
+        Section {
+          Button {
+            showLogoutAlert = true
+          } label: {
+            HStack {
+              Text("Logout").foregroundStyle(model.isLoggingOut ? Color.KinoPub.subtitle : Color.red)
+              if model.isLoggingOut {
+                Spacer()
+                ProgressView()
+              }
+            }
+          }
+          .disabled(model.isLoggingOut)
+          .buttonStyle(.plain)
+        }
+      }
+      .formStyle(.grouped)
+      .scrollContentBackground(.hidden)
+      .frame(maxWidth: 760)
+    }
+    .kinoScreen("Profile".localized)
+    .onAppear { account.fetch(reportErrors: true) }
+  }
+
+  private var profileHeader: some View {
+    Section {
+      HStack(spacing: 16) {
+        CachedAsyncImage(url: account.avatarURL) { image in
+          image.resizable().aspectRatio(contentMode: .fill)
+        } placeholder: {
+          Image(systemName: "person.crop.circle.fill")
+            .resizable()
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(Color.secondary)
+        }
+        .frame(width: 72, height: 72)
+        .clipShape(Circle())
+
+        VStack(alignment: .leading, spacing: 4) {
+          Text(account.displayName)
+            .font(.title2.weight(.semibold))
+            .foregroundStyle(Color.KinoPub.text)
+          Text("@\(account.userData.username)")
+            .foregroundStyle(Color.KinoPub.subtitle)
+        }
+      }
+      .padding(.vertical, 8)
+    }
+    .skeleton(enabled: account.userData.skeleton ?? false)
+  }
+
   private var remainingSubscriptionDuration: String {
-    Swift.Duration.seconds(model.userData.subscription.remainingDays * 86_400).formatted(
+    Swift.Duration.seconds(account.userData.subscription.remainingDays * 86_400).formatted(
       .units(allowed: [.days], width: .wide))
   }
 
-  /// A leading-aligned label/value row. Avoids `LabeledContent`/`Form`'s macOS right-aligned label
-  /// gutter, which clips long labels off the left edge of the Profile sheet.
   private func infoRow(_ label: String, _ value: String) -> some View {
     HStack(alignment: .firstTextBaseline) {
       Text(label.localized).foregroundStyle(Color.KinoPub.subtitle)
@@ -151,87 +118,6 @@ struct ProfileView: View {
       Text(value)
         .foregroundStyle(Color.KinoPub.text)
         .multilineTextAlignment(.trailing)
-    }
-  }
-  
-  /// Links back to the project: who maintains it, where to report problems, and how to install.
-  private var aboutSection: some View {
-    Section(
-      header: Text("About".localized),
-      footer: Text("Community fork maintained by je09. Not affiliated with kino.pub.".localized)
-    ) {
-      linkRow(
-        "Source Code", systemImage: "chevron.left.forwardslash.chevron.right",
-        url: "https://github.com/je09/kinopub-mac-client")
-      linkRow(
-        "Report a Problem", systemImage: "exclamationmark.bubble",
-        url: "https://github.com/je09/kinopub-mac-client/issues/new")
-      linkRow(
-        "Install Guide & FAQ", systemImage: "book",
-        url: "https://github.com/je09/kinopub-mac-client/wiki")
-    }
-  }
-  
-  @ViewBuilder
-  private func linkRow(_ title: String, systemImage: String, url: String) -> some View {
-    if let link = URL(string: url) {
-      Link(destination: link) {
-        HStack {
-          Image(systemName: systemImage)
-            .foregroundStyle(Color.accentColor)
-            .frame(width: 24, alignment: .center)
-          Text(title.localized).foregroundStyle(Color.KinoPub.text)
-          Spacer()
-          Image(systemName: "arrow.up.right")
-            .font(.caption)
-            .foregroundStyle(Color.KinoPub.subtitle)
-        }
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-    }
-  }
-  
-  private var videoQualitySection: some View {
-    Section(
-      header: Text("Video Quality"),
-      footer: Text("Caps streaming quality. Auto lets the player adapt to your connection.".localized)
-    ) {
-      HStack {
-        Text("Maximum Quality".localized).foregroundStyle(Color.KinoPub.text)
-        Spacer()
-        Picker(
-          "",
-          selection: Binding(
-            get: { model.streamQuality },
-            set: { model.changeStreamQuality(to: $0) })
-        ) {
-          ForEach(StreamQuality.allCases) { quality in
-            Text(quality.title).tag(quality)
-          }
-        }
-        .labelsHidden()
-        .pickerStyle(MenuPickerStyle())
-      }
-    }
-  }
-  
-  private var languageSection: some View {
-    Section(header: Text("Language")) {
-      HStack {
-        Text("Select Language".localized).foregroundStyle(Color.KinoPub.text)
-        Spacer()
-        Picker("", selection: $model.selectedLanguage) {
-          ForEach(model.availableLanguages.keys.sorted(), id: \.self) { key in
-            Text(model.availableLanguages[key, default: key]).tag(key)
-          }
-        }
-        .labelsHidden()
-        .pickerStyle(MenuPickerStyle())
-        .onChange(of: model.selectedLanguage) { newLanguage in
-          model.changeLanguage(to: newLanguage)
-        }
-      }
     }
   }
 }
