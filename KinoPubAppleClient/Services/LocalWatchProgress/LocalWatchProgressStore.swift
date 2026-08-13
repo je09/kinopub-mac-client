@@ -21,7 +21,12 @@ public struct LocalWatchEntry: Codable, Identifiable {
   public var id: Int { item.id }
   
   /// Watch classification for this resume point — the single source of truth (fraction / finished).
-  public var watch: WatchProgress { WatchProgress(position: position, duration: duration) }
+  public var watch: WatchProgress {
+    WatchProgress(
+      position: position,
+      duration: duration,
+      kind: season != nil || episode != nil ? .episode : .movie)
+  }
   public var progress: Double? { watch.fraction }
   public var finished: Bool { watch.isFinished }
 }

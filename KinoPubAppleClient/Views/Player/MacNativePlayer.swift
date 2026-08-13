@@ -18,6 +18,7 @@ struct MacNativePlayer: NSViewRepresentable {
   let streamQuality: StreamQuality
   let maximumStreamResolution: Int?
   let showsQualityControl: Bool
+  let showsTrafficLights: Bool
   let notificationCenter: NotificationCenter
   let onQualityChange: (StreamQuality) -> Void
 
@@ -28,14 +29,17 @@ struct MacNativePlayer: NSViewRepresentable {
     let view = PlayerChromeView()
     view.useNotificationCenter(notificationCenter)
     view.setPlayerTitle(title)
-    view.controlsStyle = .floating
-    view.showsFullScreenToggleButton = true
+    // Apple TV-style controls are rendered by PlayerView. AVPlayerView remains the native video
+    // surface/PiP host but must not draw a second, differently shaped control set.
+    view.controlsStyle = .none
+    view.showsFullScreenToggleButton = false
     view.allowsPictureInPicturePlayback = true
     view.videoGravity = .resizeAspect
     view.focusRingType = .none
     view.player = player
     view.pictureInPictureDelegate = view
     view.observeChrome(for: player)
+    view.setTrafficLightsVisible(showsTrafficLights)
     view.configureQualityControl(
       selection: streamQuality,
       maximumResolution: maximumStreamResolution,
@@ -48,6 +52,7 @@ struct MacNativePlayer: NSViewRepresentable {
     if view.player !== player { view.player = player }
     view.setPlayerTitle(title)
     view.observeChrome(for: player)
+    view.setTrafficLightsVisible(showsTrafficLights)
     view.configureQualityControl(
       selection: streamQuality,
       maximumResolution: maximumStreamResolution,
@@ -91,6 +96,7 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
   private var qualityMenuRootItem: NSMenuItem?
   private var qualityMenuItems: [NSMenuItem] = []
   private var onQualityChange: ((StreamQuality) -> Void)?
+  private var trafficLightsVisible = true
 
   isolated deinit {
     hideWorkItem?.cancel()
@@ -110,9 +116,10 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
 
   func setPlayerTitle(_ title: String) {
     playerTitle = title
+    // PlayerView owns the visible title. Keep AppKit's title hidden for the entire player route.
     if let hostWindow {
-      hostWindow.title = title
-      hostWindow.titleVisibility = title.isEmpty ? .hidden : .visible
+      hostWindow.title = ""
+      hostWindow.titleVisibility = .hidden
     }
   }
 
@@ -438,6 +445,12 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
     self.displaySleepActivity = nil
   }
 
+  func setTrafficLightsVisible(_ visible: Bool) {
+    trafficLightsVisible = visible
+    guard let window = hostWindow else { return }
+    setTrafficLights(hidden: !visible, in: window)
+  }
+
   private func configureOverlayTitlebar() {
     guard let window = hostWindow else { return }
     if originalTitleVisibility == nil {
@@ -450,29 +463,20 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
         window.styleMask.insert(.fullSizeContentView)
       }
     }
-    window.title = playerTitle
-    window.titleVisibility = playerTitle.isEmpty ? .hidden : .visible
+    window.title = ""
+    window.titleVisibility = .hidden
     window.titlebarAppearsTransparent = true
+    window.toolbar?.isVisible = false
+    // Keep only the standard macOS window controls. Their visibility follows PlayerView's shared
+    // controlsVisible state; the title, toolbar/sidebar and native Back remain hidden throughout.
+    setTrafficLights(hidden: !trafficLightsVisible, in: window)
   }
 
-  private func showWindowChrome(scheduleHide: Bool = true) {
+  /// Custom Apple TV chrome owns playback controls. The title and toolbar stay hidden while the
+  /// standard traffic lights remain visible independently of the auto-hiding playback overlay.
+  private func showWindowChrome(scheduleHide _: Bool = true) {
     hideWorkItem?.cancel()
     configureOverlayTitlebar()
-    guard let window = hostWindow else { return }
-
-    chromeTransitionGeneration += 1
-    let generation = chromeTransitionGeneration
-    let wasHidden = window.toolbar?.isVisible == false
-    window.toolbar?.isVisible = originalToolbarVisibility ?? true
-    setTrafficLights(hidden: false, in: window)
-    if wasHidden {
-      animateTitlebar(in: window, showing: true, generation: generation)
-    } else {
-      titlebarContainer(in: window)?.layer?.removeAnimation(forKey: "playerChromeTransition")
-    }
-    if scheduleHide, observedPlayer?.rate ?? 0 > 0 {
-      scheduleChromeHide(after: isMouseInsidePlayer(in: window) ? 4.0 : 2.0)
-    }
   }
 
   private func scheduleChromeHide(after delay: TimeInterval = 2.0) {
@@ -485,8 +489,8 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
   private func hideWindowChrome(requiresActivePlayback: Bool = true) {
     if requiresActivePlayback, observedPlayer?.rate ?? 0 <= 0 { return }
     guard let window = hostWindow else { return }
-    chromeTransitionGeneration += 1
-    animateTitlebar(in: window, showing: false, generation: chromeTransitionGeneration)
+    window.toolbar?.isVisible = false
+    setTrafficLights(hidden: !trafficLightsVisible, in: window)
   }
 
   private func animateTitlebar(in window: NSWindow, showing: Bool, generation: Int) {

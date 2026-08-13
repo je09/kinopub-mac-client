@@ -60,7 +60,7 @@ public class Episode: Codable, Hashable, Identifiable {
 public extension Episode {
   /// Resume progress for this episode (single source of truth for "watched / in progress").
   var watchProgress: WatchProgress {
-    WatchProgress(position: Double(watching.time), duration: Double(duration))
+    WatchProgress(position: Double(watching.time), duration: Double(duration), kind: .episode)
   }
   /// "Finished" (watched to the credits) — so Continue offers the next episode, not this one's tail.
   var isWatchedToEnd: Bool { watchProgress.isFinished }

@@ -7,10 +7,23 @@ import KinoPubLogging
 import OSLog
 import SwiftUI
 
+struct PlayerMediaOption: Identifiable, Equatable {
+  let id: Int
+  let title: String
+}
+
 @MainActor
 final class PlayerManager: ObservableObject {
   @Published private(set) var playbackState: PlaybackState = .preparing
   @Published private(set) var isPlaying = false
+  @Published private(set) var currentTime: TimeInterval = 0
+  @Published private(set) var duration: TimeInterval = 0
+  @Published var volume: Float = 1 {
+    didSet { player.volume = volume }
+  }
+  @Published var isMuted = false {
+    didSet { player.isMuted = isMuted }
+  }
   private var continueTime: TimeInterval?
   @Published var playbackError: String?
   @Published private(set) var playbackErrorTitle = "Playback failed"
@@ -19,9 +32,14 @@ final class PlayerManager: ObservableObject {
   @Published private(set) var shouldReturnToContent = false
   @Published private(set) var streamQuality: StreamQuality
   @Published var threeDMode: ThreeDMode = .off
+  @Published private(set) var audioOptions: [PlayerMediaOption] = []
+  @Published private(set) var subtitleOptions: [PlayerMediaOption] = []
+  @Published private(set) var selectedAudioID: Int?
+  @Published private(set) var selectedSubtitleID: Int?
 
   var player: AVPlayer { playerController.player }
   var playerTitle: String { playItem.playerTitle }
+  var playerSubtitle: String? { playItem.playerSubtitle }
   var is3D: Bool {
     FeatureFlags.threeDEnabled && (playItem as? MediaItem)?.type.lowercased() == "3d"
   }
@@ -111,9 +129,50 @@ final class PlayerManager: ObservableObject {
   func startPlayback() async {
     didStop = false
     shouldReturnToContent = false
+    sourceTask?.cancel()
+    sourceTask = nil
     await prepareCurrentItem(autoplay: true)
     await fetchWatchMark()
     seekToContinueWatching()
+  }
+
+  func togglePlayback() {
+    isPlaying ? player.pause() : player.play()
+  }
+
+  func seek(by offset: TimeInterval) {
+    seek(to: currentTime + offset)
+  }
+
+  func seek(to seconds: TimeInterval) {
+    let upper = duration > 0 ? max(duration - 0.05, 0) : .greatestFiniteMagnitude
+    let target = min(max(seconds, 0), upper)
+    player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
+                toleranceBefore: .zero, toleranceAfter: .zero)
+    currentTime = target
+  }
+
+  func selectAudio(_ id: Int) {
+    guard let item = player.currentItem else { return }
+    Task {
+      guard let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
+            group.options.indices.contains(id)
+      else { return }
+      item.select(group.options[id], in: group)
+      selectedAudioID = id
+      await mediaPreferences.captureSelection(from: item, itemID: playItem.metadata.id)
+    }
+  }
+
+  func selectSubtitle(_ id: Int?) {
+    guard let item = player.currentItem else { return }
+    Task {
+      guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) else { return }
+      let option = id.flatMap { group.options.indices.contains($0) ? group.options[$0] : nil }
+      item.select(option, in: group)
+      selectedSubtitleID = id
+      await mediaPreferences.captureSelection(from: item, itemID: playItem.metadata.id)
+    }
   }
 
   func playNextEpisode() {
@@ -239,10 +298,14 @@ final class PlayerManager: ObservableObject {
       self?.saveWatchMark(time: time)
       Task { await self?.captureCurrentMediaSelection() }
     }
+    playerController.onPlaybackTime = { [weak self] current, duration in
+      guard let self else { return }
+      self.currentTime = current.isFinite ? max(current, 0) : 0
+      self.duration = duration.isFinite ? max(duration, 0) : 0
+    }
   }
 
   private func prepareCurrentItem(autoplay: Bool) async {
-    sourceTask?.cancel()
     await session.prepare()
     await publishCurrentState()
     let descriptor = sourceDescriptor
@@ -345,6 +408,31 @@ final class PlayerManager: ObservableObject {
     subtitleRestoreTask = await mediaPreferences.restorePreferredSubtitle(
       to: item,
       itemID: playItem.metadata.id)
+    await publishMediaOptions(for: item)
+  }
+
+  private func publishMediaOptions(for item: AVPlayerItem) async {
+    if let group = try? await item.asset.loadMediaSelectionGroup(for: .audible) {
+      audioOptions = group.options.enumerated().map {
+        PlayerMediaOption(id: $0.offset, title: $0.element.displayName)
+      }
+      selectedAudioID = item.currentMediaSelection.selectedMediaOption(in: group)
+        .flatMap { group.options.firstIndex(of: $0) }
+    } else {
+      audioOptions = []
+      selectedAudioID = nil
+    }
+
+    if let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) {
+      subtitleOptions = group.options.enumerated().map {
+        PlayerMediaOption(id: $0.offset, title: $0.element.displayName)
+      }
+      selectedSubtitleID = item.currentMediaSelection.selectedMediaOption(in: group)
+        .flatMap { group.options.firstIndex(of: $0) }
+    } else {
+      subtitleOptions = []
+      selectedSubtitleID = nil
+    }
   }
 
   private func updateStateAfterRateChange(_ rate: Float) async {
@@ -382,7 +470,11 @@ final class PlayerManager: ObservableObject {
     continueTime = nil
     seedContinueTime()
     updateEpisodeNavigation()
-    sourceTask = Task { [weak self] in await self?.prepareCurrentItem(autoplay: true) }
+    sourceTask?.cancel()
+    sourceTask = Task { [weak self] in
+      guard let self, !Task.isCancelled else { return }
+      await self.prepareCurrentItem(autoplay: true)
+    }
     return true
   }
 
