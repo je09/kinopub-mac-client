@@ -12,6 +12,8 @@ public enum AppleTVLayout {
   public static let heroMetadataWidth: CGFloat = 300
   public static let sidebarWidth: CGFloat = 220
   public static let sidebarRowHeight: CGFloat = 24
+  /// Reference-window column count. Wider windows may show more columns rather than leaving the
+  /// discovery grid pinned to the left half of the screen.
   public static let browseColumnCount = 5
   public static let sidebarSelection = Color(
     red: 42.0 / 255,
@@ -21,6 +23,6 @@ public enum AppleTVLayout {
   public static func browseColumnCount(availableWidth: CGFloat) -> Int {
     let contentWidth = max(0, availableWidth - contentInset * 2)
     let count = Int((contentWidth + shelfSpacing) / (posterWidth + shelfSpacing))
-    return min(browseColumnCount, max(1, count))
+    return max(1, count)
   }
 }
