@@ -45,9 +45,9 @@ struct KinoPubAppleClientApp: App {
   }
 
   var body: some Scene {
-    // A blank scene title falls back to the bundle name in AppKit. Use an invisible title so a
-    // navigation destination without its own title never displays the default “KinoPub” label.
-    WindowGroup("\u{200B}") {
+    // Give the native window a real identity for the Dock's window list and Window menu. Individual
+    // destinations still own the visible navigation title inside the content hierarchy.
+    WindowGroup("KinoPub") {
       RootView()
         .environment(\.featureFactories, dependencies.featureFactories)
         .environment(\.kinoImageLoader, dependencies.imageLoader)
