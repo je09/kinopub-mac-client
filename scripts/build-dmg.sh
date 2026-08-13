@@ -23,10 +23,8 @@ if [[ ! -d "${APP_PATH}" ]]; then
   exit 1
 fi
 
-MARKETING_VERSION="$(tr -d '[:space:]' < "${ROOT_DIR}/version.txt" 2>/dev/null || true)"
-MARKETING_VERSION="${MARKETING_VERSION:-1.0}"
-BUILD_NUMBER="${BUILD_NUMBER:-1}"
-DMG_PATH="${DIST_DIR}/${APP_NAME}-macOS-${MARKETING_VERSION}-${BUILD_NUMBER}.dmg"
+source "${ROOT_DIR}/scripts/git-version.sh"
+DMG_PATH="${DIST_DIR}/${APP_NAME}-macOS-${ARTIFACT_VERSION}-${BUILD_NUMBER}.dmg"
 
 mkdir -p "${DIST_DIR}"
 STAGE="$(mktemp -d)"
@@ -89,4 +87,4 @@ hdiutil create \
 echo ""
 echo "✅ Done"
 echo "   DMG:     ${DMG_PATH}"
-echo "   Version: ${MARKETING_VERSION} (${BUILD_NUMBER})"
+echo "   Version: ${MARKETING_VERSION} (${BUILD_NUMBER}, ${GIT_REVISION})"

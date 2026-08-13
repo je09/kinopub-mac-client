@@ -27,9 +27,9 @@ PRODUCTS_DIR="${BUILD_DIR}/Build/Products/${CONFIGURATION}"
 
 cd "${ROOT_DIR}"
 
-MARKETING_VERSION="$(tr -d '[:space:]' < "${ROOT_DIR}/version.txt" 2>/dev/null || true)"
-MARKETING_VERSION="${MARKETING_VERSION:-1.0}"
-BUILD_NUMBER="${BUILD_NUMBER:-1}"
+# Git is the build identity source: exact vX.Y.Z tag → release version; otherwise append g<hash>
+# to artifact names while keeping CFBundleShortVersionString numeric.
+source "${ROOT_DIR}/scripts/git-version.sh"
 
 echo "==> Cleaning previous macOS build"
 rm -rf "${BUILD_DIR}"
@@ -46,6 +46,7 @@ xcodebuild \
   KINO_APP_BUNDLE_IDENTIFIER="${BUNDLE_ID}" \
   MARKETING_VERSION="${MARKETING_VERSION}" \
   CURRENT_PROJECT_VERSION="${BUILD_NUMBER}" \
+  KinoPubGitRevision="${GIT_REVISION}" \
   CODE_SIGN_IDENTITY="-" \
   CODE_SIGNING_ALLOWED=YES \
   CODE_SIGNING_REQUIRED=NO \
@@ -59,7 +60,7 @@ if [[ ! -d "${APP_PATH}" ]]; then
   exit 1
 fi
 
-ZIP_PATH="${DIST_DIR}/${APP_NAME}-macOS-${MARKETING_VERSION}-${BUILD_NUMBER}.zip"
+ZIP_PATH="${DIST_DIR}/${APP_NAME}-macOS-${ARTIFACT_VERSION}-${BUILD_NUMBER}.zip"
 echo "==> Zipping (ditto, preserves bundle + signature)"
 rm -f "${ZIP_PATH}"
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "${APP_PATH}" "${ZIP_PATH}"
@@ -69,4 +70,4 @@ echo "✅ Done"
 echo "   App:        ${APP_PATH}"
 echo "   Zip:        ${ZIP_PATH}"
 echo "   Bundle ID:  ${BUNDLE_ID}"
-echo "   Version:    ${MARKETING_VERSION} (${BUILD_NUMBER})"
+echo "   Version:    ${MARKETING_VERSION} (${BUILD_NUMBER}, ${GIT_REVISION})"

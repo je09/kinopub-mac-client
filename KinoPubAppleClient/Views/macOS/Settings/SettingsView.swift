@@ -201,7 +201,7 @@ struct SettingsView: View {
       Section {
         LabeledContent(
           "App version".localized,
-          value: "\(Bundle.main.appVersionLong) (\(Bundle.main.appBuild))")
+          value: appVersionDescription)
       }
 
       Section {
@@ -219,6 +219,11 @@ struct SettingsView: View {
       }
     }
     .formStyle(.grouped)
+  }
+
+  private var appVersionDescription: String {
+    let base = "\(Bundle.main.appVersionLong) (\(Bundle.main.appBuild))"
+    return Bundle.main.gitRevision.map { "\(base) · \($0)" } ?? base
   }
 
   @ViewBuilder

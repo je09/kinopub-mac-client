@@ -10,5 +10,7 @@
 	<string>cgg3gtifu46urtfp2zp1nqtba0k2ezxh</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
+	<key>KinoPubGitRevision</key>
+	<string>$(KinoPubGitRevision)</string>
 </dict>
 </plist>

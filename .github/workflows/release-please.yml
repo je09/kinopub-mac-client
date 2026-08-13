@@ -1,8 +1,7 @@
 name: Release Please
 
-# Conventional-commit driven SemVer. On every push to main, opens/updates a "release PR" that bumps
-# version.txt + CHANGELOG.md. Merging that PR creates the tag vX.Y.Z and the GitHub Release, which in
-# turn triggers the Release workflow to build and attach the macOS artifacts.
+# Conventional-commit driven SemVer. On every push to main, opens/updates a release PR and
+# CHANGELOG. The resulting vX.Y.Z Git tag is the build's sole release-version source.
 on:
   push:
     branches: [ main ]

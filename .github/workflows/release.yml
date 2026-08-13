@@ -21,11 +21,19 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
-
       - name: Resolve tag
         id: tag
         run: echo "tag=${{ github.event.inputs.tag || github.ref_name }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Verify tagged source
+        run: |
+          test "$(git tag --points-at HEAD --list '${{ steps.tag.outputs.tag }}')" = "${{ steps.tag.outputs.tag }}"
+          echo "Building $(git describe --tags --always) at $(git rev-parse --short=8 HEAD)"
 
       - name: Select pinned Xcode 26.6
         run: |
@@ -35,13 +43,9 @@ jobs:
           xcodebuild -version
 
       - name: Build macOS app (ad-hoc signed)
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
         run: ./scripts/build-macos.sh
 
       - name: Package DMG
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
         run: ./scripts/build-dmg.sh
 
       - name: Upload macOS artifacts
