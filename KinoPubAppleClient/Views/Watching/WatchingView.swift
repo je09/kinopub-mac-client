@@ -49,16 +49,14 @@ struct WatchingView: View {
     .handleError(state: $errorHandler.state)
     .onAppear { model.refreshOnAppear() }
     .toolbar {
-      if model.tab == .newEpisodes {
-        ToolbarItem(placement: .primaryAction) {
-          Button {
-            Task { await model.refresh() }
-          } label: {
-            Image(systemName: "arrow.clockwise")
-          }
-          .help("Refresh".localized)
-          .accessibilityLabel("Refresh".localized)
+      ToolbarItem(placement: .primaryAction) {
+        Button {
+          Task { await model.refresh() }
+        } label: {
+          Image(systemName: "arrow.clockwise")
         }
+        .help("Refresh".localized)
+        .accessibilityLabel("Refresh".localized)
       }
     }
   }
