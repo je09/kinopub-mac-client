@@ -86,9 +86,12 @@ final class LibraryViewState: ObservableObject {
     downloadManager.$activeDownloads
       .receive(on: DispatchQueue.main)
       .sink { [weak self] _ in
-        guard let self else { return }
-        self.rebuildDownloadedIndex()
-        self.objectWillChange.send()
+        Task { @MainActor in
+          await Task.yield()
+          guard let self else { return }
+          self.rebuildDownloadedIndex()
+          self.objectWillChange.send()
+        }
       }
       .store(in: &cancellables)
   }

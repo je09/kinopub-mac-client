@@ -628,7 +628,7 @@ private actor ScriptedUserActionsService: UserActionsService {
     }
   }
 
-  func toggleBookmark(itemId: Int, folderId: Int) async throws {
+  func setBookmark(itemId: Int, folderId: Int, isOn: Bool) async throws {
     submissions += 1
     recordedCalls.append(.bookmark(itemId: itemId, folderId: folderId))
     let cancelAfterCommit: Bool
@@ -638,7 +638,7 @@ private actor ScriptedUserActionsService: UserActionsService {
       cancelAfterCommit = false
     }
     try await gate()
-    serverBookmarks["\(itemId):\(folderId)"] = !(serverBookmarks["\(itemId):\(folderId)"] ?? false)
+    serverBookmarks["\(itemId):\(folderId)"] = isOn
     if cancelAfterCommit { throw CancellationError() }
   }
 
@@ -671,4 +671,5 @@ private actor ScriptedUserActionsService: UserActionsService {
     throw TestError.boom
   }
   func clearHistory(forItem id: Int) async throws {}
+  func clearHistory(forMedia id: Int) async throws {}
 }

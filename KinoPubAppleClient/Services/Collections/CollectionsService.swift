@@ -10,7 +10,7 @@ import KinoPubBackend
 
 protocol CollectionsService {
   func fetchCollections(page: Int?, sort: String?) async throws -> CollectionsData
-  func fetchCollection(id: Int) async throws -> (Collection, [MediaItem])
+  func fetchCollection(id: Int, page: Int?) async throws -> CollectionItemsData
 }
 
 
@@ -20,8 +20,8 @@ struct CollectionsServiceMock: CollectionsService {
     return .mock(data: [])
   }
   
-  func fetchCollection(id: Int) async throws -> (Collection, [MediaItem]) {
-    return (Collection.mock(id: id), [])
+  func fetchCollection(id: Int, page: Int?) async throws -> CollectionItemsData {
+    .mock(collection: Collection.mock(id: id))
   }
   
 }

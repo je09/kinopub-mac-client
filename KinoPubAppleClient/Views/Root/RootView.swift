@@ -33,6 +33,10 @@ private struct SectionEmbeddedKey: EnvironmentKey {
   static let defaultValue = false
 }
 
+private struct LibraryViewStateKey: EnvironmentKey {
+  static let defaultValue: LibraryViewState? = nil
+}
+
 /// The active hero visual, rendered behind the entire split view so poster or trailer continues
 /// beneath the translucent sidebar instead of starting at the column divider.
 struct WindowHeroMedia: Equatable {
@@ -61,6 +65,7 @@ struct WindowHeroOffsetPreferenceKey: PreferenceKey {
 }
 
 enum WindowHeroPolicy {
+  static let homeHeight: CGFloat = 620
   static let titlebarClearance: CGFloat = 80
 
   static func isVisible(minY: CGFloat, height: CGFloat) -> Bool {
@@ -72,6 +77,13 @@ extension EnvironmentValues {
   var sectionEmbedded: Bool {
     get { self[SectionEmbeddedKey.self] }
     set { self[SectionEmbeddedKey.self] = newValue }
+  }
+
+  /// Optional projection for leaf status badges. Unlike `@EnvironmentObject`, a temporarily
+  /// detached context-menu/transition subtree degrades gracefully instead of terminating the app.
+  var libraryViewState: LibraryViewState? {
+    get { self[LibraryViewStateKey.self] }
+    set { self[LibraryViewStateKey.self] = newValue }
   }
 }
 
@@ -94,6 +106,7 @@ extension View {
         \.kinoRemoteVideoPlaybackEnabled,
         dependencies.remoteVideoPlaybackEnabled)
       .environment(\.appNotificationCenter, dependencies.notificationCenter)
+      .environment(\.libraryViewState, dependencies.libraryState)
       .environmentObject(dependencies.libraryState)
   }
 }

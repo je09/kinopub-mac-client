@@ -100,7 +100,7 @@ actor ControlledUserActionsService: UserActionsService {
   
   func toggleWatching(id: Int, video: Int?, season: Int?) async throws {}
   func toggleWatchlist(id: Int) async throws {}
-  func toggleBookmark(itemId: Int, folderId: Int) async throws {}
+  func setBookmark(itemId: Int, folderId: Int, isOn: Bool) async throws {}
   func fetchBookmarks() async throws -> [Bookmark] { [] }
   func createBookmarkFolder(title: String) async throws -> Int { 1 }
   func removeBookmarkFolder(id: Int) async throws {}
@@ -108,6 +108,7 @@ actor ControlledUserActionsService: UserActionsService {
   func fetchWatchMark(id: Int, video: Int?, season: Int?) async throws -> WatchData { throw PlayerTestError.notImplemented }
   func vote(id: Int, like: Int) async throws -> VoteData { throw PlayerTestError.notImplemented }
   func clearHistory(forItem id: Int) async throws {}
+  func clearHistory(forMedia id: Int) async throws {}
 }
 
 private enum PlayerTestError: Error {

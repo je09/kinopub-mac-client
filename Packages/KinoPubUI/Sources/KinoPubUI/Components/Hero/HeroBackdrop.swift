@@ -2,8 +2,8 @@
 //  HeroBackdrop.swift
 //
 //
-//  Apple TV-style cinematic hero header: full-bleed backdrop with a frosted/gradient
-//  fade into the background and an overlay slot for title / metadata / actions.
+//  Shared cinematic hero header for Home and media detail screens: full-bleed artwork,
+//  adaptive text scrims, optional video, and native split-view background extension.
 //
 
 import SwiftUI
@@ -40,16 +40,88 @@ public extension EnvironmentValues {
   }
 }
 
+public enum HeroBackdropStyle: Sendable, Equatable {
+  case standard
+  case splitView
+
+  public var usesNativeBackgroundExtension: Bool {
+#if compiler(>=6.2)
+    if case .splitView = self, #available(macOS 26.0, *) { return true }
+#endif
+    return false
+  }
+}
+
+public enum HeroBackdropTreatment: Sendable {
+  case standard
+  case strong
+}
+
+public struct HeroBackdropScrim: View {
+  private let treatment: HeroBackdropTreatment
+  private let heroHeight: CGFloat
+  private let fillsAvailableHeight: Bool
+
+  public init(
+    _ treatment: HeroBackdropTreatment,
+    heroHeight: CGFloat,
+    fillsAvailableHeight: Bool = false
+  ) {
+    self.treatment = treatment
+    self.heroHeight = heroHeight
+    self.fillsAvailableHeight = fillsAvailableHeight
+  }
+
+  public var body: some View {
+    GeometryReader { proxy in
+      switch treatment {
+      case .standard:
+        standardScrim
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+      case .strong:
+        strongScrim
+          .frame(
+            width: proxy.size.width,
+            height: fillsAvailableHeight ? proxy.size.height : heroHeight)
+      }
+    }
+    .allowsHitTesting(false)
+  }
+
+  private var standardScrim: some View {
+    LinearGradient(stops: [
+      .init(color: .clear, location: 0),
+      .init(color: .black.opacity(0.22), location: 0.42),
+      .init(color: .black.opacity(0.82), location: 1),
+    ], startPoint: .top, endPoint: .bottom)
+      .frame(height: min(heroHeight * 0.76, 420))
+  }
+
+  private var strongScrim: some View {
+    ZStack {
+      LinearGradient(stops: [
+        .init(color: .black.opacity(0.48), location: 0),
+        .init(color: .black.opacity(0.52), location: 0.58),
+        .init(color: .black.opacity(0.88), location: 1),
+      ], startPoint: .top, endPoint: .bottom)
+      LinearGradient(stops: [
+        .init(color: .black.opacity(0.28), location: 0),
+        .init(color: .black.opacity(0.12), location: 0.62),
+        .init(color: .clear, location: 1),
+      ], startPoint: .leading, endPoint: .trailing)
+    }
+  }
+}
+
 public struct HeroBackdrop<Overlay: View>: View {
 
   private let imageURLs: [String]
   private let videoURL: String?
   private let height: CGFloat
-  private let tallBlur: Bool
-  private let blurReduction: CGFloat
   private let leadingScrim: Bool
   private let bottomScrim: Bool
   private let transparentBase: Bool
+  private let extendsBackground: Bool
   private let overlay: Overlay
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -64,19 +136,17 @@ public struct HeroBackdrop<Overlay: View>: View {
   public init(imageURL: String?,
               videoURL: String? = nil,
               height: CGFloat = 460,
-              tallBlur: Bool = false,
-              blurReduction: CGFloat = 0,
               leadingScrim: Bool = false,
               bottomScrim: Bool = true,
-              transparentBase: Bool = false,
+              style: HeroBackdropStyle = .standard,
+              transparentBase: Bool? = nil,
               @ViewBuilder overlay: () -> Overlay) {
     self.init(imageURLs: imageURL.map { [$0] } ?? [],
               videoURL: videoURL,
               height: height,
-              tallBlur: tallBlur,
-              blurReduction: blurReduction,
               leadingScrim: leadingScrim,
               bottomScrim: bottomScrim,
+              style: style,
               transparentBase: transparentBase,
               overlay: overlay)
   }
@@ -85,27 +155,40 @@ public struct HeroBackdrop<Overlay: View>: View {
   public init(imageURLs: [String],
               videoURL: String? = nil,
               height: CGFloat = 460,
-              tallBlur: Bool = false,
-              blurReduction: CGFloat = 0,
               leadingScrim: Bool = false,
               bottomScrim: Bool = true,
-              transparentBase: Bool = false,
+              style: HeroBackdropStyle = .standard,
+              transparentBase: Bool? = nil,
               @ViewBuilder overlay: () -> Overlay) {
     var seen = Set<String>()
     self.imageURLs = imageURLs.filter { !$0.isEmpty && seen.insert($0).inserted }
     self.videoURL = videoURL.flatMap { $0.isEmpty ? nil : $0 }
     self.height = height
-    self.tallBlur = tallBlur
-    self.blurReduction = blurReduction
     self.leadingScrim = leadingScrim
     self.bottomScrim = bottomScrim
-    self.transparentBase = transparentBase
+    self.extendsBackground = style.usesNativeBackgroundExtension
+    self.transparentBase = transparentBase ?? (style == .splitView && !self.extendsBackground)
     self.overlay = overlay()
   }
 
   public var body: some View {
     // A base view pinned to the available width keeps every layer (artwork, scrims,
     // and the bottom-leading overlay) anchored to the screen.
+    extendedBackgroundStage
+      .overlay(alignment: .topTrailing) {
+        if !transparentBase { carouselControls }
+      }
+      .overlay(alignment: .bottomLeading) {
+        overlay
+          .padding(.horizontal, 36)
+          .padding(.bottom, 16)
+      }
+      .frame(height: height)
+      .allowsHitTesting(true)
+      .task(id: imageURLs) { await runCarousel() }
+  }
+
+  private var backgroundStage: some View {
     (transparentBase ? Color.clear : Color.KinoPub.background)
       .frame(maxWidth: .infinity)
       .frame(height: height)
@@ -120,58 +203,34 @@ public struct HeroBackdrop<Overlay: View>: View {
         }
       }
       .overlay {
-        if leadingScrim { leadingTextScrim }
+        if leadingScrim {
+          HeroBackdropScrim(.strong, heroHeight: height)
+        }
       }
-      .overlay(alignment: .bottom) {
-        // Keep this in the scrolling hero even when its media is rendered at window level. It
-        // follows the title during scrolling/rubber-banding, so the text never outruns its scrim.
-        if bottomScrim { textLegibilityGradient }
+      .overlay {
+        // Compose artwork and fade first, then extend the finished hero beneath system controls.
+        if bottomScrim {
+          HeroBackdropScrim(.standard, heroHeight: height)
+        }
       }
-      .overlay(alignment: .topTrailing) {
-        if !transparentBase { carouselControls }
-      }
-      .overlay(alignment: .bottomLeading) {
-        overlay
-          .padding(.horizontal, 36)
-          .padding(.bottom, 16)
-      }
-      .frame(height: height)
+      // Clip the source artwork before extending it. Clipping after backgroundExtensionEffect()
+      // would cut the generated leading copy off at NavigationSplitView's detail-column boundary.
       .clipped()
-      .allowsHitTesting(true)
-      .task(id: imageURLs) { await runCarousel() }
   }
 
-  /// Detail heroes can contain several lines of text reaching well above the normal bottom fade.
-  /// Keep a dark baseline across the full stage, then strengthen it behind the leading content.
-  /// This also works when the artwork itself is rendered at the window level (`transparentBase`).
-  private var leadingTextScrim: some View {
-    ZStack {
-      LinearGradient(stops: [
-        .init(color: .black.opacity(0.48), location: 0),
-        .init(color: .black.opacity(0.52), location: 0.58),
-        .init(color: .black.opacity(0.88), location: 1)
-      ], startPoint: .top, endPoint: .bottom)
-
-      LinearGradient(stops: [
-        .init(color: .black.opacity(0.28), location: 0),
-        .init(color: .black.opacity(0.12), location: 0.62),
-        .init(color: .clear, location: 1)
-      ], startPoint: .leading, endPoint: .trailing)
+  @ViewBuilder
+  private var extendedBackgroundStage: some View {
+#if compiler(>=6.2)
+    if #available(macOS 26.0, iOS 26.0, tvOS 26.0, *) {
+      backgroundStage
+        .compositingGroup()
+        .backgroundExtensionEffect(isEnabled: extendsBackground)
+    } else {
+      backgroundStage
     }
-    .allowsHitTesting(false)
-  }
-
-  /// A full-width vertical scrim—not a text-sized pill—keeps every hero overlay readable over
-  /// bright artwork while preserving the unobscured upper image.
-  private var textLegibilityGradient: some View {
-    LinearGradient(stops: [
-      .init(color: .clear, location: 0),
-      .init(color: .black.opacity(0.22), location: 0.42),
-      .init(color: .black.opacity(0.82), location: 1)
-    ], startPoint: .top, endPoint: .bottom)
-      .frame(maxWidth: .infinity)
-      .frame(height: min(height * 0.76, 420))
-      .allowsHitTesting(false)
+#else
+    backgroundStage
+#endif
   }
 
   private var playableVideoURL: URL? {

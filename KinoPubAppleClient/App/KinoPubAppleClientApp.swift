@@ -62,6 +62,7 @@ struct KinoPubAppleClientApp: App {
         .environmentObject(networkMonitor)
         .environmentObject(appearanceSettings)
         .environmentObject(sectionVisibility)
+        .environment(\.libraryViewState, dependencies.libraryState)
         .environmentObject(dependencies.libraryState)
         .onAppear { windowSettings.updateWindowLevel() }
         // Register this device's name once authorized, so it isn't listed as "unknown".

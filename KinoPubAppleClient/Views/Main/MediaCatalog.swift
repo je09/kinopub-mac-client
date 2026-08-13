@@ -161,17 +161,14 @@ class MediaCatalog: ObservableObject {
     }
   }
   
-  @MainActor
-  func refresh() {
+  func refresh() async {
     loadGeneration &+= 1
     pagesInFlight.removeAll()
     items = MediaItem.skeletonMock()
     pagination = nil
     errorHandler.reset()
-    Task {
-      Logger.app.debug("refetch items")
-      await fetchItems(fillBurst: 0, forceRefresh: true)
-    }
+    Logger.app.debug("refetch items")
+    await fetchItems(fillBurst: 0, forceRefresh: true)
   }
   
   @MainActor
@@ -180,14 +177,14 @@ class MediaCatalog: ObservableObject {
     activeFilter = filter
     contentType = filter.contentType
     // A content-type change is already observed by `subscribe()`; otherwise trigger the reload here.
-    if !typeChanged { refresh() }
+    if !typeChanged { Task { await refresh() } }
   }
   
   @MainActor
   func clearFilter() {
     guard activeFilter != nil else { return }
     activeFilter = nil
-    refresh()
+    Task { await refresh() }
   }
   
   private func subscribe() {
@@ -195,7 +192,7 @@ class MediaCatalog: ObservableObject {
       .dropFirst()
       .removeDuplicates()
       .sink { [weak self] _ in
-        self?.refresh()
+        Task { await self?.refresh() }
       }.store(in: &bag)
     
     $sort
@@ -203,7 +200,7 @@ class MediaCatalog: ObservableObject {
       .removeDuplicates()
       .sink { [weak self] _ in
         // Sort combines with the active filter (unlike the old shortcut, which cleared it).
-        self?.refresh()
+        Task { await self?.refresh() }
       }.store(in: &bag)
     
     $query
@@ -211,8 +208,7 @@ class MediaCatalog: ObservableObject {
       .removeDuplicates()
       .debounce(for: .seconds(0.5), scheduler: DispatchQueue.main)
       .sink { [weak self] _ in
-        self?.items = MediaItem.skeletonMock()
-        self?.refresh()
+        Task { await self?.refresh() }
       }.store(in: &bag)
   }
   
@@ -221,7 +217,7 @@ class MediaCatalog: ObservableObject {
       .first()
       .removeDuplicates()
       .sink { [weak self] _ in
-        self?.refresh()
+        Task { await self?.refresh() }
       }.store(in: &bag)
   }
   

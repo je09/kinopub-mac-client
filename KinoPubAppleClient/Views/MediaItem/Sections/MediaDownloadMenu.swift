@@ -14,9 +14,13 @@ import KinoPubUI
 /// choices, plus the "download whole season" shortcut.
 struct MediaDownloadMenu: View {
   @ObservedObject var model: MediaItemModel
-  @EnvironmentObject private var libraryState: LibraryViewState
+  @Environment(\.libraryViewState) private var libraryState
 
   private var mediaItem: MediaItem { model.mediaItem }
+
+  private func downloadStatus(video: Int?, season: Int?) -> LibraryViewState.DownloadStatus {
+    libraryState?.downloadStatus(itemId: mediaItem.id, video: video, season: season) ?? .none
+  }
 
   @ViewBuilder
   var body: some View {
@@ -30,7 +34,7 @@ struct MediaDownloadMenu: View {
         }
       }
     } else {
-      switch libraryState.downloadStatus(itemId: mediaItem.id, video: nil, season: nil) {
+      switch downloadStatus(video: nil, season: nil) {
       case .downloaded:
         Button {
         } label: {
@@ -54,7 +58,7 @@ struct MediaDownloadMenu: View {
   @ViewBuilder
   private func episodeDownloadSubmenu(_ episode: Episode, in season: Season) -> some View {
     let title = episodeMenuTitle(episode, in: season)
-    switch libraryState.downloadStatus(itemId: mediaItem.id, video: episode.number, season: season.number) {
+    switch downloadStatus(video: episode.number, season: season.number) {
     case .downloaded:
       Button {
       } label: {
@@ -125,7 +129,7 @@ struct MediaDownloadMenu: View {
   /// show a disabled status row instead of the quality picker, so it can't be queued twice.
   @ViewBuilder
   private func episodeDownloadMenu(_ episode: Episode, in season: Season) -> some View {
-    switch libraryState.downloadStatus(itemId: mediaItem.id, video: episode.number, season: season.number) {
+    switch downloadStatus(video: episode.number, season: season.number) {
     case .downloaded:
       Button {
       } label: {

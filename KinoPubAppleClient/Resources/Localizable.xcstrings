@@ -30,7 +30,6 @@
 
     },
     "·" : {
-
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -441,7 +440,6 @@
       }
     },
     "3D mode" : {
-
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7617,7 +7615,6 @@
       }
     },
     "Device code" : {
-
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16373,7 +16370,6 @@
       }
     },
     "More actions" : {
-
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16928,40 +16924,6 @@
         }
       }
     },
-    "Negative review" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Negative review"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отрицательная рецензия"
-          }
-        }
-      }
-    },
-    "Neutral review" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neutral review"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нейтральная рецензия"
-          }
-        }
-      }
-    },
     "My series" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -17268,6 +17230,23 @@
         }
       }
     },
+    "Negative review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative review"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отрицательная рецензия"
+          }
+        }
+      }
+    },
     "Neural" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -17365,6 +17344,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Neyrotarmoq"
+          }
+        }
+      }
+    },
+    "Neutral review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neutral review"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нейтральная рецензия"
           }
         }
       }
@@ -18111,23 +18107,6 @@
         }
       }
     },
-    "No results" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No results"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нет результатов"
-          }
-        }
-      }
-    },
     "Next featured item" : {
 
     },
@@ -18750,6 +18729,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Dastur haqida maʼlumot yoʻq"
+          }
+        }
+      }
+    },
+    "No results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No results"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет результатов"
           }
         }
       }
@@ -19697,7 +19693,6 @@
       }
     },
     "Open Activation Page" : {
-
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19714,7 +19709,6 @@
       }
     },
     "Open the activation page, sign in to kino.pub, and enter this code." : {
-
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20176,23 +20170,6 @@
     },
     "Play preview" : {
       "extractionState" : "manual"
-    },
-    "Positive review" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Positive review"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Положительная рецензия"
-          }
-        }
-      }
     },
     "Playback failed" : {
       "extractionState" : "stale",
@@ -20729,6 +20706,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Portugal tili"
+          }
+        }
+      }
+    },
+    "Positive review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Positive review"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Положительная рецензия"
           }
         }
       }
@@ -22706,7 +22700,6 @@
       }
     },
     "Requesting a device code…" : {
-
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -30669,6 +30662,7 @@
       }
     },
     "ЕЩЕ" : {
+      "extractionState" : "stale",
       "localizations" : {
         "az" : {
           "stringUnit" : {
@@ -30757,6 +30751,7 @@
       }
     },
     "Свернуть" : {
+      "extractionState" : "stale",
       "localizations" : {
         "az" : {
           "stringUnit" : {

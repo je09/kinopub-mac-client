@@ -31,4 +31,16 @@ public enum KinoPubButtonColor: Equatable {
       return Color.KinoPub.accentBlue
     }
   }
+
+  /// Foreground chosen for WCAG AA contrast in both appearances.
+  public var foregroundColor: Color {
+    switch self {
+    case .green, .red:
+      return .black
+    case .gray:
+      return .primary
+    case .blue:
+      return .white
+    }
+  }
 }

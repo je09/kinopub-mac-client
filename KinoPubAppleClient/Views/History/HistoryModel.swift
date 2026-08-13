@@ -23,6 +23,7 @@ class HistoryModel: ObservableObject {
   private var bag = Set<AnyCancellable>()
   private var loadGeneration = 0
   private var pagesInFlight = Set<String>()
+  private var isSchedulingNextPage = false
   
   @Published public var items: [MediaItem] = MediaItem.skeletonMock()
   @Published public var historyItems: [HistoryItem] = []
@@ -128,32 +129,44 @@ class HistoryModel: ObservableObject {
       return
     }
     
-    if self.items.last == item, pagination.current < pagination.total {
+    if items.last == item, pagination.current < pagination.total, !isSchedulingNextPage {
+      isSchedulingNextPage = true
       Logger.app.debug("load more history after item: \(item.id)")
       Task {
         await fetchItems()
+        isSchedulingNextPage = false
       }
     }
   }
   
-  /// Remove a title from watch history (kinoapi `clear-for-media`), optimistically dropping it from
-  /// the list and re-syncing on failure.
+  /// Removes the exact history entry when the API provides its media id; older payloads fall back
+  /// to clearing the whole title. This keeps other watched episodes from disappearing unexpectedly.
   func removeFromHistory(_ historyItem: HistoryItem) {
+    let previousHistory = historyItems
+    let previousItems = items
     let itemId = historyItem.item.id
-    historyItems.removeAll { $0.item.id == itemId }
-    items.removeAll { $0.id == itemId }
-    // Also drop any locally-tracked progress so the title disappears from Continue Watching too.
-    localProgressStore.clear(id: itemId)
+    if historyItem.media?.id != nil {
+      historyItems.removeAll { $0.uniqueID == historyItem.uniqueID }
+      if !historyItems.contains(where: { $0.item.id == itemId }) {
+        items.removeAll { $0.id == itemId }
+      }
+    } else {
+      historyItems.removeAll { $0.item.id == itemId }
+      items.removeAll { $0.id == itemId }
+      localProgressStore.clear(id: itemId)
+    }
     Task {
       do {
-        // `clear-for-item` takes the ITEM id (the whole title). The old `clear-for-media` call passed
-        // the item id to an endpoint that expects a media id, so it silently cleared nothing and the
-        // entry came back on refresh.
-        try await actionsService.clearHistory(forItem: itemId)
+        if let mediaId = historyItem.media?.id {
+          try await actionsService.clearHistory(forMedia: mediaId)
+        } else {
+          try await actionsService.clearHistory(forItem: itemId)
+        }
         toastMessage = .info("Removed from history".localized)
       } catch {
+        historyItems = previousHistory
+        items = previousItems
         Logger.app.debug("clear history error: \(error)")
-        await refresh()
         errorHandler.setError(error)
       }
     }
@@ -163,6 +176,7 @@ class HistoryModel: ObservableObject {
   func refresh() async {
     loadGeneration &+= 1
     pagesInFlight.removeAll()
+    isSchedulingNextPage = false
     items = MediaItem.skeletonMock()
     historyItems = []
     pagination = nil

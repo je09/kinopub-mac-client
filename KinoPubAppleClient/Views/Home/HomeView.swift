@@ -16,6 +16,7 @@ struct HomeView: View {
   @StateObject private var model: HomeModel
   @EnvironmentObject private var visibility: SectionVisibilityStore
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.windowHeroScrollBinding) private var windowHeroScrollBinding
   @State private var featuredIndex = 0
   @State private var heroHovered = false
   @State private var trailerReadyItemID: Int?
@@ -51,9 +52,12 @@ struct HomeView: View {
           .background(Color.KinoPub.background)
         }
       }
+      .windowHeroScrollTracking(updateHeroOffset)
       .coordinateSpace(name: "home-hero-scroll")
+      // Geometry preferences are the macOS 14 fallback. On macOS 15+ scroll geometry supplies a
+      // reliable offset even when this view is hosted inside NavigationSplitView's detail column.
       .onPreferenceChange(WindowHeroOffsetPreferenceKey.self) { minY in
-        heroIsVisible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
+        if #unavailable(macOS 15.0) { updateHeroOffset(minY) }
       }
       .background(Color.clear)
       .accessibilityIdentifier(AccessibilityID.homeScreen)
@@ -75,7 +79,7 @@ struct HomeView: View {
       // looking up the localization catalog's empty-string key.
       .navigationTitle(Text(verbatim: "\u{200B}"))
       // The native macOS toolbar owns the titlebar material.
-      .heroNavBar()
+      .heroScreenChrome()
       .routeDestinations()
       .handleError(state: $errorHandler.state)
       .preference(key: WindowHeroMediaPreferenceKey.self, value: windowBackdropMedia)
@@ -83,7 +87,11 @@ struct HomeView: View {
   }
   
   // Apple TV devotes roughly three quarters of its standard window to the feature stage.
-  private var heroHeight: CGFloat { 620 }
+  private var heroHeight: CGFloat { WindowHeroPolicy.homeHeight }
+
+  private var usesNativeBackgroundExtension: Bool {
+    HeroBackdropStyle.splitView.usesNativeBackgroundExtension
+  }
   
   @ViewBuilder
   private var heroSection: some View {
@@ -91,7 +99,6 @@ struct HomeView: View {
       HeroBackdrop(
         imageURL: nil,
         height: heroHeight,
-        blurReduction: heroHeight,
         transparentBase: true
       ) { EmptyView() }
         .accessibilityIdentifier(AccessibilityID.homeLoading)
@@ -133,6 +140,15 @@ struct HomeView: View {
     }
   }
   
+  private func updateHeroOffset(_ minY: CGFloat) {
+    let visible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
+    Task { @MainActor in
+      await Task.yield()
+      windowHeroScrollBinding?.wrappedValue = minY
+      if visible != heroIsVisible { heroIsVisible = visible }
+    }
+  }
+
   private var currentFeaturedItem: MediaItem? {
     guard model.featured.indices.contains(featuredIndex) else { return model.featured.first }
     return model.featured[featuredIndex]
@@ -146,7 +162,7 @@ struct HomeView: View {
   /// Publish poster and trailer together so the window can preload video behind the poster. The
   /// poster remains fully visible for three seconds and until the trailer reports a renderable frame.
   private var windowBackdropMedia: WindowHeroMedia? {
-    guard heroIsVisible, let item = currentFeaturedItem else { return nil }
+    guard !usesNativeBackgroundExtension, heroIsVisible, let item = currentFeaturedItem else { return nil }
     let trailerURL = item.trailer?.url
     let trailer = (!reduceMotion && !(trailerURL?.isEmpty ?? true)) ? trailerURL : nil
     return WindowHeroMedia(
@@ -211,8 +227,7 @@ struct HomeView: View {
       imageURL: hero.posters.wide ?? hero.posters.big,
       videoURL: hero.trailer?.url,
       height: heroHeight,
-      blurReduction: heroHeight,
-      transparentBase: true
+      style: .splitView
     ) {
       VStack(alignment: .leading, spacing: 10) {
         Text(hero.localizedTitle)
@@ -317,6 +332,7 @@ struct HomeView: View {
           .overlay(alignment: .topTrailing) { MediaCardStatusBadge(item: item) }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(item.localizedTitle)
       }
     }
   }

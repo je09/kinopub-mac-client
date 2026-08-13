@@ -97,7 +97,7 @@ struct BookmarkView: View {
         },
         navigationLinkProvider: { item in
           RouteLinkProvider().link(for: item)
-        }, statusOverlay: { AnyView(MediaCardStatusBadge(item: $0)) },
+        }, statusOverlay: { MediaCardStatusBadge(item: $0) },
         contextMenu: { item in
           AnyView(
             Button(role: .destructive) {

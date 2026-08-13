@@ -110,17 +110,17 @@ struct CollectionDetailView: View {
       ContentItemsListView(
         width: geometryProxy.size.width,
         items: $model.items,
-        onLoadMoreContent: { _ in },
+        onLoadMoreContent: { model.loadMore(after: $0) },
         onRefresh: {
           await model.refresh()
         },
         navigationLinkProvider: { item in
           RouteLinkProvider().link(for: item)
         },
-        statusOverlay: { AnyView(MediaCardStatusBadge(item: $0)) },
+        statusOverlay: { MediaCardStatusBadge(item: $0) },
         // Meta scrolls with the grid (was a pinned header that broke the large-title
         // → nav-bar-title collapse).
-        header: AnyView(metaHeader))
+        header: { metaHeader })
     }
   }
   

@@ -88,13 +88,10 @@ class BookmarkModel: ObservableObject {
     }
   }
   
-  @MainActor
-  func refresh() {
+  func refresh() async {
     items = MediaItem.skeletonMock()
-    Task {
-      Logger.app.debug("refetch bookmark items")
-      await fetchItems()
-    }
+    Logger.app.debug("refetch bookmark items")
+    await fetchItems()
   }
   
   /// Remove a single item from this folder (toggle-item against the folder). Optimistically drops

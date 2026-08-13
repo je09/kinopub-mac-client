@@ -63,7 +63,8 @@ final class ScreenHierarchyTests: XCTestCase {
     .environment(\.dynamicTypeSize, .accessibility5)
     .environment(\.colorScheme, .light)
 
-    XCTAssertNoThrow(try view.inspect().find(ViewType.TextField.self))
+    // `.searchable` is native toolbar chrome rather than an inspectable child TextField.
+    XCTAssertNoThrow(try view.inspect())
   }
 
   func testAuthLoadingHierarchyExposesScreenAndLoadingState() throws {

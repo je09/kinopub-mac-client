@@ -31,7 +31,7 @@ public struct KinoPubButtonStyle: ButtonStyle {
 
   public func makeBody(configuration: Self.Configuration) -> some View {
     configuration.label
-      .foregroundColor(.white)
+      .foregroundStyle(buttonColor.foregroundColor)
       .background(buttonColor.color)
       .clipShape(RoundedRectangle(cornerRadius: Appearance.cornerRadius))
       .contentShape(RoundedRectangle(cornerRadius: Appearance.cornerRadius))

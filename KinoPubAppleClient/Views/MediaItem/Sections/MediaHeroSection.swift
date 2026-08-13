@@ -27,12 +27,12 @@ struct MediaHeroSection: View {
 
   var body: some View {
     HeroBackdrop(
-      imageURL: nil,
+      imageURL: mediaItem.posters.wide ?? mediaItem.posters.big,
+      videoURL: mediaItem.trailer?.url,
       height: heroHeight,
-      tallBlur: true,
-      blurReduction: 50,
+      leadingScrim: true,
       bottomScrim: false,
-      transparentBase: true
+      style: .splitView
     ) {
       VStack(alignment: .leading, spacing: 10) {
         Text(mediaItem.localizedTitle)

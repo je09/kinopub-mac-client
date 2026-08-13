@@ -21,6 +21,7 @@ final class PlayerManager: ObservableObject {
   @Published var threeDMode: ThreeDMode = .off
 
   var player: AVPlayer { playerController.player }
+  var playerTitle: String { playItem.playerTitle }
   var is3D: Bool {
     FeatureFlags.threeDEnabled && (playItem as? MediaItem)?.type.lowercased() == "3d"
   }

@@ -13,18 +13,20 @@ import KinoPubBackend
 import KinoPubUI
 
 struct MediaCardStatusBadge: View {
-  @EnvironmentObject private var libraryState: LibraryViewState
+  @Environment(\.libraryViewState) private var libraryState
   let item: MediaItem
   /// Whether to show the "watched" check (hidden on Continue Watching, where it's redundant).
   var showsWatched: Bool = true
   
   var body: some View {
-    let downloaded = libraryState.isDownloadedAny(itemId: item.id)
-    let downloading = !downloaded && libraryState.isDownloadingAny(itemId: item.id)
+    let downloaded = libraryState?.isDownloadedAny(itemId: item.id) ?? false
+    let downloading = !downloaded && (libraryState?.isDownloadingAny(itemId: item.id) ?? false)
     let watched =
     showsWatched
     && !item.isSeries
-    && libraryState.movieWatched(itemId: item.id, serverWatched: item.videos?.first?.isWatched ?? false)
+    && (libraryState?.movieWatched(
+      itemId: item.id,
+      serverWatched: item.videos?.first?.isWatched ?? false) ?? false)
     
     HStack(spacing: 4) {
       if watched { badge("eye.fill") }

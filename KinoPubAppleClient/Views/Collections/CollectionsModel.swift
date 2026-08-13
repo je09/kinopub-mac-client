@@ -103,7 +103,7 @@ class CollectionsModel: ObservableObject {
     for collection in collections {
       previewTasks[collection.id] = Task { [weak self] in
         guard let self else { return }
-        let items = (try? await collectionsService.fetchCollection(id: collection.id).1) ?? []
+        let items = (try? await collectionsService.fetchCollection(id: collection.id, page: nil).items) ?? []
         guard generation == loadGeneration else { return }
         collectionItems[collection.id] = items
       }

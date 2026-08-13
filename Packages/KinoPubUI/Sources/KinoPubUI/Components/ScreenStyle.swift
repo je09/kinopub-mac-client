@@ -10,6 +10,17 @@
 import AppKit
 import SwiftUI
 
+private struct WindowHeroScrollBindingKey: EnvironmentKey {
+  static let defaultValue: Binding<CGFloat>? = nil
+}
+
+public extension EnvironmentValues {
+  var windowHeroScrollBinding: Binding<CGFloat>? {
+    get { self[WindowHeroScrollBindingKey.self] }
+    set { self[WindowHeroScrollBindingKey.self] = newValue }
+  }
+}
+
 public extension View {
   /// Standard top-level macOS screen chrome: title and app background.
   func kinoScreen(_ title: String) -> some View {
@@ -22,14 +33,38 @@ public extension View {
     self
   }
 
-  @ViewBuilder
+  /// Restores the full-height hero beneath the transparent titlebar.
   func heroNavBar() -> some View {
     ignoresSafeArea(.container, edges: .top)
+      .toolbarBackground(.hidden, for: .windowToolbar)
+  }
+
+  /// Lets macOS composite the scrolling hero with NavigationSplitView's floating sidebar. A custom
+  /// overlay is clipped to the detail column; the native edge effect participates in the control
+  /// layer and remains continuous beneath the sidebar.
+  func heroScrollEdge() -> some View {
+    modifier(HeroScrollEdgeModifier())
+  }
+
+  /// Shared navigation and scroll treatment for full-bleed hero screens.
+  func heroScreenChrome() -> some View {
+    heroScrollEdge().heroNavBar()
   }
 
   @ViewBuilder
   func kinoWindowChrome() -> some View {
     background(WindowGlassProbe())
+  }
+
+  /// Removes split-view furniture from the cinematic player while retaining the native window
+  /// title and traffic lights. The sidebar toggle became removable in macOS 14.
+  @ViewBuilder
+  func cinematicPlayerChrome() -> some View {
+    if #available(macOS 14.0, *) {
+      toolbar(removing: .sidebarToggle)
+    } else {
+      self
+    }
   }
 
   /// Shapes the context-menu "lift" preview to a rounded rectangle so a surrounding ScrollView /
@@ -82,6 +117,26 @@ public extension View {
   /// Wraps content in a floating capsule "island" using the system-selected glass appearance.
   func glassCapsule() -> some View {
     systemGlass(in: Capsule())
+  }
+}
+
+private struct HeroScrollEdgeModifier: ViewModifier {
+  @Environment(\.windowHeroScrollBinding) private var windowHeroScrollBinding
+  @ViewBuilder
+  func body(content: Content) -> some View {
+#if compiler(>=6.2)
+    if #available(macOS 26.0, *) {
+      content
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, offset in
+          windowHeroScrollBinding?.wrappedValue = -offset
+        }
+    } else {
+      content
+    }
+#else
+    content
+#endif
   }
 }
 

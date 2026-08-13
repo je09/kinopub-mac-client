@@ -9,10 +9,12 @@ import Foundation
 
 public struct CollectionViewRequest: Endpoint {
 
-  private var id: Int
+  private let id: Int
+  private let page: Int?
 
-  public init(id: Int) {
+  public init(id: Int, page: Int? = nil) {
     self.id = id
+    self.page = page
   }
 
   public var path: String {
@@ -24,7 +26,9 @@ public struct CollectionViewRequest: Endpoint {
   }
 
   public var parameters: HTTPParameters? {
-    ["id": "\(id)"]
+    var parameters: HTTPParameters = ["id": id]
+    if let page { parameters["page"] = page }
+    return parameters
   }
 
   public var headers: [String: String]? {

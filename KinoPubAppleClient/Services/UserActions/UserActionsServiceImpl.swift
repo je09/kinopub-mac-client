@@ -43,8 +43,8 @@ nonisolated final class UserActionsServiceImpl: UserActionsService {
     _ = try await apiClient.performRequest(with: request, decodingType: ToggleWatchingResponse.self)
   }
   
-  func toggleBookmark(itemId: Int, folderId: Int) async throws {
-    let request = ToggleBookmarkFolderRequest(item: itemId, folder: folderId)
+  func setBookmark(itemId: Int, folderId: Int, isOn: Bool) async throws {
+    let request = SetBookmarkFolderRequest(item: itemId, folder: folderId, isOn: isOn)
     _ = try await apiClient.performRequest(with: request, decodingType: EmptyResponseData.self)
   }
   
@@ -72,6 +72,11 @@ nonisolated final class UserActionsServiceImpl: UserActionsService {
   
   func clearHistory(forItem id: Int) async throws {
     let request = ClearHistoryRequest(scope: .item, id: id)
+    _ = try await apiClient.performRequest(with: request, decodingType: EmptyResponseData.self)
+  }
+
+  func clearHistory(forMedia id: Int) async throws {
+    let request = ClearHistoryRequest(scope: .media, id: id)
     _ = try await apiClient.performRequest(with: request, decodingType: EmptyResponseData.self)
   }
   

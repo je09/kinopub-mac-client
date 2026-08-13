@@ -11,7 +11,107 @@ import SwiftUI
 import KinoPubUI
 import KinoPubKit
 
+private struct WindowHeroScrollOffsetKey: EnvironmentKey {
+  static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+  var windowHeroScrollOffset: CGFloat {
+    get { self[WindowHeroScrollOffsetKey.self] }
+    set { self[WindowHeroScrollOffsetKey.self] = newValue }
+  }
+}
+
+extension View {
+  @ViewBuilder
+  func windowHeroScrollTracking(_ action: @escaping (CGFloat) -> Void) -> some View {
+    if #available(macOS 15.0, *) {
+      onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, offset in
+        action(-offset)
+      }
+    } else {
+      self
+    }
+  }
+}
+
+struct WindowHeroScrollScrim: View {
+  let minY: CGFloat
+
+  static func progress(minY: CGFloat) -> CGFloat {
+    min(max(-minY / 48, 0), 1)
+  }
+
+  static func tintOpacity(minY: CGFloat) -> CGFloat {
+    0.3 * progress(minY: minY)
+  }
+
+  /// Current sidebar propagation policy, extracted so the Home/native-extension regression can be
+  /// tested independently of AppKit rendering.
+  static func sidebarOffset(hasWindowHeroMedia _: Bool, minY: CGFloat) -> CGFloat {
+    // Retained for the pre-macOS 26 fallback. Home can extend artwork without WindowHeroMedia.
+    minY
+  }
+
+  static func showsWindowScrim(hasWindowHeroMedia _: Bool, minY: CGFloat) -> Bool {
+    // Home on macOS 26 has no WindowHeroMedia because the artwork uses native background
+    // extension. Scroll state alone controls the full-window edge treatment.
+    minY < 0
+  }
+
+  @ViewBuilder
+  var body: some View {
+#if compiler(>=6.2)
+    if #available(macOS 26.0, *) {
+      EmptyView()
+    } else {
+      legacyScrim
+    }
+#else
+    legacyScrim
+#endif
+  }
+
+  @ViewBuilder
+  private var legacyScrim: some View {
+    let progress = Self.progress(minY: minY)
+    if progress > 0 {
+      ZStack {
+        Rectangle()
+          .fill(.ultraThinMaterial)
+          .opacity(progress)
+        LinearGradient(
+          colors: [
+            .black.opacity(Self.tintOpacity(minY: minY)),
+            .black.opacity(0.12 * progress),
+            .clear,
+          ],
+          startPoint: .top,
+          endPoint: .bottom)
+      }
+      .mask {
+        LinearGradient(
+          colors: [.black, .black.opacity(0.72), .clear],
+          startPoint: .top,
+          endPoint: .bottom)
+      }
+      .frame(height: 112)
+      .ignoresSafeArea(.container, edges: .top)
+      .allowsHitTesting(false)
+    }
+  }
+}
+
 struct SidebarView: View {
+  private let visualTestDetail: AnyView?
+
+  init() {
+    visualTestDetail = nil
+  }
+
+  init<Detail: View>(visualTestDetail: Detail) {
+    self.visualTestDetail = AnyView(visualTestDetail)
+  }
   
   @Environment(\.featureFactories) private var injectedFeatures
   @Environment(\.appNotificationCenter) private var notificationCenter
@@ -25,13 +125,14 @@ struct SidebarView: View {
   @State private var sectionBeforeOffline: SidebarItem?
   @State private var showReconnected = false
   @State private var windowHeroMedia: WindowHeroMedia?
+  @State private var windowHeroMinY: CGFloat = 0
   @State private var readyHeroVideoURL: String?
   @State private var reconnectTask: Task<Void, Never>?
   
   var body: some View {
     // Show auth as full-window content (not a modal sheet): a macOS sheet disables the window's
     // close button, trapping the user on the activation screen with no way to quit the app.
-    if authState.shouldShowAuthentication {
+    if authState.shouldShowAuthentication, visualTestDetail == nil {
       authSheet
     } else {
       mainContent
@@ -46,13 +147,7 @@ struct SidebarView: View {
     NavigationSplitView(columnVisibility: $navigationState.columnVisibility) {
       Sidebar(selection: $navigationState.sidebarSelection)
     } detail: {
-      SidebarNavigationDetail(selection: $navigationState.sidebarSelection)
-      // Keep the offline banner inside the detail column so it never covers the sidebar.
-        .safeAreaInset(edge: .top, spacing: 0) {
-          if let banner = bannerState {
-            OfflineBanner(tone: banner.tone, title: banner.title)
-          }
-        }
+      detailContent
     }
     .background {
       ZStack {
@@ -88,6 +183,9 @@ struct SidebarView: View {
         if let media = windowHeroMedia {
           windowHeroTextGradient(height: media.height, strong: media.strongTextScrim)
         }
+
+        WindowHeroScrollScrim(minY: windowHeroMinY)
+          .frame(maxHeight: .infinity, alignment: .top)
       }
       .animation(
         reduceMotion || windowHeroMedia == nil ? nil : .easeInOut(duration: 0.7),
@@ -96,8 +194,28 @@ struct SidebarView: View {
       .clipped()
       .ignoresSafeArea()
     }
+    // NavigationSplitView hosts its sidebar on a separate material surface. Pass the offset into
+    // that subtree so it can draw the same edge scrim above (not behind) its system material.
+    .environment(
+      \.windowHeroScrollOffset,
+      WindowHeroScrollScrim.sidebarOffset(
+        hasWindowHeroMedia: windowHeroMedia != nil,
+        minY: windowHeroMinY))
+    // SwiftUI preferences don't reliably escape a NavigationSplitView column on macOS 26. Give
+    // scrolling detail screens a direct, deferred path to the window-owned hero state.
+    .environment(\.windowHeroScrollBinding, $windowHeroMinY)
     .onPreferenceChange(WindowHeroMediaPreferenceKey.self) { media in
-      Task { @MainActor in updateWindowHero(media) }
+      Task { @MainActor in
+        await Task.yield()
+        updateWindowHero(media)
+      }
+    }
+    .onPreferenceChange(WindowHeroOffsetPreferenceKey.self) { minY in
+      guard #unavailable(macOS 15.0), minY != windowHeroMinY else { return }
+      Task { @MainActor in
+        await Task.yield()
+        windowHeroMinY = minY
+      }
     }
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: networkMonitor.isOnline)
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: showReconnected)
@@ -111,6 +229,7 @@ struct SidebarView: View {
       }
       readyHeroVideoURL = nil
       windowHeroMedia = nil
+      windowHeroMinY = 0
     }
     // Tapping a download notification selects the Downloads section.
     .onReceive(notificationCenter.publisher(for: .openDownloads)) { _ in
@@ -126,6 +245,21 @@ struct SidebarView: View {
     }
   }
   
+  @ViewBuilder
+  private var detailContent: some View {
+    if let visualTestDetail {
+      visualTestDetail
+    } else {
+      SidebarNavigationDetail(selection: $navigationState.sidebarSelection)
+        // Keep the offline banner inside the detail column so it never covers the sidebar.
+        .safeAreaInset(edge: .top, spacing: 0) {
+          if let banner = bannerState {
+            OfflineBanner(tone: banner.tone, title: banner.title)
+          }
+        }
+    }
+  }
+
   private var shouldRevealHeroVideo: Bool {
     guard let media = windowHeroMedia, media.revealVideo, let video = media.videoURL else { return false }
     return readyHeroVideoURL == video
@@ -138,56 +272,11 @@ struct SidebarView: View {
     }
   }
   
-  /// Window-level artwork needs a window-level scrim so both poster/video and their gradient span
-  /// behind the sidebar and detail column. The lower edge follows each screen's hero height.
-  @ViewBuilder
+  /// Pre-macOS 26 fallback. It reuses the same treatment as the native detail-column hero.
   private func windowHeroTextGradient(height: CGFloat, strong: Bool) -> some View {
-    if strong {
-      // Keep this scrim at window level rather than inside the ScrollView. It therefore continues
-      // behind the hero when macOS rubber-bands the detail page downward instead of exposing a
-      // bright, unshaded strip above the moving content.
-      GeometryReader { proxy in
-        // The artwork/video is window-sized, so its scrim must be window-sized too. Keep the
-        // original hero ramp, then hold its darkest value below the hero rather than ending it.
-        // Drawing here (outside NavigationSplitView's columns) also carries it beneath the sidebar
-        // and titlebar instead of clipping it to the detail page.
-        let heroEnd = min(max(height / max(proxy.size.height, 1), 0), 1)
-        ZStack {
-          LinearGradient(
-            stops: [
-              .init(color: .black.opacity(0.48), location: 0),
-              .init(color: .black.opacity(0.52), location: heroEnd * 0.58),
-              .init(color: .black.opacity(0.88), location: heroEnd),
-              .init(color: .black.opacity(0.88), location: 1),
-            ], startPoint: .top, endPoint: .bottom)
-          
-          LinearGradient(
-            stops: [
-              .init(color: .black.opacity(0.28), location: 0),
-              .init(color: .black.opacity(0.12), location: 0.62),
-              .init(color: .clear, location: 1),
-            ], startPoint: .leading, endPoint: .trailing)
-        }
-        .frame(width: proxy.size.width, height: proxy.size.height)
-      }
-      .allowsHitTesting(false)
-    } else {
-      let gradientHeight = min(height * 0.76, 420)
-      VStack(spacing: 0) {
-        Spacer().frame(height: max(height - gradientHeight, 0))
-        LinearGradient(
-          stops: [
-            .init(color: .clear, location: 0),
-            .init(color: .black.opacity(0.22), location: 0.42),
-            .init(color: .black.opacity(0.82), location: 1),
-          ], startPoint: .top, endPoint: .bottom
-        )
-        .frame(maxWidth: .infinity)
-        .frame(height: gradientHeight)
-        Spacer(minLength: 0)
-      }
-      .allowsHitTesting(false)
-    }
+    HeroBackdropScrim(strong ? .strong : .standard, heroHeight: height)
+      .frame(height: height)
+      .frame(maxHeight: .infinity, alignment: .top)
   }
   
   // MARK: - Offline mode

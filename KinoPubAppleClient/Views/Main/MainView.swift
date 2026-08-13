@@ -107,7 +107,7 @@ struct MainView: View {
         },
         navigationLinkProvider: { item in
           RouteLinkProvider().link(for: item)
-        }, statusOverlay: { AnyView(MediaCardStatusBadge(item: $0)) })
+        }, statusOverlay: { MediaCardStatusBadge(item: $0) })
     }
   }
   
@@ -175,7 +175,7 @@ struct FilteredCatalogView: View {
         },
         navigationLinkProvider: { item in
           linkProvider.link(for: item)
-        }, statusOverlay: { AnyView(MediaCardStatusBadge(item: $0)) })
+        }, statusOverlay: { MediaCardStatusBadge(item: $0) })
     }
     .searchable(text: $catalog.query, placement: .automatic)
     .kinoScreen(catalog.title.localized)

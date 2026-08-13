@@ -43,16 +43,12 @@ public struct PosterStyle: ViewModifier {
   let orientation: Orientation
   
   public func body(content: Content) -> some View {
-    var result: AnyView = AnyView(content)
-    
-    if orientation == .vertical {
-      result = AnyView(result.frame(width: size.width, height: size.height))
-    } else {
-      result = AnyView(result.frame(width: size.height, height: size.width))
-    }
-    
-    return result
-      .cornerRadius(8)
+    let frame = orientation == .vertical
+      ? CGSize(width: size.width, height: size.height)
+      : CGSize(width: size.height, height: size.width)
+    content
+      .frame(width: frame.width, height: frame.height)
+      .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
       .shadow(radius: 8)
   }
 }

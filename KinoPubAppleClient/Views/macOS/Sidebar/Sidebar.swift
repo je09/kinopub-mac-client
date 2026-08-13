@@ -20,6 +20,7 @@ struct Sidebar: View {
   @EnvironmentObject private var libraryState: LibraryViewState
   @EnvironmentObject private var visibility: SectionVisibilityStore
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.windowHeroScrollOffset) private var windowHeroScrollOffset
   @State private var isEditingSections = false
   @State private var isHoveringLibraryHeader = false
   @State private var draggedItem: SidebarItem?
@@ -207,6 +208,8 @@ struct Sidebar: View {
           reduceMotion: reduceMotion
         ))
     } else {
+      let selected = selection == item
+      let foreground = selected ? appearance.accent.foregroundColor : Color.primary
       Label {
         HStack {
           Text(item.title.localized)
@@ -217,11 +220,11 @@ struct Sidebar: View {
               .accessibilityLabel("Needs a connection".localized)
           }
         }
-        .foregroundStyle(locked ? Color.secondary : Color.primary)
+        .foregroundStyle(locked ? Color.secondary : foreground)
       } icon: {
         Image(systemName: item.systemImage)
           .symbolRenderingMode(.hierarchical)
-          .foregroundStyle(locked ? Color.secondary : iconColor(for: item))
+          .foregroundStyle(locked ? Color.secondary : selected ? foreground : iconColor(for: item))
           .frame(width: 18)
       }
       .tag(item)
@@ -239,13 +242,15 @@ struct Sidebar: View {
   private func bookmarkFolderRow(_ folder: Bookmark) -> some View {
     let item = SidebarItem.bookmarkFolder(folder.id)
     let locked = !networkMonitor.isOnline
+    let selected = selection == item
+    let foreground = selected ? appearance.accent.foregroundColor : Color.primary
     return Label {
       Text(folder.title)
-        .foregroundStyle(locked ? Color.secondary : Color.primary)
+        .foregroundStyle(locked ? Color.secondary : foreground)
     } icon: {
       Image(systemName: item.systemImage)
         .symbolRenderingMode(.hierarchical)
-        .foregroundStyle(locked ? Color.secondary : iconColor(for: item))
+        .foregroundStyle(locked ? Color.secondary : selected ? foreground : iconColor(for: item))
         .frame(width: 18)
     }
     .tag(item)
@@ -312,13 +317,18 @@ private struct SidebarBackground: ViewModifier {
   func body(content: Content) -> some View {
     switch style {
     case .system:
-      content
-        .scrollContentBackground(.hidden)
-        .background {
-          Rectangle()
-            .fill(.ultraThinMaterial)
-            .ignoresSafeArea(.container, edges: .top)
-        }
+#if compiler(>=6.2)
+      if #available(macOS 26.0, *) {
+        // NavigationSplitView supplies its own floating glass platter. An additional material here
+        // hides the detail view's backgroundExtensionEffect instead of letting artwork refract
+        // beneath the sidebar.
+        content.scrollContentBackground(.hidden)
+      } else {
+        legacySystemBackground(content)
+      }
+#else
+      legacySystemBackground(content)
+#endif
     case .tinted:
       content
         .scrollContentBackground(.hidden)
@@ -337,6 +347,16 @@ private struct SidebarBackground: ViewModifier {
             .ignoresSafeArea(.container, edges: .top)
         }
     }
+  }
+
+  private func legacySystemBackground(_ content: Content) -> some View {
+    content
+      .scrollContentBackground(.hidden)
+      .background {
+        Rectangle()
+          .fill(.ultraThinMaterial)
+          .ignoresSafeArea(.container, edges: .top)
+      }
   }
 }
 

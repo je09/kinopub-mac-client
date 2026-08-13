@@ -14,6 +14,7 @@ import KinoPubUI
 /// The native macOS video view (AVKit `AVPlayerView`) with standard playback controls.
 struct MacNativePlayer: NSViewRepresentable {
   let player: AVPlayer
+  let title: String
   let streamQuality: StreamQuality
   let maximumStreamResolution: Int?
   let showsQualityControl: Bool
@@ -26,6 +27,7 @@ struct MacNativePlayer: NSViewRepresentable {
     // to insert that layer into NSHostingController.view, which AppKit explicitly rejects.
     let view = PlayerChromeView()
     view.useNotificationCenter(notificationCenter)
+    view.setPlayerTitle(title)
     view.controlsStyle = .floating
     view.showsFullScreenToggleButton = true
     view.allowsPictureInPicturePlayback = true
@@ -44,6 +46,7 @@ struct MacNativePlayer: NSViewRepresentable {
 
   func updateNSView(_ view: PlayerChromeView, context: Context) {
     if view.player !== player { view.player = player }
+    view.setPlayerTitle(title)
     view.observeChrome(for: player)
     view.configureQualityControl(
       selection: streamQuality,
@@ -75,6 +78,8 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
   private var notificationCenter: NotificationCenter?
   private var displaySleepActivity: NSObjectProtocol?
   private var insertedFullSizeContentView = false
+  private var playerTitle = ""
+  private var originalWindowTitle: String?
   private var originalTitleVisibility: NSWindow.TitleVisibility?
   private var originalTitlebarTransparency: Bool?
   private var originalToolbarVisibility: Bool?
@@ -101,6 +106,14 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
 
   func useNotificationCenter(_ notificationCenter: NotificationCenter) {
     self.notificationCenter = notificationCenter
+  }
+
+  func setPlayerTitle(_ title: String) {
+    playerTitle = title
+    if let hostWindow {
+      hostWindow.title = title
+      hostWindow.titleVisibility = title.isEmpty ? .hidden : .visible
+    }
   }
 
   override func viewDidMoveToWindow() {
@@ -365,6 +378,7 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
     }
     chromeTransitionGeneration += 1
     titlebarContainer(in: window)?.layer?.removeAnimation(forKey: "playerChromeTransition")
+    window.title = originalWindowTitle ?? window.title
     window.titleVisibility = originalTitleVisibility ?? .visible
     window.titlebarAppearsTransparent = originalTitlebarTransparency ?? false
     if let originalToolbarVisibility { window.toolbar?.isVisible = originalToolbarVisibility }
@@ -427,6 +441,7 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
   private func configureOverlayTitlebar() {
     guard let window = hostWindow else { return }
     if originalTitleVisibility == nil {
+      originalWindowTitle = window.title
       originalTitleVisibility = window.titleVisibility
       originalTitlebarTransparency = window.titlebarAppearsTransparent
       originalToolbarVisibility = window.toolbar?.isVisible
@@ -435,7 +450,8 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
         window.styleMask.insert(.fullSizeContentView)
       }
     }
-    window.titleVisibility = .hidden
+    window.title = playerTitle
+    window.titleVisibility = playerTitle.isEmpty ? .hidden : .visible
     window.titlebarAppearsTransparent = true
   }
 

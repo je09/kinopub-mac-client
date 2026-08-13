@@ -24,12 +24,12 @@ public struct ContentItemView<Item: ContentItemPresentable>: View {
       }
       VStack(alignment: .center) {
         Text(item.isContentPlaceholder ? "Placeholder" : item.contentTitle)
-          .lineLimit(1)
-          .font(.system(size: 16, weight: .medium))
+          .lineLimit(2)
+          .font(.headline)
           .foregroundStyle(Color.KinoPub.text)
         Text(item.isContentPlaceholder ? "Placeholder" : item.contentSubtitle)
-          .lineLimit(1)
-          .font(.system(size: 14, weight: .medium))
+          .lineLimit(2)
+          .font(.subheadline)
           .foregroundStyle(Color.KinoPub.subtitle)
       }
       .padding(.horizontal, 8)

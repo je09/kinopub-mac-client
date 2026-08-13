@@ -76,6 +76,8 @@ class CollectionDetailModel: ObservableObject {
   
   /// The unsorted items as returned by the API; `items` is the sorted view of this.
   private var rawItems: [MediaItem] = []
+  private var pagination: Pagination?
+  private var isLoadingPage = false
   
   init(collection: Collection, collectionsService: CollectionsService, errorHandler: ErrorHandler) {
     self.collection = collection
@@ -88,19 +90,39 @@ class CollectionDetailModel: ObservableObject {
     collection.itemsCount ?? rawItems.count
   }
   
-  func fetchItems() async {
-    isLoading = true
+  func fetchItems(reset: Bool = true) async {
+    guard !isLoadingPage else { return }
+    isLoadingPage = true
+    if reset {
+      isLoading = true
+      rawItems = []
+      pagination = nil
+    }
+    defer {
+      isLoadingPage = false
+      isLoading = false
+    }
     do {
-      let result = try await collectionsService.fetchCollection(id: collection.id)
-      // The view payload carries richer meta than the list payload; adopt it.
-      collection = result.0
-      rawItems = result.1
+      let response = try await collectionsService.fetchCollection(
+        id: collection.id,
+        page: reset ? nil : pagination.map { $0.current + 1 })
+      collection = response.collection ?? collection
+      let known = Set(rawItems.map(\.id))
+      rawItems.append(contentsOf: response.items.filter { !known.contains($0.id) })
+      pagination = response.pagination
       applySort()
     } catch {
       Logger.app.debug("fetch collection items error: \(error)")
       errorHandler.setError(error)
     }
-    isLoading = false
+  }
+
+  func loadMore(after item: MediaItem) {
+    guard items.last?.id == item.id,
+          let pagination,
+          pagination.current < pagination.total
+    else { return }
+    Task { await fetchItems(reset: false) }
   }
   
   private func applySort() {

@@ -24,13 +24,10 @@ final class CollectionsServiceImpl: CollectionsService {
     return response
   }
   
-  func fetchCollection(id: Int) async throws -> (Collection, [MediaItem]) {
-    let request = CollectionViewRequest(id: id)
-    let response = try await apiClient.performRequest(
-      with: request,
+  func fetchCollection(id: Int, page: Int?) async throws -> CollectionItemsData {
+    try await apiClient.performRequest(
+      with: CollectionViewRequest(id: id, page: page),
       decodingType: CollectionItemsData.self)
-    let collection = response.collection ?? Collection.mock(id: id)
-    return (collection, response.items)
   }
   
 }

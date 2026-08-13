@@ -12,7 +12,7 @@ nonisolated protocol UserActionsService: Sendable {
   func markWatch(id: Int, time: Int, video: Int?, season: Int?) async throws
   func toggleWatching(id: Int, video: Int?, season: Int?) async throws
   func toggleWatchlist(id: Int) async throws
-  func toggleBookmark(itemId: Int, folderId: Int) async throws
+  func setBookmark(itemId: Int, folderId: Int, isOn: Bool) async throws
   func fetchBookmarks() async throws -> [Bookmark]
   func createBookmarkFolder(title: String) async throws -> Int
   func removeBookmarkFolder(id: Int) async throws
@@ -21,6 +21,7 @@ nonisolated protocol UserActionsService: Sendable {
   /// Up-vote (like=1) or remove the vote (like=0) for an item.
   func vote(id: Int, like: Int) async throws -> VoteData
   func clearHistory(forItem id: Int) async throws
+  func clearHistory(forMedia id: Int) async throws
 }
 
 
@@ -28,7 +29,7 @@ nonisolated struct UserActionsServiceMock: UserActionsService {
   func markWatch(id: Int, time: Int, video: Int?, season: Int?) async throws {}
   func toggleWatching(id: Int, video: Int?, season: Int?) async throws {}
   func toggleWatchlist(id: Int) async throws {}
-  func toggleBookmark(itemId: Int, folderId: Int) async throws {}
+  func setBookmark(itemId: Int, folderId: Int, isOn: Bool) async throws {}
   func fetchBookmarks() async throws -> [Bookmark] { [] }
   func createBookmarkFolder(title: String) async throws -> Int { 0 }
   func removeBookmarkFolder(id: Int) async throws {}
@@ -38,4 +39,5 @@ nonisolated struct UserActionsServiceMock: UserActionsService {
     VoteData(voted: like == 1, total: nil, positive: nil, negative: nil, rating: nil)
   }
   func clearHistory(forItem id: Int) async throws {}
+  func clearHistory(forMedia id: Int) async throws {}
 }

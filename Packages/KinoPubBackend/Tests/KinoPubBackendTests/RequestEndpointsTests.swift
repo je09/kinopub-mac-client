@@ -204,6 +204,24 @@ final class RequestEndpointsTests: XCTestCase {
     XCTAssertEqual(request?.httpMethod, "GET")
   }
 
+  func testSetBookmarkRequest_UsesExplicitIdempotentEndpoint() {
+    let add = SetBookmarkFolderRequest(item: 42, folder: 7, isOn: true)
+    let remove = SetBookmarkFolderRequest(item: 42, folder: 7, isOn: false)
+
+    XCTAssertEqual(requestBuilder.build(with: add)?.url?.path, "/v1/bookmarks/add")
+    XCTAssertEqual(requestBuilder.build(with: remove)?.url?.path, "/v1/bookmarks/remove-item")
+    XCTAssertEqual(bodyDictionary(for: add), ["item": "42", "folder": "7"])
+    XCTAssertTrue(add.allowsAuthenticationReplay)
+  }
+
+  func testCollectionViewRequest_IncludesPage() {
+    let endpoint = CollectionViewRequest(id: 9, page: 3)
+    let query = queryItems(for: endpoint)
+
+    XCTAssertEqual(query["id"], "9")
+    XCTAssertEqual(query["page"], "3")
+  }
+
   // MARK: - ShortcutItemsRequest
 
   func testShortcutItemsRequest_PathContainsShortcutRawValue() {

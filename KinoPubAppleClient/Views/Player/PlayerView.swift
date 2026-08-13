@@ -31,6 +31,7 @@ struct PlayerView: View {
       if remoteVideoPlaybackEnabled {
         MacNativePlayer(
           player: playerManager.player,
+          title: playerManager.playerTitle,
           streamQuality: playerManager.streamQuality,
           maximumStreamResolution: playerManager.maximumStreamResolution,
           showsQualityControl: playerManager.offersStreamQualitySelection,
@@ -42,6 +43,7 @@ struct PlayerView: View {
     }
     // The window titlebar is a transient overlay; video fills its reserved safe area beneath it.
     .ignoresSafeArea(.all)
+    .cinematicPlayerChrome()
     .onExitCommand { closePlayer() }
     .task {
       guard remoteVideoPlaybackEnabled else { return }

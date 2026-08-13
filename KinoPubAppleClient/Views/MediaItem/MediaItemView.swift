@@ -18,10 +18,10 @@ struct MediaItemView: View {
   
   @EnvironmentObject var errorHandler: ErrorHandler
   @EnvironmentObject private var navigationState: NavigationState
-  @EnvironmentObject private var libraryState: LibraryViewState
   @Environment(\.featureFactories) private var injectedFeatures
   private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.windowHeroScrollBinding) private var windowHeroScrollBinding
   @StateObject private var itemModel: MediaItemModel
   
   @State private var plotExpanded: Bool = false
@@ -52,8 +52,12 @@ struct MediaItemView: View {
   
   private let heroHeight: CGFloat = 552
 
+  private var usesNativeBackgroundExtension: Bool {
+    HeroBackdropStyle.splitView.usesNativeBackgroundExtension
+  }
+
   private var windowBackdropMedia: WindowHeroMedia? {
-    guard heroIsVisible else { return nil }
+    guard !usesNativeBackgroundExtension, heroIsVisible else { return nil }
     let poster = mediaItem.posters.wide ?? mediaItem.posters.big
     let trailerURL = mediaItem.trailer?.url
     let trailer = (!reduceMotion && !(trailerURL?.isEmpty ?? true)) ? trailerURL : nil
@@ -110,9 +114,10 @@ struct MediaItemView: View {
         }
       }
     }
+    .windowHeroScrollTracking(updateHeroOffset)
     .coordinateSpace(name: "media-hero-scroll")
     .onPreferenceChange(WindowHeroOffsetPreferenceKey.self) { minY in
-      heroIsVisible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
+      if #unavailable(macOS 15.0) { updateHeroOffset(minY) }
     }
     .background(Color.clear)
     .accessibilityIdentifier(AccessibilityID.detailScreen)
@@ -161,8 +166,8 @@ struct MediaItemView: View {
       Button("Create".localized) { itemModel.createFolderAndAdd(named: newFolderName) }
     }
     .toast(message: $itemModel.toastMessage)
-    // The native macOS toolbar owns the titlebar material.
-    .heroNavBar()
+    // The native macOS toolbar owns the titlebar material and scroll-edge transition.
+    .heroScreenChrome()
     .task {
       itemModel.fetchData()
       itemModel.loadBookmarkFolders()
@@ -179,6 +184,15 @@ struct MediaItemView: View {
       }
     }
     .handleError(state: $errorHandler.state)
+  }
+
+  private func updateHeroOffset(_ minY: CGFloat) {
+    let visible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
+    Task { @MainActor in
+      await Task.yield()
+      windowHeroScrollBinding?.wrappedValue = minY
+      if visible != heroIsVisible { heroIsVisible = visible }
+    }
   }
 }
 

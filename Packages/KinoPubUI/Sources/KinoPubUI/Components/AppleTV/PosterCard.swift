@@ -108,13 +108,13 @@ public struct PosterCard: View {
     VStack(alignment: .leading, spacing: 1) {
       if let title {
         Text(title)
-          .font(.system(size: 14, weight: .medium))
+          .font(.headline)
           .foregroundStyle(Color.KinoPub.text)
           .lineLimit(1)
       }
       if let subtitle {
         Text(subtitle)
-          .font(.system(size: 13))
+          .font(.subheadline)
           .foregroundStyle(Color.KinoPub.subtitle)
           .lineLimit(1)
       }

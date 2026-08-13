@@ -641,7 +641,10 @@ actor LibraryRepository {
     do {
       switch command.kind {
       case .bookmark(let folderId):
-        try await service.toggleBookmark(itemId: command.itemId, folderId: folderId)
+        try await service.setBookmark(
+          itemId: command.itemId,
+          folderId: folderId,
+          isOn: command.target.boolValue)
         return .committed
       case .watchlist:
         try await service.toggleWatchlist(id: command.itemId)

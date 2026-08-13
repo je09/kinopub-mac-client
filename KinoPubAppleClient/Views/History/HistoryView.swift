@@ -69,7 +69,7 @@ struct HistoryView: View {
       },
       navigationLinkProvider: { item in
         RouteLinkProvider().link(for: item)
-      }, statusOverlay: { AnyView(MediaCardStatusBadge(item: $0)) })
+      }, statusOverlay: { MediaCardStatusBadge(item: $0) })
   }
   
   func groupedList(width: CGFloat) -> some View {
