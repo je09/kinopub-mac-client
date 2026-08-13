@@ -105,6 +105,12 @@ class BookmarksCatalog: ObservableObject {
     }
   }
 
+  /// The catalog model survives sidebar switches; always reconcile folders and their contents with
+  /// the API when Bookmarks becomes visible again.
+  func refreshOnAppear() {
+    Task { await refresh() }
+  }
+
   @Sendable @MainActor
   func refresh() async {
     items = Bookmark.skeletonMock()

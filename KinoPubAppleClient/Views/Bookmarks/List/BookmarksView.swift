@@ -38,6 +38,21 @@ struct BookmarksView: View {
       .kinoScreen("Bookmarks".localized)
       .refreshable(action: catalog.refresh)
       .handleError(state: $errorHandler.state)
+      .onAppear { catalog.refreshOnAppear() }
+      .onChange(of: navigationState.bookmarksRoutes.isEmpty) { isAtRoot in
+        if isAtRoot { catalog.refreshOnAppear() }
+      }
+      .toolbar {
+        ToolbarItem(placement: .primaryAction) {
+          Button {
+            Task { await catalog.refresh() }
+          } label: {
+            Image(systemName: "arrow.clockwise")
+          }
+          .help("Refresh".localized)
+          .accessibilityLabel("Refresh".localized)
+        }
+      }
       .alert("Rename folder".localized, isPresented: Binding(
         get: { folderToRename != nil },
         set: { if !$0 { folderToRename = nil } }

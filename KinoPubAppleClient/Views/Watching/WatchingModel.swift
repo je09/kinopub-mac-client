@@ -177,6 +177,13 @@ class WatchingModel: ObservableObject {
     self.contentType = contentType
   }
   
+  /// New Episodes is cached across sidebar switches, so always refetch its authoritative API
+  /// projection when the destination becomes visible again.
+  func refreshOnAppear() {
+    guard tab == .newEpisodes else { return }
+    Task { await refresh() }
+  }
+
   @Sendable @MainActor
   func refresh() async {
     errorHandler.reset()

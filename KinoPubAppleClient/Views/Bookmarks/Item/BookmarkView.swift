@@ -40,6 +40,15 @@ struct BookmarkView: View {
     .background(Color.KinoPub.background)
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
+        Button {
+          Task { await model.refresh() }
+        } label: {
+          Image(systemName: "arrow.clockwise")
+        }
+        .help("Refresh".localized)
+        .accessibilityLabel("Refresh".localized)
+      }
+      ToolbarItem(placement: .primaryAction) {
         sortMenu
       }
       ToolbarItem(placement: .primaryAction) {
@@ -69,8 +78,8 @@ struct BookmarkView: View {
     } message: {
       Text("This will permanently delete the folder.".localized)
     }
-    .task {
-      await model.fetchItems()
+    .onAppear {
+      Task { await model.fetchItems() }
     }
     .handleError(state: $errorHandler.state)
     .toast(message: $model.toastMessage)

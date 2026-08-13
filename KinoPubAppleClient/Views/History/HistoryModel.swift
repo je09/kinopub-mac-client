@@ -123,6 +123,31 @@ class HistoryModel: ObservableObject {
     }
     pagination = data.pagination
   }
+
+  /// The model is cached across sidebar switches, so every visible entry must replace stale data
+  /// with a fresh first page from the authoritative History API.
+  func refreshOnAppear() {
+    Task { await refreshLatest() }
+  }
+
+  private func refreshLatest() async {
+    loadGeneration &+= 1
+    let generation = loadGeneration
+    pagesInFlight.removeAll()
+    isSchedulingNextPage = false
+    do {
+      let data = try await contentService.fetchHistory(page: 1)
+      guard generation == loadGeneration else { return }
+      historyItems = data.history
+      items = data.history.map(\.item)
+      pagination = data.pagination
+      errorHandler.reset()
+    } catch {
+      guard generation == loadGeneration, !error.isCancellationError else { return }
+      Logger.app.debug("refresh history error: \(error)")
+      errorHandler.setError(error)
+    }
+  }
   
   func loadMoreContent(after item: MediaItem) {
     guard let pagination = pagination else {

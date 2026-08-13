@@ -36,6 +36,21 @@ struct HistoryView: View {
       .kinoScreen("History".localized)
       .handleError(state: $errorHandler.state)
       .toast(message: $catalog.toastMessage)
+      .onAppear { catalog.refreshOnAppear() }
+      .onChange(of: navigationState.historyRoutes.isEmpty) { isAtRoot in
+        if isAtRoot { catalog.refreshOnAppear() }
+      }
+      .toolbar {
+        ToolbarItem(placement: .primaryAction) {
+          Button {
+            Task { await catalog.refresh() }
+          } label: {
+            Image(systemName: "arrow.clockwise")
+          }
+          .help("Refresh".localized)
+          .accessibilityLabel("Refresh".localized)
+        }
+      }
   }
   
   // MARK: - Filter tabs
@@ -61,7 +76,7 @@ struct HistoryView: View {
       if catalog.isLoadingSkeleton {
         skeletonList(width: geometryProxy.size.width)
       } else if catalog.groupedSections.isEmpty {
-        emptyState
+        emptyHistory(height: geometryProxy.size.height)
       } else {
         groupedList(width: geometryProxy.size.width)
       }
@@ -167,8 +182,13 @@ struct HistoryView: View {
     .padding(.vertical, 6)
   }
   
-  var emptyState: some View {
-    EmptyStateView(systemImage: "clock.arrow.circlepath", title: "No history yet".localized)
+  func emptyHistory(height: CGFloat) -> some View {
+    ScrollView {
+      EmptyStateView(systemImage: "clock.arrow.circlepath", title: "No history yet".localized)
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: max(height, 320))
+    }
+    .refreshable { await catalog.refresh() }
   }
   
   func gridLayout(width: CGFloat) -> [GridItem] {

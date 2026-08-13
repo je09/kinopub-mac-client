@@ -46,9 +46,21 @@ struct WatchingView: View {
       .refreshable { await model.refresh() }
     }
     .kinoScreen((model.tab == .newEpisodes ? "New episodes" : "Watching").localized)
-    // Initial load is kicked off in WatchingModel.init (reliable regardless of how the view is hosted);
-    // pull-to-refresh and sub-tab changes drive subsequent fetches.
     .handleError(state: $errorHandler.state)
+    .onAppear { model.refreshOnAppear() }
+    .toolbar {
+      if model.tab == .newEpisodes {
+        ToolbarItem(placement: .primaryAction) {
+          Button {
+            Task { await model.refresh() }
+          } label: {
+            Image(systemName: "arrow.clockwise")
+          }
+          .help("Refresh".localized)
+          .accessibilityLabel("Refresh".localized)
+        }
+      }
+    }
   }
   
   @ViewBuilder
