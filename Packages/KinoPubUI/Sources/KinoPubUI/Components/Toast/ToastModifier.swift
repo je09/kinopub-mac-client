@@ -28,9 +28,9 @@ private struct ToastModifier: ViewModifier {
         if let message {
           ToastContentView(message: message)
             .padding(.horizontal, 20)
-            .padding(.bottom, 40)
+            .padding(.bottom, 28)
             .transition(
-              reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+              reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
             .task(id: message) {
               try? await Task.sleep(for: .seconds(duration))
               guard !Task.isCancelled else { return }
@@ -38,6 +38,6 @@ private struct ToastModifier: ViewModifier {
             }
         }
       }
-      .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: message)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: message)
   }
 }

@@ -15,12 +15,13 @@ public enum ToastStyle: Hashable, Sendable {
   case info
   case warning
 
-  public var tint: Color {
+  /// Confirmations and informational feedback stay neutral like Apple TV chrome. Colour is reserved
+  /// for states where it carries meaning rather than branding the entire notification.
+  public var iconColor: Color {
     switch self {
-    case .success: return Color.accentColor      // brand green
-    case .error:   return Color.KinoPub.accentRed
-    case .info:    return Color.KinoPub.accentBlue
-    case .warning: return Color.orange
+    case .success, .info: return .primary
+    case .error: return Color.KinoPub.accentRed
+    case .warning: return .orange
     }
   }
 

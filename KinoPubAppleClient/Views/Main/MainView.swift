@@ -17,7 +17,6 @@ struct MainView: View {
   private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   
   @StateObject private var catalog: MediaCatalog
-  @State private var showShortCutPicker: Bool = false
   @State private var showFilterPicker: Bool = false
   // Local path: each category catalog owns its navigation so two stacks never share a binding
   // (sharing navigationState.mainRoutes with Home crashed when switching sidebar sections).
@@ -45,13 +44,7 @@ struct MainView: View {
       .moreBackButton()
       .toolbar {
         ToolbarItem(placement: toolbarItemPlacement) {
-          Button {
-            showShortCutPicker = true
-          } label: {
-            SortDotIcon(active: catalog.isSortNonDefault)
-          }
-          .accessibilityLabel("Sort")
-          .accessibilityValue(catalog.sort.titleKey.localized)
+          CatalogSortMenu(sort: $catalog.sort)
         }
         
         ToolbarItem(placement: toolbarItemPlacement) {
@@ -65,12 +58,6 @@ struct MainView: View {
         }
       }
       .background(Color.KinoPub.background)
-      .sheet(
-        isPresented: $showShortCutPicker,
-        content: {
-          SortSelectionView(sort: $catalog.sort)
-        }
-      )
       .sheet(
         isPresented: $showFilterPicker,
         content: {
@@ -146,7 +133,6 @@ struct FilteredCatalogView: View {
   private let title: String
   private let linkProvider: NavigationLinkProvider
   private let genreID: Int?
-  @State private var showShortCutPicker: Bool = false
   @State private var showFilterPicker: Bool = false
   
   init(
@@ -204,11 +190,7 @@ struct FilteredCatalogView: View {
     .moreBackButton()
     .toolbar {
       ToolbarItem(placement: toolbarItemPlacement) {
-        Button {
-          showShortCutPicker = true
-        } label: {
-          SortDotIcon(active: catalog.isSortNonDefault)
-        }
+        CatalogSortMenu(sort: $catalog.sort)
       }
       ToolbarItem(placement: toolbarItemPlacement) {
         Button {
@@ -217,9 +199,6 @@ struct FilteredCatalogView: View {
           FilterBadgeIcon(count: catalog.activeFilterCount)
         }
       }
-    }
-    .sheet(isPresented: $showShortCutPicker) {
-      SortSelectionView(sort: $catalog.sort)
     }
     .sheet(isPresented: $showFilterPicker) {
       // Seed the sheet with the section's active filter (e.g. a preset's genre), so opening Filters

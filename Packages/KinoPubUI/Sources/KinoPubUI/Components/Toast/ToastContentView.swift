@@ -17,24 +17,18 @@ public struct ToastContentView: View {
   }
 
   public var body: some View {
-    HStack(spacing: 10) {
+    HStack(spacing: 9) {
       Image(systemName: message.style.icon)
-        .font(.headline)
-        .foregroundStyle(message.style.tint)
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundStyle(message.style.iconColor)
       Text(message.text)
-        .font(.body.weight(.medium))
+        .font(.system(size: 14, weight: .semibold))
         .fixedSize(horizontal: false, vertical: true)
     }
     .foregroundStyle(Color.primary)
-    .padding(.horizontal, 18)
-    .padding(.vertical, 14)
-    .frame(minHeight: 52)
-    .background(message.style.tint.opacity(0.18))
-    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .overlay {
-      RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .strokeBorder(message.style.tint)
-    }
-    .shadow(color: .black.opacity(0.25), radius: 10, x: 0, y: 4)
+    .padding(.horizontal, 16)
+    .frame(minHeight: 42)
+    .systemGlass(in: Capsule())
+    .shadow(color: .black.opacity(0.28), radius: 14, y: 5)
   }
 }

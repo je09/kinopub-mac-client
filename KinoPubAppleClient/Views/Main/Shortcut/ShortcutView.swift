@@ -5,54 +5,46 @@
 //  Created by Kirill Kunst on 28.07.2023.
 //
 
-import Foundation
 import SwiftUI
 import KinoPubUI
 
-/// The catalog sort picker (moved out of the filter modal — it's now the primary sort control).
-struct SortSelectionView: View {
-  @Environment(\.dismiss) private var dismiss
+/// Compact toolbar sorting control. Apple TV keeps secondary choices in-place instead of opening
+/// a form sheet that interrupts browsing, so selection happens directly in the menu.
+struct CatalogSortMenu: View {
   @Binding var sort: SortOption
-  
+
   var body: some View {
-    NavigationStack {
-      Form {
-        ForEach(SortOption.allCases) { option in
-          Button {
-            sort = option
-            dismiss()
-          } label: {
-            HStack {
-              Text(option.titleKey.localized)
-                .foregroundStyle(Color.KinoPub.text)
-              Spacer()
-              if sort == option {
-                Image(systemName: "checkmark")
-                  .foregroundStyle(Color.accentColor)
-                  .fontWeight(.semibold)
-              }
-            }
+    Menu {
+      ForEach(SortOption.allCases) { option in
+        Button {
+          sort = option
+        } label: {
+          if sort == option {
+            Label(option.titleKey.localized, systemImage: "checkmark")
+          } else {
+            Text(option.titleKey.localized)
           }
         }
       }
-      .formStyle(.grouped)
-      .scrollContentBackground(.hidden)
-      .background(Color.KinoPub.background)
-      .navigationTitle("Sort".localized)
-      .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Done".localized) {
-            dismiss()
-          }
-        }
+    } label: {
+      HStack(spacing: 6) {
+        Image(systemName: "arrow.up.arrow.down")
+        Text(sort.titleKey.localized)
+          .lineLimit(1)
+        Image(systemName: "chevron.down")
+          .font(.system(size: 9, weight: .bold))
       }
+      .foregroundStyle(Color.KinoPub.text)
     }
-    .presentationDetents([.medium])
+    .menuIndicator(.hidden)
+    .accessibilityLabel("Sort".localized)
+    .accessibilityValue(sort.titleKey.localized)
   }
 }
 
-struct SortSelectionView_Previews: PreviewProvider {
+struct CatalogSortMenu_Previews: PreviewProvider {
   static var previews: some View {
-    SortSelectionView(sort: .constant(.updated))
+    CatalogSortMenu(sort: .constant(.updated))
+      .padding()
   }
 }
