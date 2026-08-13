@@ -52,7 +52,7 @@ final class SectionVisibilityStore: ObservableObject {
     + CatalogPreset.visible.map { .preset($0) }
     + [.sport, .collections]
   }
-  static let editablePersonal: [SidebarItem] = [.bookmarks, .history, .downloads]
+  static let editablePersonal: [SidebarItem] = [.bookmarks, .downloads]
   
   private let persistence: any SectionVisibilityPersisting
 

@@ -149,21 +149,20 @@ class SearchModel: ObservableObject {
   @Published public var genres: [Genre] = []
   var browseGenres: [Genre] {
     let genresByID = Dictionary(uniqueKeysWithValues: genres.map { ($0.id, $0) })
-    return AppleTVCategoryArtwork.browseGenreIDs.compactMap { id in
+    return AppleTVBrowseArtwork.browseGenreIDs.compactMap { id in
       genresByID[id] ?? Self.curatedBrowseGenresByID[id]
     }
   }
 
   private static let curatedBrowseGenresByID: [Int: Genre] = Dictionary(
     uniqueKeysWithValues: [
-    Genre(id: 2, title: "Action"),
-    Genre(id: 1, title: "Comedy"),
-    Genre(id: 9, title: "Drama"),
-    Genre(id: 7, title: "Thriller"),
-    Genre(id: 6, title: "Kids & Family"),
-    Genre(id: 4, title: "Sci-Fi"),
-    Genre(id: 5, title: "Fantasy")
-  ].compactMap { $0 }.map { ($0.id, $0) })
+      (2, "Action"), (1, "Comedy"), (9, "Drama"), (7, "Thriller"),
+      (12, "Horror"), (4, "Sci-Fi"), (5, "Fantasy"), (8, "Adventure"),
+      (17, "Crime"), (13, "Mystery"), (10, "Romance"), (6, "Family"),
+      (23, "Animation"), (25, "Anime"), (3, "Biography"), (15, "War"),
+      (18, "History"), (24, "Documentary"), (19, "Musical"), (20, "Sport"),
+      (101, "Stand-up"), (14, "Western")
+    ].compactMap { id, title in Genre(id: id, title: title).map { (id, $0) } })
   @Published public var genrePosters: [Int: String] = [:]
   @Published public var recentItems: [RecentSearchItem] = []
   @Published public var searching: Bool = false

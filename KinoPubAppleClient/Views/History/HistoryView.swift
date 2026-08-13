@@ -13,6 +13,7 @@ struct HistoryView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var authState: AuthState
   @EnvironmentObject var errorHandler: ErrorHandler
+  @EnvironmentObject private var libraryState: LibraryViewState
   @StateObject private var catalog: HistoryModel
   @Environment(\.sectionEmbedded) private var sectionEmbedded
   
@@ -99,13 +100,7 @@ struct HistoryView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .contextMenu {
-                  Button(role: .destructive) {
-                    catalog.removeFromHistory(historyItem)
-                  } label: {
-                    Label("Remove from history".localized, systemImage: "trash")
-                  }
-                }
+                .contextMenu { historyActions(historyItem) }
               }
             }
             .padding(.horizontal, 20)
@@ -121,6 +116,43 @@ struct HistoryView: View {
     }
   }
   
+  @ViewBuilder
+  private func historyActions(_ historyItem: HistoryItem) -> some View {
+    let item = historyItem.item
+    ForEach(libraryState.bookmarkFolders) { folder in
+      let selected = libraryState.isBookmarked(itemId: item.id, folderId: folder.id)
+      Button {
+        Task { try? await libraryState.setBookmark(itemId: item.id, folderId: folder.id, isOn: !selected) }
+      } label: {
+        Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+      }
+    }
+
+    Button {
+      Task { try? await libraryState.toggleWatchlist(itemId: item.id) }
+    } label: {
+      Label("Toggle Watching", systemImage: "play.rectangle.on.rectangle")
+    }
+
+    if !item.isSeries {
+      let watched = libraryState.movieWatched(
+        itemId: item.id, serverWatched: item.videos?.first?.isWatched ?? false)
+      Button {
+        Task { try? await libraryState.setMovieWatched(itemId: item.id, value: !watched) }
+      } label: {
+        Label(watched ? "Mark as Unwatched" : "Mark as Watched",
+              systemImage: watched ? "eye.slash" : "checkmark.circle")
+      }
+    }
+
+    Divider()
+    Button(role: .destructive) {
+      catalog.removeFromHistory(historyItem)
+    } label: {
+      Label("Remove from history".localized, systemImage: "trash")
+    }
+  }
+
   func sectionHeader(_ title: String) -> some View {
     HStack {
       Text(title)

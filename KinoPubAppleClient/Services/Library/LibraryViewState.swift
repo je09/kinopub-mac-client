@@ -31,6 +31,9 @@ final class LibraryViewState: ObservableObject {
   @Published private var bookmarkFolderIdsByItem: [Int: [Int]] = [:]
   private var snapshotRevision = 0
   @Published private var inWatchlistByItem: [Int: Bool] = [:]
+  /// Emitted after a watchlist mutation commits remotely so cached Watching/New Episodes screens
+  /// refetch from the same authoritative subscribed feed.
+  let watchlistDidChange = PassthroughSubject<Void, Never>()
   @Published private var movieWatchedOverride: [Int: Bool] = [:]
   @Published private var episodeWatchedOverride: [Int: Bool] = [:]
   @Published private var audioPreferences: [Int: LibraryRepository.AudioPreference] = [:]
@@ -164,6 +167,7 @@ final class LibraryViewState: ObservableObject {
   func setWatchlist(itemId: Int, value: Bool) async throws {
     try await submit(LibraryCommand(itemId: itemId, kind: .watchlist,
                                     target: .watchlist(value), before: nil))
+    watchlistDidChange.send()
   }
 
   func setMovieWatched(itemId: Int, value: Bool) async throws {
@@ -272,6 +276,22 @@ final class LibraryViewState: ObservableObject {
 
   func removeBookmarkFolder(id: Int) async throws {
     try await repository.removeBookmarkFolder(id: id)
+  }
+
+  /// The API has no rename endpoint. Migrate without data loss: create the replacement, copy every
+  /// item, then delete the original. A failed copy removes the replacement and preserves the source.
+  func renameBookmarkFolder(id: Int, title: String, itemIds: [Int]) async throws -> Int {
+    let replacementID = try await createBookmarkFolder(title: title)
+    do {
+      for itemID in itemIds {
+        try await setBookmark(itemId: itemID, folderId: replacementID, isOn: true)
+      }
+      try await removeBookmarkFolder(id: id)
+      return replacementID
+    } catch {
+      try? await removeBookmarkFolder(id: replacementID)
+      throw error
+    }
   }
 
   // MARK: - Audio track preference (озвучка) per item/series id

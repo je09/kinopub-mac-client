@@ -242,21 +242,22 @@ final class AccessibilityContractTests: XCTestCase {
 
   func testCuratedCategoryArtworkUsesGenreIDs() {
     let expected = [
-      2: "category_action",
-      1: "category_comedy",
-      9: "category_drama",
-      7: "category_thriller",
-      6: "category_family",
-      4: "category_scifi",
-      5: "category_fantasy"
+      1: "category_comedy", 2: "category_action", 3: "category_autobiography",
+      4: "category_scifi", 5: "category_fantasy", 6: "category_family",
+      7: "category_thriller", 8: "category_adventure", 9: "category_drama",
+      10: "category_melodrama", 12: "category_horror", 13: "category_detective",
+      14: "category_western", 15: "category_military", 17: "category_crime",
+      18: "category_historical", 19: "category_musical", 20: "category_sport",
+      23: "category_animation", 24: "category_documentray", 25: "category_anime",
+      101: "category_standup"
     ]
 
-    XCTAssertEqual(AppleTVCategoryArtwork.browseGenreIDs, [2, 1, 9, 7, 6, 4, 5])
+    XCTAssertEqual(Set(AppleTVBrowseArtwork.browseGenreIDs), Set(expected.keys))
     for (id, imageName) in expected {
-      XCTAssertEqual(AppleTVCategoryArtwork.imageName(forGenreID: id), imageName)
+      XCTAssertEqual(AppleTVBrowseArtwork.imageName(forGenreID: id), imageName)
       XCTAssertNotNil(NSImage(named: imageName), "Missing asset: \(imageName)")
     }
-    XCTAssertNil(AppleTVCategoryArtwork.imageName(forGenreID: 999))
+    XCTAssertNil(AppleTVBrowseArtwork.imageName(forGenreID: 999))
   }
 
   func testAppleTVSidebarSelectionStaysNeutral() throws {

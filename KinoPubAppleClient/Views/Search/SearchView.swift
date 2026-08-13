@@ -51,7 +51,7 @@ struct SearchView: View {
       .navigationTitle(Text(verbatim: "\u{200B}"))
       .routeDestinations()
       .handleError(state: $errorHandler.state)
-      .task { await model.loadGenres(previewLimit: AppleTVCategoryArtwork.browseGenreIDs.count) }
+      .task { await model.loadGenres(previewLimit: AppleTVBrowseArtwork.browseGenreIDs.count) }
       .sheet(item: $bookmarkTarget) { target in
         BookmarkActionSheet(
           model: features.library.makeBookmarkActionModel(item: target.item))

@@ -89,7 +89,7 @@ enum SidebarItem: Hashable, Identifiable {
   /// Fixed macOS Apple TV navigation. Everything else is surfaced as content on Home.
   static let appleTVPrimary: [SidebarItem] = [.search, .new]
   static let appleTVLibrary: [SidebarItem] = [
-    .newEpisodes, .watching, .category(.movie), .category(.serial), .bookmarks, .downloads,
+    .newEpisodes, .watching, .history, .category(.movie), .category(.serial), .bookmarks, .downloads,
   ]
   static let homeLibrary: [SidebarItem] = [.bookmarks, .history]
 

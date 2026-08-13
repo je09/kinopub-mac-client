@@ -76,6 +76,7 @@ final class ScreenHierarchyTests: XCTestCase {
       [
         SidebarItem.newEpisodes.id,
         SidebarItem.watching.id,
+        SidebarItem.history.id,
         SidebarItem.category(.movie).id,
         SidebarItem.category(.serial).id,
         SidebarItem.bookmarks.id,
@@ -113,10 +114,9 @@ final class ScreenHierarchyTests: XCTestCase {
     let dependencies = AppDependencies.preview()
     let view = HomeView(model: HomeModel(
       itemsService: VideoContentServiceMock(),
-      localProgressStore: LocalWatchProgressStore(inMemoryWith: Date.init),
       authState: authState,
       errorHandler: errorHandler,
-      clock: .fixed(Date(timeIntervalSince1970: 1_700_000_000))),
+      settings: dependencies.homeBrowseSettings),
       browseSearchModel: dependencies.featureFactories.browse.makeSearchModel(),
       browseCollectionsModel: dependencies.featureFactories.browse.makeCollectionsModel(previewLimit: 8))
       .environmentObject(NavigationState())
@@ -127,8 +127,8 @@ final class ScreenHierarchyTests: XCTestCase {
       .environmentObject(dependencies.libraryState)
       .environment(\.featureFactories, dependencies.featureFactories)
     
-    XCTAssertNoThrow(try view.inspect().find(text: "Popular Movies"))
-    XCTAssertNoThrow(try view.inspect().find(text: "Popular Series"))
+    XCTAssertNoThrow(try view.inspect().find(text: "New Movies"))
+    XCTAssertNoThrow(try view.inspect().find(text: "New Series"))
   }
   
   func testAuthLoadedHierarchyExposesCodeAndActivationAction() throws {

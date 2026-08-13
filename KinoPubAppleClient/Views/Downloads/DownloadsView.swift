@@ -5,6 +5,7 @@
 //  Created by Kirill Kunst on 22.07.2023.
 //
 
+import AppKit
 import SwiftUI
 import KinoPubKit
 import KinoPubUI
@@ -128,7 +129,21 @@ struct DownloadsView: View {
       ) { _ in
         catalog.toggle(download: download)
       }
-      .contextMenu { detailLink(for: download.metadata) }
+      .contextMenu {
+        Button {
+          catalog.toggle(download: download)
+        } label: {
+          Label(download.state == .inProgress ? "Pause" : "Resume",
+                systemImage: download.state == .inProgress ? "pause" : "play")
+        }
+        detailLink(for: download.metadata)
+        Divider()
+        Button(role: .destructive) {
+          catalog.cancel(download)
+        } label: {
+          Label("Cancel Download", systemImage: "xmark.circle")
+        }
+      }
     }
     .onDelete(perform: { indexSet in
       catalog.deleteActiveDownload(at: indexSet)
@@ -145,7 +160,25 @@ struct DownloadsView: View {
           fileSize: catalog.byteSize(for: catalog.localFileURL(for: fileInfo))
         ) { _ in }
       }
-      .contextMenu { detailLink(for: fileInfo.metadata) }
+      .contextMenu {
+        Button {
+          navigationState.downloadsRoutes.append(.player(fileInfo.metadata))
+        } label: {
+          Label("Play".localized, systemImage: "play.fill")
+        }
+        detailLink(for: fileInfo.metadata)
+        Button {
+          NSWorkspace.shared.activateFileViewerSelecting([catalog.localFileURL(for: fileInfo)])
+        } label: {
+          Label("Show in Finder", systemImage: "folder")
+        }
+        Divider()
+        Button(role: .destructive) {
+          catalog.delete(fileInfo)
+        } label: {
+          Label("Delete Download", systemImage: "trash")
+        }
+      }
     }
     .onDelete(perform: { indexSet in
       catalog.deleteDownloadedItem(at: indexSet)

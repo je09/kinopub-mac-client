@@ -13,6 +13,7 @@ struct WatchingView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var authState: AuthState
   @EnvironmentObject var errorHandler: ErrorHandler
+  @EnvironmentObject private var libraryState: LibraryViewState
   @StateObject private var model: WatchingModel
   // Local path: "New episodes" and "Watching" are two top-level screens — each owns its own
   // navigation stack so they never share one path binding (which would crash on switch).
@@ -38,13 +39,8 @@ struct WatchingView: View {
     // element so the large title collapses on scroll.
     WidthReader { width in
       ScrollView {
-        if model.tab == .newEpisodes {
-          episodesTypePicker
-            .padding(.bottom, 4)
-        } else {
-          watchlistKindPicker
-            .padding(.bottom, 4)
-        }
+        contentTypePicker
+          .padding(.bottom, 4)
         gridBody(width: width)
       }
       .refreshable { await model.refresh() }
@@ -67,32 +63,16 @@ struct WatchingView: View {
     }
   }
   
-  var episodesTypePicker: some View {
+  var contentTypePicker: some View {
     FilterChipBar(
-      items: WatchingEpisodesType.allCases.map {
+      items: WatchingContentType.available(for: model.tab).map {
         FilterChipItem(id: $0.rawValue, title: $0.title.localized)
       },
       selection: Binding(
-        get: { model.episodesType.rawValue },
+        get: { model.contentType.rawValue },
         set: {
-          if let type = WatchingEpisodesType(rawValue: $0) {
-            model.select(episodesType: type)
-          }
-        }
-      ))
-  }
-  
-  // Serials vs movies sub-filter for "Я смотрю".
-  var watchlistKindPicker: some View {
-    FilterChipBar(
-      items: WatchlistKind.allCases.map {
-        FilterChipItem(id: $0.rawValue, title: $0.title.localized)
-      },
-      selection: Binding(
-        get: { model.watchlistKind.rawValue },
-        set: {
-          if let kind = WatchlistKind(rawValue: $0) {
-            model.select(watchlistKind: kind)
+          if let type = WatchingContentType(rawValue: $0) {
+            model.select(contentType: type)
           }
         }
       ))
@@ -105,12 +85,46 @@ struct WatchingView: View {
           WatchingSerialView(serial: serial)
         }
         .buttonStyle(PlainButtonStyle())
+        .contextMenu { serialActions(serial) }
       }
     }
     .padding(.horizontal, 20)
     .padding(.top, 8)
   }
   
+  @ViewBuilder
+  private func serialActions(_ serial: WatchingSerial) -> some View {
+    if model.tab == .watchlist {
+      Button(role: .destructive) {
+        Task { await model.removeFromWatching(serial) }
+      } label: {
+        Label("Remove from Watching", systemImage: "rectangle.stack.badge.minus")
+      }
+    }
+
+    // Series require a concrete season/episode, which this summary payload does not provide.
+    // Movie watchlist entries can safely use the item-level watched endpoint.
+    if serial.type == MediaType.movie.rawValue {
+      Button {
+        Task { await model.setWatched(serial, value: true) }
+      } label: {
+        Label("Mark as Watched", systemImage: "checkmark.circle")
+      }
+    }
+
+    if !libraryState.bookmarkFolders.isEmpty {
+      Divider()
+      ForEach(libraryState.bookmarkFolders) { folder in
+        let selected = libraryState.isBookmarked(itemId: serial.id, folderId: folder.id)
+        Button {
+          Task { try? await libraryState.setBookmark(itemId: serial.id, folderId: folder.id, isOn: !selected) }
+        } label: {
+          Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+        }
+      }
+    }
+  }
+
   private func skeletonGrid(width: CGFloat) -> some View {
     LazyVGrid(columns: PosterGridLayout.columns(width: width, horizontalPadding: 20), spacing: 24) {
       ForEach(0..<12, id: \.self) { _ in

@@ -29,6 +29,7 @@ struct AppDependencies {
   let authState: AuthState
   let networkMonitor: NetworkMonitor
   let appearanceSettings: AppearanceSettings
+  let homeBrowseSettings: HomeBrowseSettings
   let windowSettings: WindowSettings
   let sectionVisibility: SectionVisibilityStore
   let libraryState: LibraryViewState
@@ -49,6 +50,7 @@ struct AppDependencies {
     let keychainStorage = KeychainStorageImpl(defaults: defaults)
     let accessTokenService = AccessTokenServiceImpl(storage: keychainStorage)
     let preferences = UserDefaultsPreferences(defaults: defaults)
+    let homeBrowseSettings = HomeBrowseSettings(defaults: defaults)
     let fileMetadata = SystemFileMetadataReader()
     let imageCache = ImageCache.shared
     let imageCacheActions = ImageCacheActions.live(cache: imageCache)
@@ -173,6 +175,7 @@ struct AppDependencies {
       localProgressStore: localProgressStore,
       libraryState: libraryState,
       preferences: preferences,
+      homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
       storageService: storageService,
       authState: authState,
@@ -191,6 +194,7 @@ struct AppDependencies {
       authState: authState,
       networkMonitor: networkMonitor,
       appearanceSettings: appearanceSettings,
+      homeBrowseSettings: homeBrowseSettings,
       windowSettings: windowSettings,
       sectionVisibility: sectionVisibility,
       libraryState: libraryState,
@@ -210,6 +214,8 @@ struct AppDependencies {
   static func preview() -> AppDependencies {
     let accessTokenService = AccessTokenServiceMock()
     let preferences = InMemoryUserPreferences()
+    let homeBrowseSettings = HomeBrowseSettings(
+      defaults: UserDefaults(suiteName: "KinoPubPreview.\(UUID().uuidString)")!)
     let fileMetadata = InMemoryFileMetadataReader()
     let notificationCenter = NotificationCenter()
     let clock = AppClock.fixed(Date(timeIntervalSince1970: 1_700_000_000))
@@ -279,6 +285,7 @@ struct AppDependencies {
       localProgressStore: localProgressStore,
       libraryState: libraryState,
       preferences: preferences,
+      homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
       storageService: .inMemory,
       authState: authState,
@@ -297,6 +304,7 @@ struct AppDependencies {
       authState: authState,
       networkMonitor: networkMonitor,
       appearanceSettings: appearanceSettings,
+      homeBrowseSettings: homeBrowseSettings,
       windowSettings: windowSettings,
       sectionVisibility: sectionVisibility,
       libraryState: libraryState,
@@ -348,6 +356,7 @@ struct AppDependencies {
     localProgressStore: LocalWatchProgressStore,
     libraryState: LibraryViewState,
     preferences: any UserPreferences,
+    homeBrowseSettings: HomeBrowseSettings,
     fileMetadata: any FileMetadataReading,
     storageService: StorageUsageService,
     authState: AuthState,
@@ -369,6 +378,7 @@ struct AppDependencies {
         pollingClock: authorizationPollingClock),
       browse: BrowseFeatureFactory(
         contentService: contentService,
+        libraryState: libraryState,
         epgService: epgService,
         collectionsService: collectionsService,
         searchRepository: searchRepository,
@@ -376,7 +386,8 @@ struct AppDependencies {
         localProgressStore: localProgressStore,
         authState: authState,
         errorHandler: errorHandler,
-        clock: clock),
+        clock: clock,
+        homeSettings: homeBrowseSettings),
       library: LibraryFeatureFactory(
         contentService: contentService,
         actionsService: actionsService,

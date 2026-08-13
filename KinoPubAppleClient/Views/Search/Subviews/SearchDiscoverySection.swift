@@ -40,7 +40,7 @@ struct SearchDiscoverySection: View {
           GenreBrowseCard(
             genre: genre,
             imageURL: model.genrePosters[genre.id],
-            tint: AppleTVCategoryArtwork.tint(forGenreID: genre.id))
+            tint: AppleTVBrowseArtwork.tint(forGenreID: genre.id))
         }
       }
     }
@@ -96,10 +96,10 @@ struct GenreBrowseCard: View {
 
   var body: some View {
     NavigationLink(value: Route.genreCatalog(genre.id, genre.title)) {
-      AppleTVCategoryCard(
+      AppleTVBrowseCard(
         title: genre.title,
         imageURL: imageURL,
-        imageName: AppleTVCategoryArtwork.imageName(forGenreID: genre.id),
+        imageName: AppleTVBrowseArtwork.imageName(forGenreID: genre.id),
         tint: tint)
     }
     .buttonStyle(.plain)

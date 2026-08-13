@@ -6,14 +6,18 @@
 //
 
 import SwiftUI
+import KinoPubBackend
 import KinoPubUI
 
 struct BookmarksView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var authState: AuthState
   @EnvironmentObject var errorHandler: ErrorHandler
+  @EnvironmentObject private var libraryState: LibraryViewState
   @StateObject private var catalog: BookmarksCatalog
   @Environment(\.sectionEmbedded) private var sectionEmbedded
+  @State private var folderToRename: Bookmark?
+  @State private var renameTitle = ""
   
   init(catalog: @autoclosure @escaping () -> BookmarksCatalog) {
     _catalog = StateObject(wrappedValue: catalog())
@@ -34,6 +38,19 @@ struct BookmarksView: View {
       .kinoScreen("Bookmarks".localized)
       .refreshable(action: catalog.refresh)
       .handleError(state: $errorHandler.state)
+      .alert("Rename folder".localized, isPresented: Binding(
+        get: { folderToRename != nil },
+        set: { if !$0 { folderToRename = nil } }
+      )) {
+        TextField("Folder name".localized, text: $renameTitle)
+        Button("Cancel".localized, role: .cancel) { folderToRename = nil }
+        Button("Rename".localized) {
+          guard let folder = folderToRename else { return }
+          folderToRename = nil
+          Task { await catalog.rename(folder, to: renameTitle) }
+        }
+        .disabled(renameTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      }
   }
   
   var bookmarksList: some View {
@@ -58,6 +75,9 @@ struct BookmarksView: View {
                   .overlay(alignment: .topTrailing) { MediaCardStatusBadge(item: item) }
                 }
                 .buttonStyle(.plain)
+                .contextMenu {
+                  mediaActions(item, currentFolder: bookmark)
+                }
               }
             } else {
               // Loading placeholder shelf.
@@ -66,11 +86,59 @@ struct BookmarksView: View {
               }
             }
           }
+          .contextMenu {
+            Button {
+              renameTitle = bookmark.title
+              folderToRename = bookmark
+            } label: {
+              Label("Rename folder".localized, systemImage: "pencil")
+            }
+          }
         }
       }
       .padding(.vertical, 16)
     }
     .background(Color.KinoPub.background)
+  }
+
+  @ViewBuilder
+  private func mediaActions(_ item: MediaItem, currentFolder: Bookmark) -> some View {
+    Button(role: .destructive) {
+      Task { await catalog.remove(item, from: currentFolder) }
+    } label: {
+      Label("Remove from folder".localized, systemImage: "bookmark.slash")
+    }
+
+    Divider()
+    ForEach(libraryState.bookmarkFolders.filter { $0.id != currentFolder.id }) { folder in
+      let selected = libraryState.isBookmarked(itemId: item.id, folderId: folder.id)
+      Button {
+        Task { try? await libraryState.setBookmark(itemId: item.id, folderId: folder.id, isOn: !selected) }
+      } label: {
+        Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+      }
+    }
+
+    Divider()
+    Button {
+      Task { try? await libraryState.toggleWatchlist(itemId: item.id) }
+    } label: {
+      Label(
+        (libraryState.inWatchlist(itemId: item.id) ?? item.inWatchlist == true)
+          ? "Remove from Watching" : "Add to Watching",
+        systemImage: "play.rectangle.on.rectangle")
+    }
+
+    if !item.isSeries {
+      let watched = libraryState.movieWatched(
+        itemId: item.id, serverWatched: item.videos?.first?.isWatched ?? false)
+      Button {
+        Task { try? await libraryState.setMovieWatched(itemId: item.id, value: !watched) }
+      } label: {
+        Label(watched ? "Mark as Unwatched" : "Mark as Watched",
+              systemImage: watched ? "eye.slash" : "checkmark.circle")
+      }
+    }
   }
 }
 

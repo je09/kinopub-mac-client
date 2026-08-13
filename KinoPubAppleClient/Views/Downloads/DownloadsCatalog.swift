@@ -59,6 +59,19 @@ final class DownloadsCatalog: ObservableObject {
     }
   }
   
+  func delete(_ fileInfo: DownloadedFileInfo<DownloadMeta>) {
+    guard let index = downloadedItems.firstIndex(where: { $0.originalURL == fileInfo.originalURL }) else { return }
+    downloadsDatabase.remove(fileInfo: fileInfo)
+    downloadedItems.remove(at: index)
+    recomputeTotalSize()
+  }
+
+  func cancel(_ download: Download<DownloadMeta>) {
+    downloadManager.removeDownload(for: download.url)
+    activeDownloads.removeAll { $0.url == download.url }
+    recomputeTotalSize()
+  }
+
   func deleteDownloadedItem(at indexSet: IndexSet) {
     for index in indexSet {
       downloadsDatabase.remove(fileInfo: downloadedItems[index])

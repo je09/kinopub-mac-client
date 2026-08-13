@@ -61,6 +61,7 @@ struct AuthFeatureFactory {
 
 struct BrowseFeatureFactory {
   let contentService: VideoContentService
+  let libraryState: LibraryViewState
   let epgService: EPGService
   let collectionsService: CollectionsService
   let searchRepository: any SearchRepository
@@ -69,6 +70,7 @@ struct BrowseFeatureFactory {
   let authState: AuthState
   let errorHandler: ErrorHandler
   let clock: AppClock
+  let homeSettings: HomeBrowseSettings
 
   @MainActor func makeSearchModel() -> SearchModel {
     SearchModel(
@@ -80,10 +82,9 @@ struct BrowseFeatureFactory {
   @MainActor func makeHomeModel() -> HomeModel {
     HomeModel(
       itemsService: contentService,
-      localProgressStore: localProgressStore,
       authState: authState,
       errorHandler: errorHandler,
-      clock: clock)
+      settings: homeSettings)
   }
 
   @MainActor
@@ -137,6 +138,7 @@ struct BrowseFeatureFactory {
   @MainActor func makeWatchingModel(tab: WatchingTab) -> WatchingModel {
     WatchingModel(
       itemsService: contentService,
+      libraryState: libraryState,
       authState: authState,
       errorHandler: errorHandler,
       tab: tab)

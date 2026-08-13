@@ -75,6 +75,36 @@ class BookmarksCatalog: ObservableObject {
     }
   }
   
+  func rename(_ folder: Bookmark, to newTitle: String) async {
+    let trimmed = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty, trimmed != folder.title else { return }
+    do {
+      let loadedItems: [MediaItem]
+      if let cached = folderItems[folder.id] {
+        loadedItems = cached
+      } else {
+        loadedItems = try await contentService.fetchBookmarkItems(id: "\(folder.id)").items
+      }
+      let replacementID = try await libraryState.renameBookmarkFolder(
+        id: folder.id, title: trimmed, itemIds: loadedItems.map(\.id))
+      folderItems.removeValue(forKey: folder.id)
+      folderItems[replacementID] = loadedItems
+    } catch {
+      errorHandler.setError(error)
+    }
+  }
+
+  func remove(_ item: MediaItem, from folder: Bookmark) async {
+    let previous = folderItems[folder.id] ?? []
+    folderItems[folder.id]?.removeAll { $0.id == item.id }
+    do {
+      try await libraryState.setBookmark(itemId: item.id, folderId: folder.id, isOn: false)
+    } catch {
+      folderItems[folder.id] = previous
+      errorHandler.setError(error)
+    }
+  }
+
   @Sendable @MainActor
   func refresh() async {
     items = Bookmark.skeletonMock()

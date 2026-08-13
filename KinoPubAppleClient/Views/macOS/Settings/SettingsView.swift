@@ -11,6 +11,7 @@ import KinoPubUI
 struct SettingsView: View {
   @EnvironmentObject private var windowSettings: WindowSettings
   @EnvironmentObject private var appearance: AppearanceSettings
+  @EnvironmentObject private var homeSettings: HomeBrowseSettings
   @Environment(\.featureFactories) private var injectedFeatures
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @StateObject private var model: PreferencesSettingsModel
@@ -155,6 +156,11 @@ struct SettingsView: View {
       }
 
       Section("Content".localized) {
+        Picker("Home rating source", selection: $homeSettings.ratingSource) {
+          ForEach(HomeRatingSource.allCases) { source in
+            Text(source.title).tag(source)
+          }
+        }
         NavigationLink("Sections".localized) { SectionsSettingsView() }
       }
 

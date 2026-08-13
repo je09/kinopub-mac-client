@@ -100,6 +100,7 @@ extension View {
       .environmentObject(dependencies.errorHandler)
       .environmentObject(dependencies.networkMonitor)
       .environmentObject(dependencies.appearanceSettings)
+      .environmentObject(dependencies.homeBrowseSettings)
       .environmentObject(dependencies.sectionVisibility)
       .environmentObject(dependencies.accountProfile)
       .environment(\.featureFactories, dependencies.featureFactories)

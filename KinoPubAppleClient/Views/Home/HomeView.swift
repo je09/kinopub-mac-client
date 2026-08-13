@@ -46,11 +46,6 @@ struct HomeView: View {
           heroSection
           
           LazyVStack(alignment: .leading, spacing: 20) {
-            if model.continueWatchingLoading {
-              continueWatchingPlaceholderShelf
-            } else if !model.continueWatching.isEmpty {
-              continueWatchingShelf
-            }
             ForEach(model.shelves) { shelf in
               if isShelfVisible(shelf) {
                 shelfView(shelf)
@@ -75,7 +70,6 @@ struct HomeView: View {
       .background(Color.clear)
       .accessibilityIdentifier(AccessibilityID.homeScreen)
       .refreshable { await model.refresh() }
-      .task { await model.refreshContinueWatchingIfStale() }
       // Include the trailer URL in the task identity: list items initially have no playable trailer
       // and are enriched asynchronously without changing their media id.
       .task(id: featuredPreviewTaskID) {
@@ -345,37 +339,6 @@ struct HomeView: View {
     .onTapGesture { focusedHeroID = nil }
   }
   
-  @ViewBuilder
-  private var continueWatchingPlaceholderShelf: some View {
-    MediaShelf(title: "Continue Watching".localized) {
-      ForEach(0..<6, id: \.self) { _ in
-        ContinueWatchingCard.placeholder()
-      }
-    }
-  }
-  
-  private var continueWatchingShelf: some View {
-    MediaShelf(
-      title: "Continue Watching".localized,
-      headerValue: Route.mediaList(model.continueWatching.map { $0.item }, "Continue Watching".localized)
-    ) {
-      ForEach(model.continueWatching) { entry in
-        NavigationLink(value: Route.details(entry.item)) {
-          ContinueWatchingCard(
-            imageURL: entry.item.posters.wide ?? entry.item.posters.big,
-            title: entry.item.localizedTitle,
-            subtitle: entry.subtitle,
-            progress: entry.progress
-          )
-          .overlay(alignment: .topTrailing) {
-            MediaCardStatusBadge(item: entry.item, showsWatched: false)
-          }
-        }
-        .buttonStyle(.plain)
-      }
-    }
-  }
-  
   /// A shelf maps to a library category (via its filter's content type). Hide it from Home when the
   /// user has hidden that section in Profile → Sections. Skeleton/filterless shelves always show.
   private func isShelfVisible(_ shelf: HomeModel.Shelf) -> Bool {
@@ -512,7 +475,7 @@ private struct HomeBrowseSections: View {
       collectionShelf
     }
     .task {
-      await searchModel.loadGenres(previewLimit: AppleTVCategoryArtwork.browseGenreIDs.count)
+      await searchModel.loadGenres(previewLimit: AppleTVBrowseArtwork.browseGenreIDs.count)
       await libraryState.loadBookmarkFoldersIfNeeded()
     }
   }
@@ -523,7 +486,7 @@ private struct HomeBrowseSections: View {
       browseLink(.history, title: "History".localized, icon: "clock.arrow.circlepath", tint: .indigo)
       ForEach(libraryState.bookmarkFolders) { folder in
         NavigationLink(value: Route.bookmarkFolder(folder)) {
-          AppleTVCategoryCard(
+          AppleTVBrowseCard(
             title: folder.title,
             systemImage: "folder.fill",
             tint: .orange)
@@ -542,7 +505,7 @@ private struct HomeBrowseSections: View {
         GenreBrowseCard(
           genre: genre,
           imageURL: searchModel.genrePosters[genre.id],
-          tint: AppleTVCategoryArtwork.tint(forGenreID: genre.id))
+          tint: AppleTVBrowseArtwork.tint(forGenreID: genre.id))
       }
     }
     .accessibilityElement(children: .contain)
@@ -559,11 +522,10 @@ private struct HomeBrowseSections: View {
       ) {
         ForEach(Array(collectionsModel.collections.prefix(8))) { collection in
           NavigationLink(value: Route.collection(collection)) {
-            AppleTVCategoryCard(
+            AppleTVBrowseCard(
               title: collection.title,
               imageURL: collectionsModel.collectionItems[collection.id]?.first?.posters.medium,
-              systemImage: "rectangle.stack.fill",
-              tint: .purple)
+              tint: AppleTVBrowseArtwork.tint(forCollectionID: collection.id))
           }
           .buttonStyle(.plain)
         }
@@ -582,7 +544,7 @@ private struct HomeBrowseSections: View {
     imageName: String? = nil
   ) -> some View {
     NavigationLink(value: route) {
-      AppleTVCategoryCard(
+      AppleTVBrowseCard(
         title: title,
         imageName: imageName,
         systemImage: icon,

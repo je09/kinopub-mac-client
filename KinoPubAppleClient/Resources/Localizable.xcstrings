@@ -270,6 +270,16 @@
         }
       }
     },
+    "%@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
     "%@: " : {
 
     },
@@ -979,6 +989,9 @@
           }
         }
       }
+    },
+    "Add to Watching" : {
+
     },
     "Add to watchlist" : {
       "extractionState" : "stale",
@@ -4279,6 +4292,9 @@
         }
       }
     },
+    "Cancel Download" : {
+
+    },
     "Caps streaming quality. Auto lets the player adapt to your connection." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7164,6 +7180,9 @@
           }
         }
       }
+    },
+    "Delete Download" : {
+
     },
     "Delete folder" : {
       "extractionState" : "stale",
@@ -12113,6 +12132,9 @@
         }
       }
     },
+    "Home rating source" : {
+
+    },
     "Hot" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14339,7 +14361,6 @@
       }
     },
     "Mark as Unwatched" : {
-      "extractionState" : "stale",
       "localizations" : {
         "az" : {
           "stringUnit" : {
@@ -14440,7 +14461,6 @@
       }
     },
     "Mark as Watched" : {
-      "extractionState" : "stale",
       "localizations" : {
         "az" : {
           "stringUnit" : {
@@ -19953,6 +19973,9 @@
         }
       }
     },
+    "Pause" : {
+
+    },
     "Pause download" : {
       "extractionState" : "manual"
     },
@@ -22104,6 +22127,9 @@
         }
       }
     },
+    "Remove from Watching" : {
+
+    },
     "Remove leftover download files" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -22861,7 +22887,6 @@
       }
     },
     "Resume" : {
-      "extractionState" : "stale",
       "localizations" : {
         "az" : {
           "stringUnit" : {
@@ -24494,6 +24519,9 @@
           }
         }
       }
+    },
+    "Show in Finder" : {
+
     },
     "Show less" : {
       "extractionState" : "stale",
@@ -27153,6 +27181,9 @@
           }
         }
       }
+    },
+    "Toggle Watching" : {
+
     },
     "Top Results" : {
       "extractionState" : "stale",

@@ -7,16 +7,20 @@
 
 import Foundation
 import SwiftUI
+import KinoPubBackend
 import KinoPubUI
 
 struct BookmarkView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var errorHandler: ErrorHandler
-  
+  @EnvironmentObject private var libraryState: LibraryViewState
+
   @StateObject private var model: BookmarkModel
   @Environment(\.dismiss) private var dismiss
   
   @State private var showDeleteConfirm = false
+  @State private var showRename = false
+  @State private var renameTitle = ""
   
   init(model: @autoclosure @escaping () -> BookmarkModel) {
     _model = StateObject(wrappedValue: model())
@@ -39,8 +43,19 @@ struct BookmarkView: View {
         sortMenu
       }
       ToolbarItem(placement: .primaryAction) {
+        renameButton
+      }
+      ToolbarItem(placement: .primaryAction) {
         deleteButton
       }
+    }
+    .alert("Rename folder".localized, isPresented: $showRename) {
+      TextField("Folder name".localized, text: $renameTitle)
+      Button("Cancel".localized, role: .cancel) {}
+      Button("Rename".localized) {
+        Task { _ = await model.rename(to: renameTitle) }
+      }
+      .disabled(renameTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
     .alert("Delete folder".localized, isPresented: $showDeleteConfirm) {
       Button("Cancel".localized, role: .cancel) {}
@@ -75,7 +90,16 @@ struct BookmarkView: View {
     .accessibilityValue(model.sort.title)
   }
   
-  // Folder delete is the only management action kino.pub's API supports (no rename endpoint exists).
+  var renameButton: some View {
+    Button {
+      renameTitle = model.title
+      showRename = true
+    } label: {
+      Image(systemName: "pencil")
+    }
+    .accessibilityLabel("Rename folder".localized)
+  }
+
   var deleteButton: some View {
     Button(role: .destructive) {
       showDeleteConfirm = true
@@ -99,14 +123,44 @@ struct BookmarkView: View {
           RouteLinkProvider().link(for: item)
         }, statusOverlay: { MediaCardStatusBadge(item: $0) },
         contextMenu: { item in
-          AnyView(
-            Button(role: .destructive) {
-              Task { await model.removeFromFolder(item) }
-            } label: {
-              Label("Remove from folder".localized, systemImage: "bookmark.slash")
-            }
-          )
+          AnyView(mediaActions(item))
         })
+    }
+  }
+
+  @ViewBuilder
+  private func mediaActions(_ item: MediaItem) -> some View {
+    Button(role: .destructive) {
+      Task { await model.removeFromFolder(item) }
+    } label: {
+      Label("Remove from folder".localized, systemImage: "bookmark.slash")
+    }
+
+    ForEach(libraryState.bookmarkFolders.filter { $0.id != model.bookmark.id }) { folder in
+      let selected = libraryState.isBookmarked(itemId: item.id, folderId: folder.id)
+      Button {
+        Task { try? await libraryState.setBookmark(itemId: item.id, folderId: folder.id, isOn: !selected) }
+      } label: {
+        Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+      }
+    }
+
+    Divider()
+    Button {
+      Task { try? await libraryState.toggleWatchlist(itemId: item.id) }
+    } label: {
+      Label("Toggle Watching", systemImage: "play.rectangle.on.rectangle")
+    }
+
+    if !item.isSeries {
+      let watched = libraryState.movieWatched(
+        itemId: item.id, serverWatched: item.videos?.first?.isWatched ?? false)
+      Button {
+        Task { try? await libraryState.setMovieWatched(itemId: item.id, value: !watched) }
+      } label: {
+        Label(watched ? "Mark as Unwatched" : "Mark as Watched",
+              systemImage: watched ? "eye.slash" : "checkmark.circle")
+      }
     }
   }
 }

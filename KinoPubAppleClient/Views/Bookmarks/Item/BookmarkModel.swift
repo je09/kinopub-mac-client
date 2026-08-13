@@ -112,6 +112,31 @@ class BookmarkModel: ObservableObject {
   }
   
   /// Delete the folder. Returns true on success so the view can dismiss back to the folders list.
+  func rename(to newTitle: String) async -> Bool {
+    let trimmed = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty, trimmed != title else { return false }
+    do {
+      let folderItems: [MediaItem]
+      if items.contains(where: { $0.skeleton == true }) {
+        folderItems = try await contentService.fetchBookmarkItems(id: "\(bookmark.id)").items
+      } else {
+        folderItems = items
+      }
+      let newID = try await libraryState.renameBookmarkFolder(
+        id: bookmark.id, title: trimmed, itemIds: folderItems.map(\.id))
+      bookmark = Bookmark(
+        id: newID, title: trimmed, views: bookmark.views, count: bookmark.count,
+        created: bookmark.created, updated: bookmark.updated)
+      title = trimmed
+      toastMessage = .success("Folder renamed".localized)
+      return true
+    } catch {
+      Logger.app.debug("rename bookmark folder error: \(error)")
+      errorHandler.setError(error)
+      return false
+    }
+  }
+
   func delete() async -> Bool {
     do {
       try await libraryState.removeBookmarkFolder(id: bookmark.id)

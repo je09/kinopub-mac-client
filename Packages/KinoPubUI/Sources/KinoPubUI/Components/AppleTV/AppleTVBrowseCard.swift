@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Apple TV-style browse tile used for genres, collections and library destinations.
-public struct AppleTVCategoryCard: View {
+/// Shared Apple TV-style artwork tile for genres, collections and library destinations.
+public struct AppleTVBrowseCard: View {
   private let title: String
   private let imageURL: String?
   private let imageName: String?
@@ -95,30 +95,65 @@ public struct AppleTVCategoryCard: View {
   }
 }
 
-public enum AppleTVCategoryArtwork {
-  public static let browseGenreIDs = [2, 1, 9, 7, 6, 4, 5]
+public enum AppleTVBrowseArtwork {
+  /// Curated cards backed by exact `/v1/genres?type=movie` IDs, in discovery order.
+  public static let browseGenreIDs = [
+    2, 1, 9, 7, 12, 4, 5, 8, 17, 13, 10,
+    6, 23, 25, 3, 15, 18, 24, 19, 20, 101, 14
+  ]
 
   public static func imageName(forGenreID id: Int) -> String? {
     [
       1: "category_comedy",
       2: "category_action",
+      3: "category_autobiography",
       4: "category_scifi",
       5: "category_fantasy",
       6: "category_family",
       7: "category_thriller",
-      9: "category_drama"
+      8: "category_adventure",
+      9: "category_drama",
+      10: "category_melodrama",
+      12: "category_horror",
+      13: "category_detective",
+      14: "category_western",
+      15: "category_military",
+      17: "category_crime",
+      18: "category_historical",
+      19: "category_musical",
+      20: "category_sport",
+      23: "category_animation",
+      24: "category_documentray",
+      25: "category_anime",
+      101: "category_standup"
     ][id]
   }
 
   public static func tint(forGenreID id: Int) -> Color {
-    [
-      1: Color(red: 0.18, green: 0.72, blue: 0.48),
-      2: Color(red: 1.0, green: 0.38, blue: 0.08),
-      4: Color(red: 0.18, green: 0.72, blue: 0.82),
-      5: Color(red: 0.56, green: 0.30, blue: 0.86),
-      6: Color(red: 0.92, green: 0.28, blue: 0.56),
-      7: Color(red: 0.18, green: 0.42, blue: 0.76),
-      9: Color(red: 0.12, green: 0.34, blue: 0.58)
-    ][id] ?? .accentColor
+    let palette = [
+      Color(red: 1.0, green: 0.38, blue: 0.08),
+      Color(red: 0.18, green: 0.72, blue: 0.48),
+      Color(red: 0.12, green: 0.34, blue: 0.58),
+      Color(red: 0.18, green: 0.42, blue: 0.76),
+      Color(red: 0.72, green: 0.18, blue: 0.28),
+      Color(red: 0.18, green: 0.72, blue: 0.82),
+      Color(red: 0.56, green: 0.30, blue: 0.86),
+      Color(red: 0.92, green: 0.28, blue: 0.56)
+    ]
+    guard let index = browseGenreIDs.firstIndex(of: id) else { return .accentColor }
+    return palette[index % palette.count]
+  }
+
+  /// Stable collection colours prevent every card from receiving the same purple grade.
+  public static func tint(forCollectionID id: Int) -> Color {
+    let palette = [
+      Color(red: 0.96, green: 0.34, blue: 0.08),
+      Color(red: 0.16, green: 0.62, blue: 0.78),
+      Color(red: 0.52, green: 0.30, blue: 0.84),
+      Color(red: 0.16, green: 0.68, blue: 0.43),
+      Color(red: 0.88, green: 0.25, blue: 0.52),
+      Color(red: 0.12, green: 0.38, blue: 0.72)
+    ]
+    return palette[abs(id) % palette.count]
   }
 }
