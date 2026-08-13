@@ -398,11 +398,11 @@ struct PlayerView: View {
 
 private extension View {
   func playerGlassCircle() -> some View {
-    systemGlass(in: Circle())
+    systemClearInteractiveGlass(in: Circle())
   }
 
   func playerGlassCapsule() -> some View {
-    systemGlass(in: Capsule())
+    systemClearInteractiveGlass(in: Capsule())
   }
 
   func playerHoverEffect() -> some View {

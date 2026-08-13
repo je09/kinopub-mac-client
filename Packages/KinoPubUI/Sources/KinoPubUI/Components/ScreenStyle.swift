@@ -95,6 +95,21 @@ public extension View {
 #endif
   }
 
+  /// Uses the highly transparent, interactive Liquid Glass intended for controls over rich media.
+  /// Keep this scoped to playback chrome; ordinary app surfaces need the stronger regular material.
+  @ViewBuilder
+  func systemClearInteractiveGlass<S: Shape>(in shape: S) -> some View {
+#if compiler(>=6.2)
+    if #available(macOS 26.0, *) {
+      self.glassEffect(.clear.interactive(), in: shape)
+    } else {
+      self.background(.ultraThinMaterial, in: shape)
+    }
+#else
+    self.background(.ultraThinMaterial, in: shape)
+#endif
+  }
+
   /// Adds noninteractive system glass behind controls that must remain above the effect layer.
   @ViewBuilder
   func systemGlassBackground<S: Shape>(in shape: S) -> some View {
