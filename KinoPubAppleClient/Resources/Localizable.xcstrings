@@ -23,9 +23,6 @@
         }
       }
     },
-    "​" : {
-
-    },
     " · %@" : {
 
     },
@@ -13317,6 +13314,9 @@
         }
       }
     },
+    "KinoPub" : {
+
+    },
     "KinoPub Red" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24522,6 +24522,9 @@
           }
         }
       }
+    },
+    "Show IMDb ratings on episodes" : {
+
     },
     "Show in Finder" : {
 

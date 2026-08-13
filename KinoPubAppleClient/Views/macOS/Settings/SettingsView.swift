@@ -161,6 +161,7 @@ struct SettingsView: View {
             Text(source.title).tag(source)
           }
         }
+        Toggle("Show IMDb ratings on episodes", isOn: $homeSettings.showsEpisodeIMDbRatings)
         NavigationLink("Sections".localized) { SectionsSettingsView() }
       }
 

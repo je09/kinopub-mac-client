@@ -9,12 +9,14 @@ import SwiftUI
 
 public struct EpisodeCard: View {
 
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   private let imageURL: String?
   private let overline: String?
   private let title: String
   private let summary: String?
   private let footnote: String?
   private let progress: Double?
+  private let imdbRating: Double?
   private let width: CGFloat
   private let onMore: (() -> Void)?
 
@@ -24,6 +26,7 @@ public struct EpisodeCard: View {
               summary: String? = nil,
               footnote: String? = nil,
               progress: Double? = nil,
+              imdbRating: Double? = nil,
               width: CGFloat = 300,
               onMore: (() -> Void)? = nil) {
     self.imageURL = imageURL
@@ -32,6 +35,7 @@ public struct EpisodeCard: View {
     self.summary = summary
     self.footnote = footnote
     self.progress = progress
+    self.imdbRating = imdbRating
     self.width = width
     self.onMore = onMore
   }
@@ -90,6 +94,33 @@ public struct EpisodeCard: View {
     .frame(width: width, height: thumbnailHeight)
     .clipped()
     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .overlay(alignment: .topLeading) {
+      if let imdbRating, imdbRating > 0 {
+        HStack(spacing: 5) {
+          Text("IMDb")
+            .font(.system(size: 10, weight: .black))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 4)
+            .frame(height: 16)
+            .background(Color(red: 0.96, green: 0.78, blue: 0.12), in: RoundedRectangle(cornerRadius: 3))
+          Text(imdbRating.formatted(.number.precision(.fractionLength(1))))
+            .font(.system(size: 12, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+        }
+        .padding(.horizontal, 7)
+        .frame(height: 26)
+        .background(.black.opacity(0.72), in: Capsule())
+        .padding(8)
+        .accessibilityLabel("IMDb \(imdbRating.formatted(.number.precision(.fractionLength(1))))")
+        .transition(
+          reduceMotion
+            ? .opacity
+            : .opacity.combined(with: .scale(scale: 0.94, anchor: .topLeading)))
+      }
+    }
+    .animation(
+      reduceMotion ? .easeOut(duration: 0.18) : .easeOut(duration: 0.28),
+      value: imdbRating)
     .overlay(alignment: .bottom) {
       if let progress, progress > 0 {
         GeometryReader { geo in

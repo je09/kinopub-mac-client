@@ -382,22 +382,7 @@ struct MediaHeroSection: View {
   }
 
   private func playLabel(_ title: String, subtitle: String? = nil, fullWidth: Bool = false) -> some View {
-    HStack(spacing: 10) {
-      Image(systemName: "play.fill")
-      VStack(alignment: .leading, spacing: 1) {
-        Text(title).font(.system(size: 16, weight: .semibold))
-        if let subtitle {
-          Text(subtitle)
-            .font(.system(size: 11, weight: .medium))
-            .opacity(0.85)
-        }
-      }
-    }
-    .foregroundStyle(.white)
-    .padding(.horizontal, 20)
-    .frame(maxWidth: fullWidth ? .infinity : nil)
-    .frame(minHeight: AppleTVLayout.heroButtonHeight)
-    .background(Capsule().fill(Color.accentColor))
+    HeroPlayLabel(title: title, subtitle: subtitle, fullWidth: fullWidth)
   }
 
   /// Resume detail shown under "Continue": "S{n} · E{n} · {time}" for series, just time for movies.
@@ -474,5 +459,38 @@ struct MediaHeroSection: View {
   /// Every episode in playback order, with the parent metadata needed for watch sync.
   private var episodeQueue: [Episode] {
     mediaItem.orderedEpisodes.map { filledEpisode($0.episode, in: $0.season) }
+  }
+}
+
+private struct HeroPlayLabel: View {
+  let title: String
+  let subtitle: String?
+  let fullWidth: Bool
+  @State private var hovering = false
+
+  var body: some View {
+    HStack(spacing: 10) {
+      Image(systemName: "play.fill")
+        .font(.system(size: 15, weight: .bold))
+      VStack(alignment: .leading, spacing: 1) {
+        Text(title)
+          .font(.system(size: 16, weight: .semibold))
+        if let subtitle {
+          Text(subtitle)
+            .font(.system(size: 11, weight: .semibold))
+            .opacity(0.72)
+        }
+      }
+    }
+    .foregroundStyle(.black.opacity(0.92))
+    .padding(.horizontal, 20)
+    .frame(maxWidth: fullWidth ? .infinity : nil)
+    .frame(minHeight: AppleTVLayout.heroButtonHeight)
+    .background(Capsule().fill(.white.opacity(hovering ? 1 : 0.92)))
+    .contentShape(Capsule())
+    .scaleEffect(hovering ? 1.035 : 1)
+    .shadow(color: .white.opacity(hovering ? 0.18 : 0), radius: 9)
+    .onHover { hovering = $0 }
+    .animation(.easeOut(duration: 0.14), value: hovering)
   }
 }

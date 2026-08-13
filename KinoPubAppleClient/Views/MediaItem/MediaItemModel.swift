@@ -25,11 +25,13 @@ class MediaItemModel: ObservableObject {
   private let errorHandler: ErrorHandler
   private let libraryState: LibraryViewState
   private let seasonDownloadManager: SeasonDownloadManager
+  private let episodeRatingsService: any EpisodeRatingsService
   public let linkProvider: NavigationLinkProvider
   public let mediaItemId: Int
   
   @Published public var mediaItem: MediaItem = MediaItem.mock()
   @Published public var itemLoaded: Bool = false
+  @Published public private(set) var episodeRatings: [EpisodeRatingKey: Double] = [:]
   /// The user's like/dislike for this title this session. kino.pub voting is ONE-TIME (you can't
   /// change a cast vote), and there's no API to read a prior vote, so this starts `.none` each session.
   @Published public var myVote: UserVote = .none
@@ -176,6 +178,7 @@ class MediaItemModel: ObservableObject {
     libraryState: LibraryViewState,
     localProgressStore: LocalWatchProgressStore,
     seasonDownloadManager: SeasonDownloadManager,
+    episodeRatingsService: any EpisodeRatingsService,
     extrasService: any MediaExtrasProviding,
     preferences: any UserPreferences
   ) {
@@ -187,12 +190,23 @@ class MediaItemModel: ObservableObject {
     self.libraryState = libraryState
     self.localProgressStore = localProgressStore
     self.seasonDownloadManager = seasonDownloadManager
+    self.episodeRatingsService = episodeRatingsService
     self.recommendations = MediaRecommendationsLoader(
       itemsService: itemsService,
       errorHandler: errorHandler)
     self.extras = MediaExtrasLoader(extrasService: extrasService)
     self.preferences = preferences
     self.preferredThreeDMode = preferences.threeDMode
+  }
+
+  func setEpisodeRatingsVisible(_ visible: Bool) {
+    guard visible, let imdbID = mediaItem.imdb else {
+      episodeRatings = [:]
+      return
+    }
+    Task {
+      episodeRatings = (try? await episodeRatingsService.ratings(imdbID: imdbID)) ?? [:]
+    }
   }
 
   func cacheLoadedItem() {

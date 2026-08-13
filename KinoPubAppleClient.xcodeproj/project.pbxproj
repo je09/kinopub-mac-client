@@ -26,6 +26,7 @@
 		BBBBBBBB0000000000010010 /* MediaExtrasSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000000010 /* MediaExtrasSections.swift */; };
 		BBBBBBBB000000000001000F /* MediaContentSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB000000000000000F /* MediaContentSections.swift */; };
 		BBBBBBBB000000000001000E /* MediaEpisodesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB000000000000000E /* MediaEpisodesSection.swift */; };
+		D80000000000000000000001 /* EpisodeIMDbRatings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D80000000000000000000002 /* EpisodeIMDbRatings.swift */; };
 		BBBBBBBB000000000001000D /* MediaDownloadMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB000000000000000D /* MediaDownloadMenu.swift */; };
 		BBBBBBBB000000000001000C /* MediaHeroSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB000000000000000C /* MediaHeroSection.swift */; };
 		BBBBBBBB000000000001000B /* MediaExtrasLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB000000000000000B /* MediaExtrasLoader.swift */; };
@@ -189,6 +190,7 @@
 		BBBBBBBB0000000000000010 /* MediaExtrasSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sections/MediaExtrasSections.swift; sourceTree = "<group>"; };
 		BBBBBBBB000000000000000F /* MediaContentSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sections/MediaContentSections.swift; sourceTree = "<group>"; };
 		BBBBBBBB000000000000000E /* MediaEpisodesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sections/MediaEpisodesSection.swift; sourceTree = "<group>"; };
+		D80000000000000000000002 /* EpisodeRatingsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodeRatings/EpisodeRatingsService.swift; sourceTree = "<group>"; };
 		BBBBBBBB000000000000000D /* MediaDownloadMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sections/MediaDownloadMenu.swift; sourceTree = "<group>"; };
 		BBBBBBBB000000000000000C /* MediaHeroSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sections/MediaHeroSection.swift; sourceTree = "<group>"; };
 		BBBBBBBB000000000000000B /* MediaExtrasLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaExtrasLoader.swift; sourceTree = "<group>"; };
@@ -857,6 +859,7 @@
 		CCF388172A7187F900242581 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				D80000000000000000000002 /* EpisodeRatingsService.swift */,
 				B30000000000000000000003 /* RecentSearchRepository.swift */,
 				BBBBBBBB0000000000000013 /* KinopoiskTextSanitizer.swift */,
 				BBBBBBBB0000000000000002 /* StorageUsageRepository.swift */,
@@ -1111,6 +1114,7 @@
 				BBBBBBBB0000000000010010 /* MediaExtrasSections.swift in Sources */,
 				BBBBBBBB000000000001000F /* MediaContentSections.swift in Sources */,
 				BBBBBBBB000000000001000E /* MediaEpisodesSection.swift in Sources */,
+				D80000000000000000000001 /* EpisodeRatingsService.swift in Sources */,
 				BBBBBBBB000000000001000D /* MediaDownloadMenu.swift in Sources */,
 				BBBBBBBB000000000001000C /* MediaHeroSection.swift in Sources */,
 				BBBBBBBB000000000001000B /* MediaExtrasLoader.swift in Sources */,

@@ -14,6 +14,7 @@ import KinoPubUI
 struct MediaEpisodesSection: View {
   @ObservedObject var model: MediaItemModel
   @EnvironmentObject private var libraryState: LibraryViewState
+  @EnvironmentObject private var homeSettings: HomeBrowseSettings
   @State private var selectedSeasonNumber: Int?
 
   private var mediaItem: MediaItem { model.mediaItem }
@@ -39,7 +40,10 @@ struct MediaEpisodesSection: View {
                     title: episode.fixedTitle,
                     footnote: Swift.Duration.seconds(max(episode.duration, 60)).formatted(
                       .units(allowed: [.minutes], width: .abbreviated)),
-                    progress: episodeProgress(episode, in: season)
+                    progress: episodeProgress(episode, in: season),
+                    imdbRating: model.episodeRatings[.init(
+                      season: season.number,
+                      episode: episode.number)]
                   )
                   .overlay(alignment: .topTrailing) {
                     if model.isEpisodeWatched(episode) {
@@ -93,7 +97,14 @@ struct MediaEpisodesSection: View {
           }
         }
       }
+      .task(id: episodeRatingsTaskID) {
+        model.setEpisodeRatingsVisible(homeSettings.showsEpisodeIMDbRatings)
+      }
     }
+  }
+
+  private var episodeRatingsTaskID: String {
+    "\(homeSettings.showsEpisodeIMDbRatings)-\(mediaItem.imdb ?? 0)"
   }
 
   /// The most recently watched (or in-progress) episode across all seasons.
@@ -136,32 +147,27 @@ struct MediaEpisodesSection: View {
   @ViewBuilder
   private func seasonPicker(seasons: [Season], current: Season) -> some View {
     if seasons.count > 1 {
-      Menu {
-        ForEach(seasons) { season in
-          Button {
-            selectedSeasonNumber = season.number
-          } label: {
-            if season.number == current.number {
-              Label(season.fixedTitle, systemImage: "checkmark")
-            } else {
-              Text(season.fixedTitle)
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 8) {
+          ForEach(seasons) { season in
+            let selected = season.number == current.number
+            Button {
+              withAnimation(.easeInOut(duration: 0.18)) {
+                selectedSeasonNumber = season.number
+              }
+            } label: {
+              SeasonChip(title: season.fixedTitle, selected: selected)
             }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
           }
         }
-      } label: {
-        HStack(spacing: 6) {
-          Text(current.fixedTitle)
-            .font(.system(size: 22, weight: .bold))
-            .foregroundStyle(Color.KinoPub.text)
-          Image(systemName: "chevron.up.chevron.down")
-            .font(.system(size: 13, weight: .bold))
-            .foregroundStyle(Color.KinoPub.subtitle)
-        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 2)
       }
-      .padding(.horizontal, 20)
     } else {
       Text(current.fixedTitle)
-        .font(.system(size: 22, weight: .bold))
+        .font(.system(size: 20, weight: .bold))
         .foregroundStyle(Color.KinoPub.text)
         .padding(.horizontal, 20)
     }
@@ -185,5 +191,34 @@ struct MediaEpisodesSection: View {
     let localProgress = model.localProgressFraction(season: season.number, episode: episode.number)
     guard let best = [serverProgress, localProgress].compactMap({ $0 }).max() else { return nil }
     return min(max(best, 0.02), 1.0)
+  }
+}
+
+private struct SeasonChip: View {
+  let title: String
+  let selected: Bool
+  @State private var hovering = false
+
+  var body: some View {
+    chip
+      .scaleEffect(hovering ? 1.04 : 1)
+      .onHover { hovering = $0 }
+      .animation(.easeOut(duration: 0.14), value: hovering)
+  }
+
+  @ViewBuilder
+  private var chip: some View {
+    let label = Text(title)
+      .font(.system(size: 15, weight: selected ? .semibold : .medium))
+      .foregroundStyle(selected || hovering ? Color.KinoPub.text : Color.KinoPub.subtitle)
+      .padding(.horizontal, 15)
+      .frame(height: 34)
+      .contentShape(Capsule())
+
+    if selected {
+      label.systemGlass(in: Capsule())
+    } else {
+      label.background(Capsule().fill(Color.white.opacity(hovering ? 0.1 : 0)))
+    }
   }
 }

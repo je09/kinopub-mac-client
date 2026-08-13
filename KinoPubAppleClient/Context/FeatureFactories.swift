@@ -197,6 +197,7 @@ struct MediaFeatureFactory {
   let libraryState: LibraryViewState
   let commentsRepository: any CommentsRepository
   let extrasService: any MediaExtrasProviding
+  let episodeRatingsService: any EpisodeRatingsService
   let preferences: any UserPreferences
   let fileMetadata: any FileMetadataReading
   let playbackActivity: any PlaybackActivityCoordinating
@@ -214,6 +215,7 @@ struct MediaFeatureFactory {
       libraryState: libraryState,
       localProgressStore: localProgressStore,
       seasonDownloadManager: seasonDownloadManager,
+      episodeRatingsService: episodeRatingsService,
       extrasService: extrasService,
       preferences: preferences)
   }
