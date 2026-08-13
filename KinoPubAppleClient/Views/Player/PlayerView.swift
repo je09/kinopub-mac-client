@@ -132,8 +132,10 @@ struct PlayerView: View {
       }
       .buttonStyle(.plain)
       .foregroundStyle(.white)
-      .padding(.leading, 40)
-      .padding(.top, 28)
+      // Align the button's center with the bottom title's leading edge and keep it clear of the
+      // traffic lights above.
+      .padding(.leading, 18)
+      .padding(.top, 52)
       .opacity(controlsVisible ? 1 : 0)
       .allowsHitTesting(controlsVisible)
       .accessibilityHidden(!controlsVisible)
@@ -170,6 +172,8 @@ struct PlayerView: View {
       .playerGlassCapsule()
       .opacity(controlsVisible ? 1 : 0)
     }
+    // Keep the top-right volume capsule on the same horizontal axis as Back, below the titlebar.
+    .offset(y: 24)
   }
 
   private var centerControls: some View {

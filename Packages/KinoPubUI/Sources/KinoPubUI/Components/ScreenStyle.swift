@@ -56,14 +56,18 @@ public extension View {
     background(WindowGlassProbe())
   }
 
-  /// Removes split-view furniture from the cinematic player while retaining the native window
-  /// title and traffic lights. The sidebar toggle became removable in macOS 14.
+  /// Hides navigation chrome in the same transaction that presents the player, before its AppKit
+  /// video surface attaches. This prevents the WindowGroup's fallback app title from flashing for
+  /// one frame; standard traffic lights remain owned by the window.
   @ViewBuilder
   func cinematicPlayerChrome() -> some View {
     if #available(macOS 14.0, *) {
-      toolbar(removing: .sidebarToggle)
+      navigationTitle("")
+        .toolbar(.hidden, for: .windowToolbar)
+        .toolbar(removing: .sidebarToggle)
     } else {
-      self
+      navigationTitle("")
+        .toolbar(.hidden, for: .windowToolbar)
     }
   }
 

@@ -24,15 +24,22 @@ final class PreviewPlaybackCoordinator {
 
   private(set) var hasExclusivePlayback = false
   private var stopHandlers: [ObjectIdentifier: () -> Void] = [:]
+  private var resumeHandlers: [ObjectIdentifier: () -> Void] = [:]
 
   private init() {}
 
-  func register(_ owner: AnyObject, stop: @escaping () -> Void) {
+  func register(
+    _ owner: AnyObject,
+    stop: @escaping () -> Void,
+    resume: @escaping () -> Void
+  ) {
     stopHandlers[ObjectIdentifier(owner)] = stop
+    resumeHandlers[ObjectIdentifier(owner)] = resume
   }
 
   func unregister(_ owner: AnyObject) {
     stopHandlers[ObjectIdentifier(owner)] = nil
+    resumeHandlers[ObjectIdentifier(owner)] = nil
   }
 
   func beginExclusivePlayback() {
@@ -40,8 +47,12 @@ final class PreviewPlaybackCoordinator {
     Array(stopHandlers.values).forEach { $0() }
   }
 
+  /// Releases exclusive playback and tells suspended cinematic backdrops to resume. SwiftUI does not
+  /// re-invoke `updateNSView` when the player pops (the view's inputs are unchanged), so the
+  /// backdrop must be restarted explicitly — otherwise the hero stays frozen after returning.
   func endExclusivePlayback() {
     hasExclusivePlayback = false
+    Array(resumeHandlers.values).forEach { $0() }
   }
 }
 
@@ -81,6 +92,7 @@ private final class BackdropVideoView: NSView {
   private var readyObservation: NSKeyValueObservation?
   private var didReportReady = false
   private var isPlaying = false
+  private var desiredPlaying = false
   private var isMuted = true
   var onReady: () -> Void = {}
 
@@ -108,13 +120,16 @@ private final class BackdropVideoView: NSView {
   }
 
   func configure(url: URL) {
-    PreviewPlaybackCoordinator.shared.register(self) { [weak self] in self?.stop() }
+    PreviewPlaybackCoordinator.shared.register(
+      self,
+      stop: { [weak self] in self?.suspend() },
+      resume: { [weak self] in self?.resume() })
     guard !PreviewPlaybackCoordinator.shared.hasExclusivePlayback else {
-      stop()
+      suspend()
       return
     }
     guard currentURL != url else { return }
-    stop()
+    teardownPlayer()
     currentURL = url
     didReportReady = false
     let item = AVPlayerItem(url: url)
@@ -140,8 +155,8 @@ private final class BackdropVideoView: NSView {
   }
 
   func setPlaying(_ playing: Bool) {
+    desiredPlaying = playing
     guard playing != isPlaying else { return }
-    isPlaying = playing
     if playing && !PreviewPlaybackCoordinator.shared.hasExclusivePlayback {
       player?.play()
     } else {
@@ -149,14 +164,40 @@ private final class BackdropVideoView: NSView {
     }
   }
 
+  /// Exclusive playback started: pause in place and keep the URL/player so the backdrop can resume
+  /// exactly where it was instead of being torn down and rebuilt.
+  private func suspend() {
+    player?.pause()
+    isPlaying = false
+  }
+
+  /// Exclusive playback ended. Called explicitly by the coordinator because SwiftUI will not
+  /// re-invoke `updateNSView` with unchanged inputs after the player route pops.
+  private func resume() {
+    guard desiredPlaying,
+          !PreviewPlaybackCoordinator.shared.hasExclusivePlayback
+    else { return }
+    if player == nil, let url = currentURL {
+      // The player was torn down (e.g. while the screen was dismantled); rebuild it.
+      configure(url: url)
+    }
+    player?.play()
+    isPlaying = true
+  }
+
   func stop() {
+    teardownPlayer()
+    isMuted = true
+    currentURL = nil
+    desiredPlaying = false
+  }
+
+  private func teardownPlayer() {
     player?.pause()
     looper?.disableLooping()
     looper = nil
     player = nil
     playerLayer.player = nil
     isPlaying = false
-    isMuted = true
-    currentURL = nil
   }
 }
