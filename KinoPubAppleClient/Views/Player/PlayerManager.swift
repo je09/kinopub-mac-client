@@ -243,8 +243,12 @@ final class PlayerManager: ObservableObject {
 
   func seekToContinueWatching() {
     guard let continueTime else { return }
-    let time = CMTime(seconds: continueTime, preferredTimescale: CMTimeScale(NSEC_PER_SEC))
     self.continueTime = nil
+    seekToResume(continueTime)
+  }
+
+  private func seekToResume(_ position: TimeInterval) {
+    let time = CMTime(seconds: effectiveResumeTime(position), preferredTimescale: CMTimeScale(NSEC_PER_SEC))
     if player.currentItem?.status == .readyToPlay {
       player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
       return
@@ -253,11 +257,22 @@ final class PlayerManager: ObservableObject {
       guard item.status == .readyToPlay else { return }
       Task { @MainActor in
         guard let self, self.player.currentItem === item else { return }
+        let time = CMTime(
+          seconds: self.effectiveResumeTime(position),
+          preferredTimescale: CMTimeScale(NSEC_PER_SEC))
         self.player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
         self.seekObservation?.invalidate()
         self.seekObservation = nil
       }
     }
+  }
+
+  /// A watched-to-end entry would seek to the credits and immediately finish, auto-advancing to the
+  /// next episode. Restart from the beginning instead when the resume point is past 90%.
+  private func effectiveResumeTime(_ position: TimeInterval) -> TimeInterval {
+    let duration = player.currentItem?.duration.seconds ?? 0
+    guard duration.isFinite, duration > 0, position >= duration * 0.9 else { return position }
+    return 0
   }
 
   func setThreeDMode(_ mode: ThreeDMode) {
