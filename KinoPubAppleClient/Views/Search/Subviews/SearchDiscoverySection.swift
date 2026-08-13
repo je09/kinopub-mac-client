@@ -2,85 +2,81 @@
 //  SearchDiscoverySection.swift
 //  KinoPubAppleClient
 //
-//  Empty-query state: Browse genre grid + Recent opened titles.
+//  Apple TV-style Browse grid + recently opened titles for an empty search query.
 //
 
 import SwiftUI
 import KinoPubDomain
 import KinoPubUI
 
-/// Browse + Recent shelves shown while the query is empty. Pure presentation over `SearchModel` state.
 struct SearchDiscoverySection: View {
   @ObservedObject var model: SearchModel
+  let availableWidth: CGFloat
 
   var body: some View {
     VStack(alignment: .leading, spacing: 28) {
-      if !model.genres.isEmpty { browseSection }
+      browseSection(columnCount: AppleTVLayout.browseColumnCount(availableWidth: availableWidth))
       if !model.recentItems.isEmpty { recentSection }
-      if model.recentItems.isEmpty && model.genres.isEmpty {
-        EmptyStateView(
-          systemImage: "magnifyingglass",
-          title: "Search".localized,
-          message: "Find movies, shows, actors and directors.".localized
-        )
-        .padding(.top, 80)
-      }
     }
-    .padding(16)
+    .padding(.horizontal, AppleTVLayout.contentInset)
+    .padding(.top, 12)
+    .padding(.bottom, 24)
+    .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityIdentifier(AccessibilityID.searchDiscovery)
   }
 
+  private func browseSection(columnCount: Int) -> some View {
+    let columns = Array(
+      repeating: GridItem(.fixed(AppleTVLayout.posterWidth), spacing: AppleTVLayout.shelfSpacing),
+      count: columnCount)
+    return VStack(alignment: .leading, spacing: 0) {
+      Text("Browse".localized)
+        .font(.system(size: 20, weight: .bold))
+        .foregroundStyle(Color.KinoPub.text)
+        .frame(height: AppleTVLayout.shelfHeaderHeight)
+
+      LazyVGrid(columns: columns, alignment: .leading, spacing: AppleTVLayout.shelfSpacing) {
+        if model.genres.isEmpty {
+          ForEach(0..<10, id: \.self) { index in
+            AppleTVCategoryCard(
+              title: "Browse".localized,
+              systemImage: "theatermasks.fill",
+              tint: genreTint(index))
+              .redacted(reason: .placeholder)
+              .opacity(0.45)
+          }
+        } else {
+          ForEach(model.genres, id: \.id) { genre in
+            NavigationLink(
+              value: Route.filteredCatalogQuery(
+                CatalogQuery(kind: .movie, genreID: genre.id),
+                genre.title)
+            ) {
+              AppleTVCategoryCard(
+                title: genre.title,
+                imageURL: model.genrePosters[genre.id],
+                imageName: AppleTVCategoryArtwork.imageName(for: genre.title),
+                systemImage: "theatermasks.fill",
+                tint: genreTint(genre.id))
+            }
+            .buttonStyle(.plain)
+          }
+        }
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel("Browse".localized)
+  }
+
   private var recentSection: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      HStack {
-        Text("Recent").font(Font.KinoPub.subheader).foregroundStyle(Color.KinoPub.text)
-        Spacer()
-        Button("Clear") { model.clearRecents() }.foregroundStyle(Color.accentColor)
-      }
-      ScrollView(.horizontal, showsIndicators: false) {
-        HStack(spacing: 12) {
-          ForEach(model.recentItems) { recent in
-            NavigationLink(value: Route.detailsByID(recent.id)) { recentCard(recent) }
-              .buttonStyle(.plain)
-          }
+    MediaShelf(title: "Recent".localized, showsChevron: false, horizontalPadding: 0) {
+      ForEach(model.recentItems) { recent in
+        NavigationLink(value: Route.detailsByID(recent.id)) {
+          recentCard(recent)
         }
+        .buttonStyle(.plain)
       }
     }
-  }
-
-  private var browseSection: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      Text("Browse").font(Font.KinoPub.subheader).foregroundStyle(Color.KinoPub.text)
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 180), spacing: 20)], spacing: 20) {
-        ForEach(model.genres, id: \.id) { genre in
-          NavigationLink(
-            value: Route.filteredCatalogQuery(
-              CatalogQuery(kind: .movie, genreID: genre.id),
-              genre.title)
-          ) {
-            browseCard(genre)
-          }
-          .buttonStyle(.plain)
-        }
-      }
-    }
-  }
-
-  private func browseCard(_ genre: Genre) -> some View {
-    ZStack(alignment: .bottomLeading) {
-      CachedAsyncImage(url: URL(string: model.genrePosters[genre.id] ?? "")) { image in
-        image.resizable().aspectRatio(contentMode: .fill)
-      } placeholder: {
-        LinearGradient(
-          colors: [Color.accentColor.opacity(0.5), Color.black.opacity(0.6)],
-          startPoint: .topLeading, endPoint: .bottomTrailing)
-      }
-      LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-      Text(genre.title)
-        .font(.system(size: 15, weight: .bold)).foregroundStyle(.white).padding(10)
-    }
-    .aspectRatio(2.0 / 3.0, contentMode: .fit)
-    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
   }
 
   private func recentCard(_ recent: RecentSearchItem) -> some View {
@@ -90,18 +86,28 @@ struct SearchDiscoverySection: View {
       } placeholder: {
         Color.KinoPub.skeleton
       }
-      .frame(width: 100, height: 62).clipped()
+      .frame(width: 100, height: 62)
+      .clipped()
       .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
       VStack(alignment: .leading, spacing: 2) {
-        Text(recent.title).font(.system(size: 15, weight: .medium))
-          .foregroundStyle(Color.KinoPub.text).lineLimit(2)
-        Text(recent.subtitle).font(.system(size: 13))
-          .foregroundStyle(Color.KinoPub.subtitle).lineLimit(1)
+        Text(recent.title)
+          .font(.system(size: 15, weight: .medium))
+          .foregroundStyle(Color.KinoPub.text)
+          .lineLimit(2)
+        Text(recent.subtitle)
+          .font(.system(size: 13))
+          .foregroundStyle(Color.KinoPub.subtitle)
+          .lineLimit(1)
       }
       .frame(width: 150, alignment: .leading)
     }
     .padding(8)
     .background(Color.KinoPub.surface)
     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+  }
+
+  private func genreTint(_ id: Int) -> Color {
+    [.blue, .purple, .pink, .orange, .teal, .indigo][abs(id) % 6]
   }
 }

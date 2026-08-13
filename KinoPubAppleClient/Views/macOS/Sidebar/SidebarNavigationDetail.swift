@@ -79,6 +79,12 @@ struct SidebarNavigationDetail: View {
     HomeView(
       model: screenCache.model(for: .new) {
         features.browse.makeHomeModel()
+      },
+      browseSearchModel: screenCache.model(forCacheKey: "home-browse-search") {
+        features.browse.makeSearchModel()
+      },
+      browseCollectionsModel: screenCache.model(forCacheKey: "home-browse-collections") {
+        features.browse.makeCollectionsModel(previewLimit: 8)
       })
   }
   
@@ -177,15 +183,30 @@ struct SidebarNavigationDetail: View {
 /// choices instead of rebuilding and refetching the screen on every sidebar click.
 @MainActor
 private final class SidebarScreenCache: ObservableObject {
-  private var models: [SidebarItem: AnyObject] = [:]
+  private var models: [AnyHashable: AnyObject] = [:]
   
   func model<Model: AnyObject>(
     for item: SidebarItem,
     create: () -> Model
   ) -> Model {
-    if let cached = models[item] as? Model { return cached }
+    cachedModel(for: item, create: create)
+  }
+
+  func model<Model: AnyObject>(
+    forCacheKey key: String,
+    create: () -> Model
+  ) -> Model {
+    cachedModel(for: key, create: create)
+  }
+
+  private func cachedModel<Key: Hashable, Model: AnyObject>(
+    for key: Key,
+    create: () -> Model
+  ) -> Model {
+    let key = AnyHashable(key)
+    if let cached = models[key] as? Model { return cached }
     let model = create()
-    models[item] = model
+    models[key] = model
     return model
   }
 }

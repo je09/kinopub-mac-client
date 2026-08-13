@@ -20,8 +20,7 @@ final class MediaDetailHierarchyTests: XCTestCase {
     let inspect = try view.inspect()
     // Skeleton shelves hold the page layout while the item is in flight.
     XCTAssertNoThrow(try inspect.find(text: "Trailers"))
-    // Cast & Crew renders from the mock item's credited names even before the server load.
-    XCTAssertNoThrow(try inspect.find(text: "Cast & Crew"))
+    // Cast is intentionally composed into the hero rather than reserving a separate shelf.
     // The hero still renders the (skeleton-redacted) title.
     XCTAssertNoThrow(try inspect.find(text: MediaItem.mock().localizedTitle))
   }
@@ -38,7 +37,6 @@ final class MediaDetailHierarchyTests: XCTestCase {
     XCTAssertNoThrow(try inspect.find(text: "Description"))
     XCTAssertNoThrow(try inspect.find(text: "Information"))
     XCTAssertNoThrow(try inspect.find(text: "Languages"))
-    XCTAssertNoThrow(try inspect.find(text: "Cast & Crew"))
     // Supplementary shelves reserve skeleton space until their loaders settle.
     XCTAssertNoThrow(try inspect.find(text: "Related"))
     XCTAssertNoThrow(try inspect.find(text: "Images"))
@@ -58,17 +56,23 @@ final class MediaDetailHierarchyTests: XCTestCase {
     let hero = MediaHeroSection(
       model: model,
       plotExpanded: .constant(false),
+      showCastCrew: .constant(false),
       showCreateFolder: .constant(false),
       newFolderName: .constant(""),
       usesSidebar: true)
       .environmentObject(deps.libraryState)
 
+    let heroInspect = try hero.inspect()
+    XCTAssertNoThrow(
+      try heroInspect.find(text: "Starring Крис Пратт, Зои Салдана, Дэйв Батиста"))
+    XCTAssertNoThrow(try heroInspect.find(text: "Director Джеймс Ганн"))
+
     // Vote pills (2) + primary watched/watchlist action + plot toggle must all be buttons.
-    let buttons = try hero.inspect().findAll(ViewType.Button.self)
+    let buttons = heroInspect.findAll(ViewType.Button.self)
     XCTAssertGreaterThanOrEqual(buttons.count, 4, "expected vote pills + primary action + plot toggle")
     // Bookmark picker + download are menus (label/identifier stability is covered by
     // AccessibilityContractTests; ViewInspector cannot extract macOS .plain-style modifiers).
-    let menus = try hero.inspect().findAll(ViewType.Menu.self)
+    let menus = heroInspect.findAll(ViewType.Menu.self)
     XCTAssertGreaterThanOrEqual(menus.count, 2, "expected bookmark + download menus")
   }
 

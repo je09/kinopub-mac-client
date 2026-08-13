@@ -14,19 +14,27 @@ struct HistoryView: View {
   @EnvironmentObject var authState: AuthState
   @EnvironmentObject var errorHandler: ErrorHandler
   @StateObject private var catalog: HistoryModel
+  @Environment(\.sectionEmbedded) private var sectionEmbedded
   
   init(catalog: @autoclosure @escaping () -> HistoryModel) {
     _catalog = StateObject(wrappedValue: catalog())
   }
   
   var body: some View {
-    NavigationStack(path: $navigationState.historyRoutes) {
-      historyList
-        .kinoScreen("History".localized)
-        .routeDestinations()
-        .handleError(state: $errorHandler.state)
-        .toast(message: $catalog.toastMessage)
+    if sectionEmbedded {
+      sectionContent
+    } else {
+      NavigationStack(path: $navigationState.historyRoutes) {
+        sectionContent.routeDestinations()
+      }
     }
+  }
+
+  private var sectionContent: some View {
+    historyList
+      .kinoScreen("History".localized)
+      .handleError(state: $errorHandler.state)
+      .toast(message: $catalog.toastMessage)
   }
   
   // MARK: - Filter tabs

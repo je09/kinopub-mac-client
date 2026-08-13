@@ -180,8 +180,7 @@ public struct HeroBackdrop<Overlay: View>: View {
       }
       .overlay(alignment: .bottomLeading) {
         overlay
-          .padding(.horizontal, 36)
-          .padding(.bottom, 16)
+          .padding(.horizontal, AppleTVLayout.contentInset)
       }
       .frame(height: height)
       .allowsHitTesting(true)

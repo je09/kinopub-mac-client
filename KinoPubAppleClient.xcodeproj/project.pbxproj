@@ -19,6 +19,7 @@
 		BBBBBBBB0000000000010003 /* MacNativePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000000003 /* MacNativePlayer.swift */; };
 		BBBBBBBB0000000000030002 /* StorageUsageRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000020002 /* StorageUsageRepositoryTests.swift */; };
 		BBBBBBBB0000000000030001 /* MediaDetailHierarchyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000020001 /* MediaDetailHierarchyTests.swift */; };
+		C70000000000000000000001 /* HeroPerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70000000000000000000002 /* HeroPerformanceTests.swift */; };
 		BBBBBBBB0000000000010013 /* KinopoiskTextSanitizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000000013 /* KinopoiskTextSanitizer.swift */; };
 		BBBBBBBB0000000000010012 /* MediaCastCrewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000000012 /* MediaCastCrewSheet.swift */; };
 		BBBBBBBB0000000000010011 /* MediaMetadataSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000000011 /* MediaMetadataSection.swift */; };
@@ -181,6 +182,7 @@
 		BBBBBBBB0000000000000003 /* MacNativePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacNativePlayer.swift; sourceTree = "<group>"; };
 		BBBBBBBB0000000000020002 /* StorageUsageRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageUsageRepositoryTests.swift; sourceTree = "<group>"; };
 		BBBBBBBB0000000000020001 /* MediaDetailHierarchyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaDetailHierarchyTests.swift; sourceTree = "<group>"; };
+		C70000000000000000000002 /* HeroPerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeroPerformanceTests.swift; sourceTree = "<group>"; };
 		BBBBBBBB0000000000000013 /* KinopoiskTextSanitizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kinopoisk/KinopoiskTextSanitizer.swift; sourceTree = "<group>"; };
 		BBBBBBBB0000000000000012 /* MediaCastCrewSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sections/MediaCastCrewSheet.swift; sourceTree = "<group>"; };
 		BBBBBBBB0000000000000011 /* MediaMetadataSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sections/MediaMetadataSection.swift; sourceTree = "<group>"; };
@@ -645,6 +647,7 @@
 		D00000000000000000000013 /* KinoPubAppleClientTests */ = {
 			isa = PBXGroup;
 			children = (
+				C70000000000000000000002 /* HeroPerformanceTests.swift */,
 				BBBBBBBB0000000000020002 /* StorageUsageRepositoryTests.swift */,
 				BBBBBBBB0000000000020001 /* MediaDetailHierarchyTests.swift */,
 				D00000000000000000000010 /* AuthModelPollingTests.swift */,
@@ -1080,6 +1083,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C70000000000000000000001 /* HeroPerformanceTests.swift in Sources */,
 				BBBBBBBB0000000000030002 /* StorageUsageRepositoryTests.swift in Sources */,
 				BBBBBBBB0000000000030001 /* MediaDetailHierarchyTests.swift in Sources */,
 				D00000000000000000000001 /* AuthModelPollingTests.swift in Sources */,

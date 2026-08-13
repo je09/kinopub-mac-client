@@ -121,16 +121,11 @@ public extension View {
 }
 
 private struct HeroScrollEdgeModifier: ViewModifier {
-  @Environment(\.windowHeroScrollBinding) private var windowHeroScrollBinding
   @ViewBuilder
   func body(content: Content) -> some View {
 #if compiler(>=6.2)
     if #available(macOS 26.0, *) {
-      content
-        .scrollEdgeEffectStyle(.soft, for: .top)
-        .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, offset in
-          windowHeroScrollBinding?.wrappedValue = -offset
-        }
+      content.scrollEdgeEffectStyle(.soft, for: .top)
     } else {
       content
     }

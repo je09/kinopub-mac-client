@@ -46,7 +46,7 @@ final class AccessibilityContractTests: XCTestCase {
 
     assert(light.background, equals: [1, 1, 1])
     assert(light.selection, equals: [238.0 / 255, 238.0 / 255, 238.0 / 255])
-    assert(dark.background, equals: [28.0 / 255, 32.0 / 255, 43.0 / 255])
+    assert(dark.background, equals: [41.0 / 255, 39.0 / 255, 39.0 / 255])
     assert(dark.selection, equals: [57.0 / 255, 57.0 / 255, 57.0 / 255])
     XCTAssertGreaterThanOrEqual(light.textContrast, 4.5)
     XCTAssertGreaterThanOrEqual(dark.textContrast, 4.5)
@@ -192,6 +192,53 @@ final class AccessibilityContractTests: XCTestCase {
       detailChange,
       accuracy: 0.005,
       "Scroll gradient is cropped at sidebar (sidebar change: \(sidebarChange), detail: \(detailChange))")
+  }
+
+  func testCuratedCategoryArtworkMappings() {
+    let expected = [
+      "Боевик": "category_action",
+      "Комедия": "category_comedy",
+      "Мелодрама": "category_melodrama",
+      "Драма": "category_drama",
+      "Триллер": "category_thriller",
+      "Ужасы": "category_horror",
+      "Фантастика": "category_scifi",
+      "Фэнтези": "category_fantasy",
+      "Детектив": "category_detective",
+      "Криминал": "category_crime",
+      "Приключения": "category_adventure",
+      "Семейный": "category_family"
+    ]
+
+    for (title, imageName) in expected {
+      XCTAssertEqual(AppleTVCategoryArtwork.imageName(for: title), imageName)
+      XCTAssertNotNil(NSImage(named: imageName), "Missing asset: \(imageName)")
+    }
+  }
+
+  func testAppleTVSidebarSelectionStaysNeutral() throws {
+    let selection = try renderedComponents(
+      AppleTVLayout.sidebarSelection,
+      appearance: .darkAqua,
+      colorScheme: .dark)
+    assert(selection, equals: [42.0 / 255, 44.0 / 255, 46.0 / 255])
+
+    let accent = try renderedComponents(
+      AppAccent.orange.color,
+      appearance: .darkAqua,
+      colorScheme: .dark)
+    XCTAssertNotEqual(selection, accent, "Sidebar selection must not inherit the app accent")
+  }
+
+  func testAppleTVSearchAndSidebarGeometryContracts() {
+    XCTAssertEqual(AppleTVLayout.sidebarWidth, 220)
+    XCTAssertEqual(AppleTVLayout.browseColumnCount, 5)
+    XCTAssertEqual(AppleTVLayout.browseColumnCount(availableWidth: 992), 5)
+    XCTAssertEqual(AppleTVLayout.browseColumnCount(availableWidth: 680), 3)
+    XCTAssertEqual(
+      CGFloat(AppleTVLayout.browseColumnCount) * AppleTVLayout.posterWidth
+        + CGFloat(AppleTVLayout.browseColumnCount - 1) * AppleTVLayout.shelfSpacing,
+      910)
   }
 
   func testAdaptiveLayoutContracts() {

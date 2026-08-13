@@ -24,8 +24,8 @@ public struct MediaShelf<Content: View>: View {
 
   public init(title: String,
               showsChevron: Bool = true,
-              spacing: CGFloat = 14,
-              horizontalPadding: CGFloat = 36,
+              spacing: CGFloat = AppleTVLayout.shelfSpacing,
+              horizontalPadding: CGFloat = AppleTVLayout.contentInset,
               headerValue: (any Hashable)? = nil,
               onHeaderTap: (() -> Void)? = nil,
               @ViewBuilder content: () -> Content) {
@@ -39,7 +39,7 @@ public struct MediaShelf<Content: View>: View {
   }
 
   public var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: 0) {
       header
       ScrollView(.horizontal, showsIndicators: false) {
         LazyHStack(alignment: .top, spacing: spacing) {
@@ -75,6 +75,7 @@ public struct MediaShelf<Content: View>: View {
       Spacer(minLength: 0)
     }
     .contentShape(Rectangle())
+    .frame(height: AppleTVLayout.shelfHeaderHeight)
     .padding(.horizontal, horizontalPadding)
   }
 }

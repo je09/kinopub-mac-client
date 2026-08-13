@@ -26,7 +26,7 @@ public struct PosterCard: View {
               rank: Int? = nil,
               imdbRating: Double? = nil,
               kinopoiskRating: Double? = nil,
-              width: CGFloat? = 140,
+              width: CGFloat? = AppleTVLayout.posterWidth,
               cornerRadius: CGFloat = 10) {
     self.imageURL = imageURL
     self.title = title

@@ -84,17 +84,17 @@ enum SidebarDensity: String, CaseIterable, Identifiable {
   
   var rowHeight: CGFloat {
     switch self {
-    case .compact: return 24
-    case .comfortable: return 30
-    case .spacious: return 36
+    case .compact: return 22
+    case .comfortable: return AppleTVLayout.sidebarRowHeight
+    case .spacious: return 30
     }
   }
   
   var idealWidth: CGFloat {
     switch self {
-    case .compact: return 220
-    case .comfortable: return 250
-    case .spacious: return 280
+    case .compact: return 200
+    case .comfortable: return AppleTVLayout.sidebarWidth
+    case .spacious: return 250
     }
   }
 }

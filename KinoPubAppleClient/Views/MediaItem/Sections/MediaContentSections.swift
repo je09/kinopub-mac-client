@@ -23,14 +23,17 @@ struct MediaTrailersSection: View {
     if mediaItem.trailer?.url != nil {
       MediaShelf(title: "Trailers".localized, showsChevron: false) {
         NavigationLink(value: model.linkProvider.trailerPlayer(for: mediaItem)) {
-          EpisodeCard(imageURL: mediaItem.posters.big, title: "Trailer")
+          EpisodeCard(
+            imageURL: mediaItem.posters.wide ?? mediaItem.posters.big,
+            title: "Trailer",
+            width: 290)
         }
         .buttonStyle(.plain)
       }
     } else if !model.itemLoaded {
       // Whether a trailer exists is known only once the item loads; hold its place until then.
       MediaShelf(title: "Trailers".localized, showsChevron: false) {
-        EpisodeCard(imageURL: nil, title: "Trailer")
+        EpisodeCard(imageURL: nil, title: "Trailer", width: 290)
           .redacted(reason: .placeholder)
       }
     }

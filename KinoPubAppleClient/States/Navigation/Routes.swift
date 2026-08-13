@@ -42,6 +42,15 @@ enum Route: Hashable {
   /// A "see all" grid of people surfaced from a search (Cast & Crew): (people, title). Tapping a
   /// person opens their filmography, like the Cast & Crew on a film page / Apple TV.
   case castCrew([PersonSearchResult], String)
+  /// Full application sections opened from Apple TV-style Home browse cards.
+  case catalog(MediaItemsFilter, String)
+  case watching(WatchingTab)
+  case bookmarks
+  case bookmarkFolder(Bookmark)
+  case history
+  case downloads
+  case sport
+  case collections
   
   func hash(into hasher: inout Hasher) {
     switch self {
@@ -75,6 +84,22 @@ enum Route: Hashable {
       hasher.combine(14); hasher.combine(items); hasher.combine(title)
     case .castCrew(let people, let title):
       hasher.combine(12); hasher.combine(people); hasher.combine(title)
+    case .catalog(let filter, let title):
+      hasher.combine(15); hasher.combine(filter); hasher.combine(title)
+    case .watching(let tab):
+      hasher.combine(16); hasher.combine(tab)
+    case .bookmarks:
+      hasher.combine(17)
+    case .bookmarkFolder(let bookmark):
+      hasher.combine(18); hasher.combine(bookmark)
+    case .history:
+      hasher.combine(19)
+    case .downloads:
+      hasher.combine(20)
+    case .sport:
+      hasher.combine(21)
+    case .collections:
+      hasher.combine(22)
     }
   }
   

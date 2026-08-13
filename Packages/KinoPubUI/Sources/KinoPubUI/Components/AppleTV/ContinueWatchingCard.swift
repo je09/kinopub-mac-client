@@ -22,7 +22,7 @@ public struct ContinueWatchingCard: View {
               title: String,
               subtitle: String? = nil,
               progress: Double? = nil,
-              width: CGFloat = 300) {
+              width: CGFloat = 290) {
     self.imageURL = imageURL
     self.title = title
     self.subtitle = subtitle
@@ -94,7 +94,7 @@ public struct ContinueWatchingCard: View {
   }
 
   /// Unified loading placeholder reserving the same footprint as a real card.
-  public static func placeholder(width: CGFloat = 300) -> some View {
+  public static func placeholder(width: CGFloat = 290) -> some View {
     ContinueWatchingCard(imageURL: nil,
                          title: "Placeholder",
                          subtitle: "Placeholder",

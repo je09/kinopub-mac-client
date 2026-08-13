@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "category_documentray.jpg",
+      "idiom" : "universal",
+      "scale" : "1x"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

@@ -16,6 +16,7 @@ struct MediaHeroSection: View {
   @EnvironmentObject private var libraryState: LibraryViewState
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Binding var plotExpanded: Bool
+  @Binding var showCastCrew: Bool
   @Binding var showCreateFolder: Bool
   @Binding var newFolderName: String
   let usesSidebar: Bool
@@ -23,7 +24,7 @@ struct MediaHeroSection: View {
   private var mediaItem: MediaItem { model.mediaItem }
   private var isSkeleton: Bool { !model.itemLoaded }
 
-  private let heroHeight: CGFloat = 552
+  private let heroHeight: CGFloat = 558
 
   var body: some View {
     HeroBackdrop(
@@ -34,55 +35,88 @@ struct MediaHeroSection: View {
       bottomScrim: false,
       style: .splitView
     ) {
-      VStack(alignment: .leading, spacing: 10) {
-        Text(mediaItem.localizedTitle)
-          .font(.system(size: 34, weight: .bold))
-          .foregroundStyle(.white)
-          .skeleton(enabled: isSkeleton, size: CGSize(width: 240, height: 36))
+      HStack(alignment: .bottom, spacing: 24) {
+        heroMainColumn
+          .frame(maxWidth: AppleTVLayout.heroContentWidth, alignment: .leading)
+        Spacer(minLength: 0)
+        castSummary
+          .frame(width: 213, alignment: .leading)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.bottom, 39)
+    }
+  }
 
-        Text(genreLine)
-          .font(.system(size: 15, weight: .semibold))
-          .foregroundStyle(.white)
-          .skeleton(enabled: isSkeleton, size: CGSize(width: 180, height: 16))
+  private var heroMainColumn: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(mediaItem.localizedTitle)
+        .font(.system(size: 34, weight: .bold))
+        .foregroundStyle(.white)
+        .skeleton(enabled: isSkeleton, size: CGSize(width: 240, height: 36))
 
-        if !mediaItem.plot.isEmpty {
-          VStack(alignment: .leading, spacing: 4) {
-            Text(mediaItem.plot)
-              .font(.system(size: 14))
-              .foregroundStyle(.white.opacity(0.95))
-              .lineLimit(plotExpanded ? nil : 2)
-              .multilineTextAlignment(.leading)
-            Button(plotExpanded ? "Show less".localized : "Show more".localized) {
-              withAnimation(reduceMotion ? nil : .default) { plotExpanded.toggle() }
-            }
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(Color.accentColor)
-            .buttonStyle(.plain)
+      Text(genreLine)
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .skeleton(enabled: isSkeleton, size: CGSize(width: 180, height: 16))
+
+      if !mediaItem.plot.isEmpty {
+        HStack(alignment: .bottom, spacing: 8) {
+          Text(mediaItem.plot)
+            .font(.system(size: 14))
+            .foregroundStyle(.white.opacity(0.95))
+            .lineLimit(plotExpanded ? nil : 2)
+            .multilineTextAlignment(.leading)
+          Button(plotExpanded ? "Show less".localized : "Show more".localized) {
+            withAnimation(reduceMotion ? nil : .default) { plotExpanded.toggle() }
           }
+          .font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(.white.opacity(0.82))
+          .buttonStyle(.plain)
+          .fixedSize()
         }
+      }
 
+      HStack(spacing: 10) {
         MetadataRow(items: heroBadges, textColor: .white.opacity(0.82))
-
-        // kino.pub / КП / IMDb badges in the hero (no background pill here).
-        // Ratings + the user's like/dislike, side by side — wraps to two rows on narrow screens.
-        let ratings = ContentItemRatingView(
+        ContentItemRatingView(
           imdbScore: mediaItem.imdbRating,
           kinopoiskScore: mediaItem.kinopoiskRating,
           kinopubScore: mediaItem.ratingPercentage > 0 ? mediaItem.ratingPercentage / 10.0 : nil,
           showsBackground: false)
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 12) {
-            ratings; voteControl
+        voteControl
+      }
+      .fixedSize(horizontal: true, vertical: false)
+
+      heroActions
+    }
+  }
+
+  @ViewBuilder
+  private var castSummary: some View {
+    let actors = model.castNames.prefix(3).joined(separator: ", ")
+    let director = model.directorNames.first
+    if !actors.isEmpty || director != nil {
+      Button {
+        showCastCrew = true
+      } label: {
+        VStack(alignment: .leading, spacing: 4) {
+          if !actors.isEmpty {
+            Text("\("Starring".localized) \(actors)")
+              .lineLimit(2)
           }
-          VStack(alignment: .leading, spacing: 8) {
-            ratings; voteControl
+          if let director {
+            Text("\("Director".localized) \(director)")
+              .lineLimit(1)
           }
         }
-
-        heroActions
-          .padding(.top, 6)
+        .font(.system(size: 13))
+        .foregroundStyle(.white.opacity(0.82))
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .buttonStyle(.plain)
+      .accessibilityLabel("Cast & Crew".localized)
     }
   }
 
@@ -360,9 +394,9 @@ struct MediaHeroSection: View {
       }
     }
     .foregroundStyle(.white)
-    .padding(.horizontal, 22)
-    .padding(.vertical, subtitle == nil ? 12 : 8)
+    .padding(.horizontal, 20)
     .frame(maxWidth: fullWidth ? .infinity : nil)
+    .frame(minHeight: AppleTVLayout.heroButtonHeight)
     .background(Capsule().fill(Color.accentColor))
   }
 
@@ -393,7 +427,9 @@ struct MediaHeroSection: View {
     Image(systemName: systemName)
       .font(.system(size: 18, weight: .semibold))
       .foregroundStyle(.white)
-      .frame(width: 50, height: 50)
+      .frame(
+        width: AppleTVLayout.heroButtonHeight,
+        height: AppleTVLayout.heroButtonHeight)
       .background(Circle().fill(Color.white.opacity(0.18)))
   }
 

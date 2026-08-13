@@ -105,6 +105,37 @@ struct RouteDestinationView: View {
       SearchMediaGridView(items: items, title: title)
     case .castCrew(let people, let title):
       SearchCastCrewView(people: people, title: title)
+    case .catalog(let filter, let title):
+      FilteredCatalogView(
+        catalog: features.browse.makeCatalog(filter: filter),
+        title: title,
+        linkProvider: RouteLinkProvider())
+    case .watching(let tab):
+      WatchingView(model: features.browse.makeWatchingModel(tab: tab))
+        .environment(\.sectionEmbedded, true)
+        .routeDestinations()
+    case .bookmarks:
+      BookmarksView(catalog: features.library.makeBookmarksCatalog())
+        .environment(\.sectionEmbedded, true)
+        .routeDestinations()
+    case .bookmarkFolder(let bookmark):
+      BookmarkView(model: features.library.makeBookmarkModel(bookmark))
+    case .history:
+      HistoryView(catalog: features.library.makeHistoryModel())
+        .environment(\.sectionEmbedded, true)
+        .routeDestinations()
+    case .downloads:
+      DownloadsView(catalog: features.downloads.makeCatalog())
+        .environment(\.sectionEmbedded, true)
+        .routeDestinations()
+    case .sport:
+      SportView(model: features.browse.makeSportModel())
+        .environment(\.sectionEmbedded, true)
+        .routeDestinations()
+    case .collections:
+      CollectionsView(model: features.browse.makeCollectionsModel())
+        .environment(\.sectionEmbedded, true)
+        .routeDestinations()
     }
   }
   

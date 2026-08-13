@@ -44,6 +44,7 @@ class CollectionsModel: ObservableObject {
   private let authState: AuthState
   private let errorHandler: ErrorHandler
   private let collectionsService: CollectionsService
+  private let previewLimit: Int?
   private var bag = Set<AnyCancellable>()
   
   @Published public var collections: [Collection] = []
@@ -59,10 +60,16 @@ class CollectionsModel: ObservableObject {
   private var loadTask: Task<Void, Never>?
   private var previewTasks: [Int: Task<Void, Never>] = [:]
   
-  init(collectionsService: CollectionsService, authState: AuthState, errorHandler: ErrorHandler) {
+  init(
+    collectionsService: CollectionsService,
+    authState: AuthState,
+    errorHandler: ErrorHandler,
+    previewLimit: Int? = nil
+  ) {
     self.collectionsService = collectionsService
     self.authState = authState
     self.errorHandler = errorHandler
+    self.previewLimit = previewLimit
     subscribe()
     loadTask = Task { await fetchCollections() }
   }
@@ -90,7 +97,9 @@ class CollectionsModel: ObservableObject {
       guard generation == loadGeneration else { return }
       collections = data.collections
       pagination = data.pagination
-      loadItems(for: data.collections, generation: generation)
+      loadItems(
+        for: previewLimit.map { Array(data.collections.prefix($0)) } ?? data.collections,
+        generation: generation)
     } catch {
       guard generation == loadGeneration, !error.isCancellationError else { return }
       Logger.app.debug("fetch collections error: \(error)")

@@ -67,6 +67,33 @@ final class ScreenHierarchyTests: XCTestCase {
     XCTAssertNoThrow(try view.inspect())
   }
 
+  func testAppleTVSidebarKeepsPrimaryNavigationCompact() {
+    XCTAssertEqual(
+      SidebarItem.appleTVPrimary.map(\.id),
+      [SidebarItem.search.id, SidebarItem.new.id])
+    XCTAssertEqual(
+      SidebarItem.appleTVLibrary.map(\.id),
+      [
+        SidebarItem.newEpisodes.id,
+        SidebarItem.watching.id,
+        SidebarItem.category(.movie).id,
+        SidebarItem.category(.serial).id,
+        SidebarItem.bookmarks.id,
+        SidebarItem.downloads.id,
+      ])
+    XCTAssertEqual(SidebarItem.category(.serial).title, "TV Shows")
+
+    let movedToHome = Set(
+      SidebarItem.homeLibrary
+      + SidebarItem.libraryCategories.dropFirst(2).map { .category($0) }
+      + CatalogPreset.visible.map { .preset($0) }
+      + [.sport, .collections])
+    XCTAssertTrue(movedToHome.contains(.bookmarks))
+    XCTAssertTrue(movedToHome.contains(.history))
+    XCTAssertTrue(movedToHome.contains(.sport))
+    XCTAssertTrue(movedToHome.contains(.collections))
+  }
+
   func testAuthLoadingHierarchyExposesScreenAndLoadingState() throws {
     let errorHandler = ErrorHandler()
     let model = makeAuthModel(errorHandler: errorHandler)
@@ -83,17 +110,22 @@ final class ScreenHierarchyTests: XCTestCase {
       accessTokenService: AccessTokenServiceMock(),
       deviceService: DeviceServiceMock()
     )
+    let dependencies = AppDependencies.preview()
     let view = HomeView(model: HomeModel(
       itemsService: VideoContentServiceMock(),
       localProgressStore: LocalWatchProgressStore(inMemoryWith: Date.init),
       authState: authState,
       errorHandler: errorHandler,
-      clock: .fixed(Date(timeIntervalSince1970: 1_700_000_000))))
+      clock: .fixed(Date(timeIntervalSince1970: 1_700_000_000))),
+      browseSearchModel: dependencies.featureFactories.browse.makeSearchModel(),
+      browseCollectionsModel: dependencies.featureFactories.browse.makeCollectionsModel(previewLimit: 8))
       .environmentObject(NavigationState())
       .environmentObject(errorHandler)
       .environmentObject(authState)
       .environmentObject(
         SectionVisibilityStore(persistence: InMemorySectionVisibilityPersistence()))
+      .environmentObject(dependencies.libraryState)
+      .environment(\.featureFactories, dependencies.featureFactories)
     
     XCTAssertNoThrow(try view.inspect().find(text: "Popular Movies"))
     XCTAssertNoThrow(try view.inspect().find(text: "Popular Series"))

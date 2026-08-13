@@ -14,6 +14,8 @@ struct HomeView: View {
   @EnvironmentObject var errorHandler: ErrorHandler
   @EnvironmentObject var authState: AuthState
   @StateObject private var model: HomeModel
+  private let makeBrowseSearchModel: () -> SearchModel
+  private let makeBrowseCollectionsModel: () -> CollectionsModel
   @EnvironmentObject private var visibility: SectionVisibilityStore
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.windowHeroScrollBinding) private var windowHeroScrollBinding
@@ -23,8 +25,14 @@ struct HomeView: View {
   @State private var heroIsVisible = true
   @FocusState private var focusedHeroID: Int?
   
-  init(model: @autoclosure @escaping () -> HomeModel) {
+  init(
+    model: @autoclosure @escaping () -> HomeModel,
+    browseSearchModel: @autoclosure @escaping () -> SearchModel,
+    browseCollectionsModel: @autoclosure @escaping () -> CollectionsModel
+  ) {
     _model = StateObject(wrappedValue: model())
+    makeBrowseSearchModel = browseSearchModel
+    makeBrowseCollectionsModel = browseCollectionsModel
   }
   
   var body: some View {
@@ -35,7 +43,7 @@ struct HomeView: View {
           // to the right. This layer supplies only hero gradients, controls and text.
           heroSection
           
-          LazyVStack(alignment: .leading, spacing: 28) {
+          LazyVStack(alignment: .leading, spacing: 20) {
             if model.continueWatchingLoading {
               continueWatchingPlaceholderShelf
             } else if !model.continueWatching.isEmpty {
@@ -46,8 +54,11 @@ struct HomeView: View {
                 shelfView(shelf)
               }
             }
+            HomeBrowseSections(
+              searchModel: makeBrowseSearchModel(),
+              collectionsModel: makeBrowseCollectionsModel())
           }
-          .padding(.top, 28)
+          .padding(.top, 0)
           .padding(.bottom, 24)
           .background(Color.KinoPub.background)
         }
@@ -117,7 +128,7 @@ struct HomeView: View {
             Spacer()
             carouselArrow(offset: 1)
           }
-          .padding(.horizontal, 14)
+          .padding(.horizontal, 6)
           
           VStack {
             Spacer()
@@ -127,9 +138,7 @@ struct HomeView: View {
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
-        .preference(
-          key: WindowHeroOffsetPreferenceKey.self,
-          value: proxy.frame(in: .named("home-hero-scroll")).minY)
+        .legacyWindowHeroOffset(proxy.frame(in: .named("home-hero-scroll")).minY)
         .onHover { heroHovered = $0 }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: featuredIndex)
       }
@@ -141,7 +150,9 @@ struct HomeView: View {
   }
   
   private func updateHeroOffset(_ minY: CGFloat) {
+    guard !usesNativeBackgroundExtension else { return }
     let visible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
+    guard minY != windowHeroScrollBinding?.wrappedValue || visible != heroIsVisible else { return }
     Task { @MainActor in
       await Task.yield()
       windowHeroScrollBinding?.wrappedValue = minY
@@ -181,8 +192,8 @@ struct HomeView: View {
         } label: {
           Circle()
             .fill(index == featuredIndex ? Color.white : Color.white.opacity(0.42))
-            .frame(width: 6, height: 6)
-            .frame(width: 24, height: 24)
+            .frame(width: 7, height: 7)
+            .frame(width: 20, height: 20)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -190,7 +201,7 @@ struct HomeView: View {
         .accessibilityAddTraits(index == featuredIndex ? .isSelected : [])
       }
     }
-    .padding(8)
+    .padding(6)
   }
   
   private func carouselArrow(offset: Int) -> some View {
@@ -198,8 +209,8 @@ struct HomeView: View {
       selectFeatured(offset: offset)
     } label: {
       Image(systemName: offset < 0 ? "chevron.left" : "chevron.right")
-        .font(.system(size: 27, weight: .semibold))
-        .frame(width: 34, height: 54)
+        .font(.system(size: 25, weight: .semibold))
+        .frame(width: 28, height: 52)
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -229,7 +240,7 @@ struct HomeView: View {
       height: heroHeight,
       style: .splitView
     ) {
-      VStack(alignment: .leading, spacing: 10) {
+      VStack(alignment: .leading, spacing: 8) {
         Text(hero.localizedTitle)
           .font(.system(size: 34, weight: .bold))
           .foregroundStyle(.white)
@@ -237,13 +248,11 @@ struct HomeView: View {
         
         HStack(spacing: 5) {
           Image(systemName: "play.tv.fill")
-          Text(hero.isSeries ? "TV Show".localized : "Movie".localized)
-          if let genre = hero.genres.compactMap({ $0.title }).first {
-            Text("·")
-            Text(genre)
-          }
+          Text(([
+            hero.isSeries ? "TV Show".localized : "Movie".localized
+          ] + hero.genres.prefix(2).compactMap(\.title)).joined(separator: " · "))
         }
-        .font(.subheadline)
+        .font(.system(size: 15, weight: .medium))
         .foregroundStyle(.white.opacity(0.9))
         .lineLimit(1)
         
@@ -252,23 +261,26 @@ struct HomeView: View {
             .font(.system(size: 15, weight: .medium))
             .foregroundStyle(.white.opacity(0.72))
             .lineLimit(2)
-            .frame(maxWidth: 390, alignment: .leading)
+            .frame(maxWidth: AppleTVLayout.heroMetadataWidth, alignment: .leading)
         }
         
-        NavigationLink(value: Route.details(hero)) {
-          Label("More Info".localized, systemImage: "info.circle")
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(.black)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 11)
-            .background(Color.white, in: Capsule())
+        HStack(spacing: 12) {
+          NavigationLink(value: Route.details(hero)) {
+            Label("More Info".localized, systemImage: "info.circle")
+              .font(.system(size: 16, weight: .semibold))
+              .foregroundStyle(.black)
+              .frame(minWidth: 154, minHeight: AppleTVLayout.heroButtonHeight)
+              .background(Color.white, in: Capsule())
+          }
+          .buttonStyle(.plain)
+          .focused($focusedHeroID, equals: hero.id)
+
+          HeroBookmarkButton(item: hero)
         }
-        .buttonStyle(.plain)
-        .focused($focusedHeroID, equals: hero.id)
         .padding(.top, 4)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.bottom, 42)
+      .frame(maxWidth: AppleTVLayout.heroContentWidth, alignment: .leading)
+      .padding(.bottom, 28)
     }
     .contentShape(Rectangle())
     .onTapGesture { focusedHeroID = nil }
@@ -327,7 +339,7 @@ struct HomeView: View {
           PosterCard(
             imageURL: item.posters.medium,
             rank: shelf.ranked ? index + 1 : nil,
-            width: 160
+            width: AppleTVLayout.posterWidth
           )
           .overlay(alignment: .topTrailing) { MediaCardStatusBadge(item: item) }
         }
@@ -338,10 +350,231 @@ struct HomeView: View {
   }
 }
 
+private struct HomeBrowseSections: View {
+  @StateObject private var searchModel: SearchModel
+  @StateObject private var collectionsModel: CollectionsModel
+  @EnvironmentObject private var libraryState: LibraryViewState
+
+  init(
+    searchModel: @autoclosure @escaping () -> SearchModel,
+    collectionsModel: @autoclosure @escaping () -> CollectionsModel
+  ) {
+    _searchModel = StateObject(wrappedValue: searchModel())
+    _collectionsModel = StateObject(wrappedValue: collectionsModel())
+  }
+
+  var body: some View {
+    Group {
+      libraryShelf
+      typeShelf
+      genreShelf
+      collectionShelf
+    }
+    .task {
+      await searchModel.loadGenres(previewLimit: 12)
+      await libraryState.loadBookmarkFoldersIfNeeded()
+    }
+  }
+
+  private var libraryShelf: some View {
+    MediaShelf(title: "My Library".localized, showsChevron: false) {
+      browseLink(.bookmarks, title: "Bookmarks".localized, icon: "square.grid.2x2", tint: .yellow)
+      browseLink(.history, title: "History".localized, icon: "clock.arrow.circlepath", tint: .indigo)
+      ForEach(libraryState.bookmarkFolders) { folder in
+        NavigationLink(value: Route.bookmarkFolder(folder)) {
+          AppleTVCategoryCard(
+            title: folder.title,
+            systemImage: "folder.fill",
+            tint: .orange)
+        }
+        .buttonStyle(.plain)
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel("My Library".localized)
+    .accessibilityIdentifier("home.library")
+  }
+
+  private var typeShelf: some View {
+    MediaShelf(title: "Browse by Type".localized, showsChevron: false) {
+      ForEach(browseTypes, id: \.title) { item in
+        NavigationLink(value: Route.catalog(item.filter, item.title.localized)) {
+          AppleTVCategoryCard(
+            title: item.title.localized,
+            imageName: AppleTVCategoryArtwork.imageName(for: item.title.localized),
+            systemImage: item.icon,
+            tint: item.tint)
+        }
+        .buttonStyle(.plain)
+      }
+      browseLink(.sport, title: "Sport".localized, icon: "sportscourt.fill", tint: .green)
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel("Browse by Type".localized)
+    .accessibilityIdentifier("home.browse.types")
+  }
+
+  @ViewBuilder
+  private var genreShelf: some View {
+    if !searchModel.genres.isEmpty {
+      MediaShelf(title: "Browse by Genre".localized, showsChevron: false) {
+        ForEach(Array(searchModel.genres.prefix(12)), id: \.id) { genre in
+          NavigationLink(
+            value: Route.catalog(
+              MediaItemsFilter(contentType: .movie, genres: [genre.id], countries: []),
+              genre.title)
+          ) {
+            AppleTVCategoryCard(
+              title: genre.title,
+              imageURL: searchModel.genrePosters[genre.id],
+              imageName: AppleTVCategoryArtwork.imageName(for: genre.title),
+              systemImage: "theatermasks.fill",
+              tint: genreTint(genre.id))
+          }
+          .buttonStyle(.plain)
+        }
+      }
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Browse by Genre".localized)
+      .accessibilityIdentifier("home.browse.genres")
+    }
+  }
+
+  @ViewBuilder
+  private var collectionShelf: some View {
+    if !collectionsModel.collections.isEmpty {
+      MediaShelf(
+        title: "Browse by Collection".localized,
+        headerValue: Route.collections
+      ) {
+        ForEach(Array(collectionsModel.collections.prefix(8))) { collection in
+          NavigationLink(value: Route.collection(collection)) {
+            AppleTVCategoryCard(
+              title: collection.title,
+              imageURL: collectionsModel.collectionItems[collection.id]?.first?.posters.medium,
+              systemImage: "rectangle.stack.fill",
+              tint: .purple)
+          }
+          .buttonStyle(.plain)
+        }
+      }
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Browse by Collection".localized)
+      .accessibilityIdentifier("home.browse.collections")
+    }
+  }
+
+  private func browseLink(
+    _ route: Route,
+    title: String,
+    icon: String,
+    tint: Color
+  ) -> some View {
+    NavigationLink(value: route) {
+      AppleTVCategoryCard(
+        title: title,
+        imageName: AppleTVCategoryArtwork.imageName(for: title),
+        systemImage: icon,
+        tint: tint)
+    }
+    .buttonStyle(.plain)
+  }
+
+  private var browseTypes: [(title: String, filter: MediaItemsFilter, icon: String, tint: Color)] {
+    let categories = SidebarItem.libraryCategories
+      .filter { $0 != .movie && $0 != .serial }
+      .map { type in
+        (
+          title: type.title,
+          filter: MediaItemsFilter(contentType: type, genres: [], countries: []),
+          icon: type.systemImage,
+          tint: typeTint(type))
+      }
+    let presets = CatalogPreset.visible.map { preset in
+      (
+        title: preset.title,
+        filter: preset.filter,
+        icon: preset.systemImage,
+        tint: presetTint(preset))
+    }
+    return categories + presets
+  }
+
+  private func typeTint(_ type: MediaType) -> Color {
+    switch type {
+    case .concert: return .pink
+    case .documovie, .docuserial: return .teal
+    case .tvshow: return .blue
+    default: return .orange
+    }
+  }
+
+  private func presetTint(_ preset: CatalogPreset) -> Color {
+    switch preset {
+    case .cartoons, .cartoonSeries: return .orange
+    case .anime: return .pink
+    case .standup: return .purple
+    case .threeD: return .cyan
+    }
+  }
+
+  private func genreTint(_ id: Int) -> Color {
+    [.blue, .purple, .pink, .orange, .teal, .indigo][abs(id) % 6]
+  }
+}
+
+private struct HeroBookmarkButton: View {
+  @EnvironmentObject private var libraryState: LibraryViewState
+  @EnvironmentObject private var errorHandler: ErrorHandler
+  let item: MediaItem
+
+  var body: some View {
+    Button {
+      guard let folder = libraryState.bookmarkFolders.first else { return }
+      toggle(folder)
+    } label: {
+      Image(systemName: libraryState.isInAnyBookmarkFolder(itemId: item.id) ? "checkmark" : "plus")
+        .font(.system(size: 17, weight: .medium))
+        .foregroundStyle(.white)
+        .frame(
+          width: AppleTVLayout.heroButtonHeight,
+          height: AppleTVLayout.heroButtonHeight)
+        .contentShape(Circle())
+        .background(.white.opacity(0.22), in: Circle())
+    }
+    .buttonStyle(.plain)
+    .disabled(libraryState.bookmarkFolders.isEmpty)
+    .contextMenu {
+      ForEach(libraryState.bookmarkFolders) { folder in
+        let selected = libraryState.isBookmarked(itemId: item.id, folderId: folder.id)
+        Button {
+          toggle(folder)
+        } label: {
+          Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+        }
+      }
+    }
+    .accessibilityLabel("Add to bookmarks".localized)
+  }
+
+  private func toggle(_ folder: Bookmark) {
+    Task {
+      do {
+        _ = try await libraryState.toggleBookmark(itemId: item.id, folderId: folder.id)
+      } catch {
+        errorHandler.setError(error)
+      }
+    }
+  }
+}
+
 struct HomeView_Previews: PreviewProvider {
   static var previews: some View {
     let dependencies = AppDependencies.preview()
-    return HomeView(model: dependencies.featureFactories.browse.makeHomeModel())
+    return HomeView(
+      model: dependencies.featureFactories.browse.makeHomeModel(),
+      browseSearchModel: dependencies.featureFactories.browse.makeSearchModel(),
+      browseCollectionsModel: dependencies.featureFactories.browse.makeCollectionsModel(previewLimit: 8))
       .appPreviewEnvironment(dependencies)
   }
 }

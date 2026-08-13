@@ -14,7 +14,7 @@ import Combine
 // Top-level tabs of the "Watching" screen, mirroring kino.pub:
 // - newEpisodes: serials with new (unwatched) episodes, with a content-type sub-filter
 // - watchlist: the full list of subscribed serials ("My series")
-enum WatchingTab: String, CaseIterable, Identifiable {
+enum WatchingTab: String, CaseIterable, Identifiable, Hashable {
   case newEpisodes = "new"
   case watchlist
   

@@ -25,12 +25,23 @@ extension EnvironmentValues {
 extension View {
   @ViewBuilder
   func windowHeroScrollTracking(_ action: @escaping (CGFloat) -> Void) -> some View {
-    if #available(macOS 15.0, *) {
+    if #available(macOS 26.0, *) {
+      self
+    } else if #available(macOS 15.0, *) {
       onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, offset in
         action(-offset)
       }
     } else {
       self
+    }
+  }
+
+  @ViewBuilder
+  func legacyWindowHeroOffset(_ value: CGFloat) -> some View {
+    if #available(macOS 26.0, *) {
+      self
+    } else {
+      preference(key: WindowHeroOffsetPreferenceKey.self, value: value)
     }
   }
 }

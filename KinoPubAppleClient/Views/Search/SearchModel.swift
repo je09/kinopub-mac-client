@@ -369,7 +369,7 @@ class SearchModel: ObservableObject {
 
   // MARK: - Browse / genres
 
-  func loadGenres() async {
+  func loadGenres(previewLimit: Int? = nil) async {
     guard genres.isEmpty else { return }
     browseLoading = true
     do {
@@ -381,14 +381,15 @@ class SearchModel: ObservableObject {
     }
     browseLoading = false
     // Genres render immediately; representative posters fill in asynchronously.
-    Task { await loadGenrePosters() }
+    Task { await loadGenrePosters(limit: previewLimit) }
   }
 
   /// Loads one representative poster per genre (top-rated movie in that genre) so the Browse
   /// cards show real artwork instead of a flat gradient. Requests are bounded so we don't fire
   /// 20+ at once; failures are ignored and that genre simply falls back to the gradient.
-  private func loadGenrePosters() async {
-    let genresToLoad = genres.filter { genrePosters[$0.id] == nil }
+  private func loadGenrePosters(limit: Int?) async {
+    let candidates = limit.map { Array(genres.prefix($0)) } ?? genres
+    let genresToLoad = candidates.filter { genrePosters[$0.id] == nil }
     guard !genresToLoad.isEmpty else { return }
 
     let maxConcurrent = 4

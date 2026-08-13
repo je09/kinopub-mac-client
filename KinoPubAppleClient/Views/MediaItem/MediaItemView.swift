@@ -50,7 +50,7 @@ struct MediaItemView: View {
     return true
   }
   
-  private let heroHeight: CGFloat = 552
+  private let heroHeight: CGFloat = 558
 
   private var usesNativeBackgroundExtension: Bool {
     HeroBackdropStyle.splitView.usesNativeBackgroundExtension
@@ -72,24 +72,23 @@ struct MediaItemView: View {
 
   var body: some View {
     ScrollView(.vertical) {
-      VStack(alignment: .leading, spacing: 28) {
+      VStack(alignment: .leading, spacing: 16) {
         MediaHeroSection(
           model: itemModel,
           plotExpanded: $plotExpanded,
+          showCastCrew: $showCastCrew,
           showCreateFolder: $showCreateFolder,
           newFolderName: $newFolderName,
           usesSidebar: usesSidebarSections)
           .background {
             GeometryReader { proxy in
-              Color.clear.preference(
-                key: WindowHeroOffsetPreferenceKey.self,
-                value: proxy.frame(in: .named("media-hero-scroll")).minY)
+              Color.clear.legacyWindowHeroOffset(
+                proxy.frame(in: .named("media-hero-scroll")).minY)
             }
           }
         MediaEpisodesSection(model: itemModel)
         MediaTrailersSection(model: itemModel)
         MediaStillsSection(extras: itemModel.extras, itemLoaded: itemModel.itemLoaded, stillSelection: $stillSelection)
-        MediaCastCrewSection(model: itemModel, showCastCrew: $showCastCrew)
         MediaDescriptionSection(model: itemModel, usesSidebar: usesSidebarSections)
         MediaFactsSection(extras: itemModel.extras, itemLoaded: itemModel.itemLoaded, showFacts: $showFacts)
         MediaReviewsSection(extras: itemModel.extras, itemLoaded: itemModel.itemLoaded, showReviews: $showReviews)
@@ -187,7 +186,9 @@ struct MediaItemView: View {
   }
 
   private func updateHeroOffset(_ minY: CGFloat) {
+    guard !usesNativeBackgroundExtension else { return }
     let visible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
+    guard minY != windowHeroScrollBinding?.wrappedValue || visible != heroIsVisible else { return }
     Task { @MainActor in
       await Task.yield()
       windowHeroScrollBinding?.wrappedValue = minY

@@ -119,11 +119,12 @@ struct BrowseFeatureFactory {
       clock: clock)
   }
 
-  @MainActor func makeCollectionsModel() -> CollectionsModel {
+  @MainActor func makeCollectionsModel(previewLimit: Int? = nil) -> CollectionsModel {
     CollectionsModel(
       collectionsService: collectionsService,
       authState: authState,
-      errorHandler: errorHandler)
+      errorHandler: errorHandler,
+      previewLimit: previewLimit)
   }
 
   @MainActor func makeCollectionDetailModel(_ collection: Collection) -> CollectionDetailModel {

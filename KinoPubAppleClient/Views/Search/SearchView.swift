@@ -34,7 +34,7 @@ struct SearchView: View {
       WidthReader { width in
         ScrollView {
             if trimmedQuery.isEmpty {
-              SearchDiscoverySection(model: model)
+              SearchDiscoverySection(model: model, availableWidth: width)
             } else if committed {
               SearchSectionsSection(model: model)
             } else {
@@ -45,10 +45,11 @@ struct SearchView: View {
               )
             }
           }
+        .searchContentMargins()
       }
       .searchable(
         text: $model.query,
-        placement: .toolbar,
+        placement: .toolbarPrincipal,
         prompt: "Search".localized)
       .onSubmit(of: .search) { committed = true }
       .background(Color.KinoPub.background)
@@ -65,6 +66,17 @@ struct SearchView: View {
     }
   }
 
+}
+
+private extension View {
+  @ViewBuilder
+  func searchContentMargins() -> some View {
+    if #available(macOS 14.0, *) {
+      contentMargins(0, for: .scrollContent)
+    } else {
+      self
+    }
+  }
 }
 
 struct SearchView_Previews: PreviewProvider {

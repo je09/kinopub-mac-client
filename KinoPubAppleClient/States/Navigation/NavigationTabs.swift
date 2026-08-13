@@ -86,7 +86,14 @@ enum SidebarItem: Hashable, Identifiable {
     }
   }
   
-  // Library categories shown in the sidebar, ordered like the website.
+  /// Fixed macOS Apple TV navigation. Everything else is surfaced as content on Home.
+  static let appleTVPrimary: [SidebarItem] = [.search, .new]
+  static let appleTVLibrary: [SidebarItem] = [
+    .newEpisodes, .watching, .category(.movie), .category(.serial), .bookmarks, .downloads,
+  ]
+  static let homeLibrary: [SidebarItem] = [.bookmarks, .history]
+
+  // Library categories available as Home browse cards, ordered like the website.
   static let libraryCategories: [MediaType] = [
     .movie, .serial, .concert, .documovie, .docuserial, .tvshow,
   ]
@@ -103,13 +110,13 @@ enum SidebarItem: Hashable, Identifiable {
     switch self {
     case .search: return "Search"
     case .new: return "Home"
-    case .category(let type): return type.title
+    case .category(let type): return type == .serial ? "TV Shows" : type.title
     case .preset(let p): return p.title
     case .sport: return "Sport"
     case .collections: return "Collections"
     case .newEpisodes: return "New episodes"
     case .watching: return "Watching"
-    case .bookmarks: return "All Bookmarks"
+    case .bookmarks: return "Bookmarks"
     case .bookmarkFolder: return "Bookmark"
     case .history: return "History"
     case .downloads: return "Downloads"
