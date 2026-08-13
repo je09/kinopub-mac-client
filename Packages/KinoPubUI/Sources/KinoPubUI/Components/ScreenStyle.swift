@@ -95,13 +95,14 @@ public extension View {
 #endif
   }
 
-  /// Uses the highly transparent, interactive Liquid Glass intended for controls over rich media.
-  /// Keep this scoped to playback chrome; ordinary app surfaces need the stronger regular material.
+  /// Uses highly transparent Liquid Glass as a noninteractive surface behind nested controls.
+  /// Actual buttons should use `GlassButtonStyle`; making this container interactive competes with
+  /// the nested Button/Menu/Slider gesture handlers and can swallow their mouse-up events.
   @ViewBuilder
-  func systemClearInteractiveGlass<S: Shape>(in shape: S) -> some View {
+  func systemClearGlass<S: Shape>(in shape: S) -> some View {
 #if compiler(>=6.2)
     if #available(macOS 26.0, *) {
-      self.glassEffect(.clear.interactive(), in: shape)
+      self.glassEffect(.clear, in: shape)
     } else {
       self.background(.ultraThinMaterial, in: shape)
     }

@@ -100,7 +100,7 @@ struct PlayerView: View {
   }
 
   private var playerChrome: some View {
-    ZStack {
+    ZStack(alignment: .topLeading) {
       // Apple TV keeps the video unobscured in the middle and darkens only the control edges.
       LinearGradient(
         colors: [.black.opacity(0.34), .clear, .clear, .black.opacity(0.72)],
@@ -127,13 +127,13 @@ struct PlayerView: View {
           .font(.system(size: 18, weight: .semibold))
           .frame(width: 44, height: 44)
           .playerGlassCircle()
+          .contentShape(Circle())
           .playerHoverEffect()
       }
       .buttonStyle(.plain)
       .foregroundStyle(.white)
       .padding(.leading, 40)
       .padding(.top, 28)
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       .opacity(controlsVisible ? 1 : 0)
       .allowsHitTesting(controlsVisible)
       .accessibilityHidden(!controlsVisible)
@@ -340,6 +340,7 @@ struct PlayerView: View {
         .font(.system(size: iconSize, weight: .medium))
         .frame(width: size, height: size)
         .playerGlassCircle()
+        .contentShape(Circle())
         .playerHoverEffect()
     }
     .buttonStyle(.plain)
@@ -398,11 +399,11 @@ struct PlayerView: View {
 
 private extension View {
   func playerGlassCircle() -> some View {
-    systemClearInteractiveGlass(in: Circle())
+    systemClearGlass(in: Circle())
   }
 
   func playerGlassCapsule() -> some View {
-    systemClearInteractiveGlass(in: Capsule())
+    systemClearGlass(in: Capsule())
   }
 
   func playerHoverEffect() -> some View {
