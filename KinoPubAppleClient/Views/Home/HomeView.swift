@@ -88,11 +88,22 @@ struct HomeView: View {
       // The native macOS toolbar owns the titlebar material.
       .heroScreenChrome()
       .toolbar {
-        ToolbarItem(placement: .primaryAction) {
-          if heroIsVisible, currentFeaturedItem?.trailer?.url?.isEmpty == false {
-            HeroMuteButton(isMuted: $heroVideoMuted)
+#if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+          ToolbarItem(placement: .primaryAction) {
+            heroMuteToolbarContent
+          }
+          .sharedBackgroundVisibility(.hidden)
+        } else {
+          ToolbarItem(placement: .primaryAction) {
+            heroMuteToolbarContent
           }
         }
+#else
+        ToolbarItem(placement: .primaryAction) {
+          heroMuteToolbarContent
+        }
+#endif
       }
       .routeDestinations()
       .handleError(state: $errorHandler.state)
@@ -207,6 +218,33 @@ struct HomeView: View {
       strongTextScrim: false)
   }
   
+  @ViewBuilder
+  private var heroMuteToolbarContent: some View {
+    if heroIsVisible, currentFeaturedItem?.trailer?.url?.isEmpty == false {
+      HeroMuteButton(isMuted: $heroVideoMuted)
+    } else {
+      emptyHeroToolbarSlot
+    }
+  }
+
+  @ViewBuilder
+  private var emptyHeroToolbarSlot: some View {
+#if compiler(>=6.2)
+    if #available(macOS 26.0, *) {
+      // Keep the detail toolbar structurally present before trailer enrichment. Without an item,
+      // macOS 26 initially places the floating sidebar below the traffic lights, then moves it when
+      // the mute control appears. Suppress the placeholder's Liquid Glass background entirely.
+      Color.clear
+        .frame(width: 32, height: 32)
+        .accessibilityHidden(true)
+    } else {
+      EmptyView()
+    }
+#else
+    EmptyView()
+#endif
+  }
+
   private var homeCarouselControls: some View {
     HStack(spacing: 7) {
       ForEach(model.featured.indices, id: \.self) { index in

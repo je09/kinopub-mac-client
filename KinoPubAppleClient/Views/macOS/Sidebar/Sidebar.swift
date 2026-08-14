@@ -19,7 +19,16 @@ struct Sidebar: View {
   @EnvironmentObject private var account: AccountProfileState
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   
+  @ViewBuilder
   var body: some View {
+    if #available(macOS 14.0, *) {
+      sidebarList.toolbar(removing: .sidebarToggle)
+    } else {
+      sidebarList
+    }
+  }
+
+  private var sidebarList: some View {
     List {
       Section {
         ForEach(SidebarItem.appleTVPrimary) { row($0) }
