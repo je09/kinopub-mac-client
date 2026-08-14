@@ -96,3 +96,12 @@ public typealias ContentID = ProviderQualifiedID<ContentIdentityKind>
 public typealias EpisodeID = ProviderQualifiedID<EpisodeIdentityKind>
 public typealias TranslationID = ProviderQualifiedID<TranslationIdentityKind>
 public typealias BookmarkFolderID = ProviderQualifiedID<BookmarkFolderIdentityKind>
+
+extension ProviderQualifiedID: Comparable {
+  public static func < (lhs: Self, rhs: Self) -> Bool {
+    if lhs.provider.rawValue != rhs.provider.rawValue {
+      return lhs.provider.rawValue < rhs.provider.rawValue
+    }
+    return lhs.rawValue < rhs.rawValue
+  }
+}

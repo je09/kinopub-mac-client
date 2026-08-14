@@ -31,7 +31,8 @@ final class LibraryViewState: ObservableObject {
   @Published private(set) var bookmarkFolders: [Bookmark] = []
   private var bookmarkFoldersLoaded = false
   private var bookmarkFoldersLoading = false
-  @Published private var bookmarkFolderIdsByItem: [ContentID: [Int]] = [:]
+  private var bookmarkFoldersProviderID: ProviderID?
+  @Published private var bookmarkFolderIdsByItem: [ContentID: [BookmarkFolderID]] = [:]
   private var snapshotRevision = 0
   @Published private var inWatchlistByItem: [ContentID: Bool] = [:]
   /// Emitted after a watchlist mutation commits remotely so cached Watching/New Episodes screens
@@ -106,11 +107,11 @@ final class LibraryViewState: ObservableObject {
 
   // MARK: - Bookmarks (folder membership) — reads
 
-  private func bookmarkFolderIds(itemId: ContentID) -> Set<Int> {
+  private func bookmarkFolderIds(itemId: ContentID) -> Set<BookmarkFolderID> {
     Set(bookmarkFolderIdsByItem[itemId] ?? [])
   }
 
-  func isBookmarked(itemId: ContentID, folderId: Int) -> Bool {
+  func isBookmarked(itemId: ContentID, folderId: BookmarkFolderID) -> Bool {
     bookmarkFolderIds(itemId: itemId).contains(folderId)
   }
 
@@ -118,7 +119,7 @@ final class LibraryViewState: ObservableObject {
     !(bookmarkFolderIdsByItem[itemId]?.isEmpty ?? true)
   }
 
-  func bookmarkFolderIdsPublisher(itemId: ContentID) -> AnyPublisher<Set<Int>, Never> {
+  func bookmarkFolderIdsPublisher(itemId: ContentID) -> AnyPublisher<Set<BookmarkFolderID>, Never> {
     $bookmarkFolderIdsByItem
       .map { Set($0[itemId] ?? []) }
       .removeDuplicates()
@@ -149,14 +150,14 @@ final class LibraryViewState: ObservableObject {
   /// Optimistically flip folder membership; returns the new state (true = now in folder).
   /// Throws after the remote call fails or is cancelled (optimistic state already rolled back).
   @discardableResult
-  func toggleBookmark(itemId: ContentID, folderId: Int) async throws -> Bool {
+  func toggleBookmark(itemId: ContentID, folderId: BookmarkFolderID) async throws -> Bool {
     let target = !isBookmarked(itemId: itemId, folderId: folderId)
     try await setBookmark(itemId: itemId, folderId: folderId, isOn: target)
     return target
   }
 
   /// Force a membership value (used to revert after a failed server call).
-  func setBookmark(itemId: ContentID, folderId: Int, isOn: Bool) async throws {
+  func setBookmark(itemId: ContentID, folderId: BookmarkFolderID, isOn: Bool) async throws {
     try await submit(LibraryCommand(itemId: itemId, kind: .bookmark(folderId: folderId),
                                     target: .bookmark(isOn), before: nil))
   }
@@ -240,6 +241,7 @@ final class LibraryViewState: ObservableObject {
     case unexpectedOutcome
     case invalidContentID(Int)
     case invalidEpisodeID(Int)
+    case invalidFolderID(Int)
   }
 
   // MARK: - Account partitioning
@@ -260,15 +262,15 @@ final class LibraryViewState: ObservableObject {
   // MARK: - Remote synchronization
 
   /// Seed an item's library state from authoritative server data the first time we see it.
-  func seedIfAbsent(itemId: ContentID, folderIds: [Int], inWatchlist: Bool) async {
+  func seedIfAbsent(itemId: ContentID, folderIds: [BookmarkFolderID], inWatchlist: Bool) async {
     await repository.seedIfAbsent(itemId: itemId, folderIds: folderIds, inWatchlist: inWatchlist)
   }
 
-  func reconcileBookmarkMembership(itemId: ContentID, folderIds: [Int]) async {
+  func reconcileBookmarkMembership(itemId: ContentID, folderIds: [BookmarkFolderID]) async {
     await repository.reconcileBookmarkMembership(itemId: itemId, folderIds: folderIds)
   }
 
-  func reconcileBookmarkFolder(folderId: Int, itemIds: [ContentID]) async {
+  func reconcileBookmarkFolder(folderId: BookmarkFolderID, itemIds: [ContentID]) async {
     await repository.reconcileBookmarkFolder(folderId: folderId, itemIds: itemIds)
   }
 
@@ -282,32 +284,36 @@ final class LibraryViewState: ObservableObject {
 
   // MARK: - Bookmark folders (session cache)
 
-  func loadBookmarkFoldersIfNeeded() async {
-    guard !bookmarkFoldersLoaded, !bookmarkFoldersLoading else { return }
-    await reloadBookmarkFolders()
+  func loadBookmarkFoldersIfNeeded(providerID: ProviderID) async {
+    guard !bookmarkFoldersLoading else { return }
+    guard !bookmarkFoldersLoaded || bookmarkFoldersProviderID != providerID else { return }
+    await reloadBookmarkFolders(providerID: providerID)
   }
 
-  func reloadBookmarkFolders() async {
+  func reloadBookmarkFolders(providerID: ProviderID) async {
     guard !bookmarkFoldersLoading else { return }
     bookmarkFoldersLoading = true
     defer { bookmarkFoldersLoading = false }
     do {
-      bookmarkFolders = try await folderSession.fetchFolders()
+      bookmarkFolders = try await folderSession.fetchFolders(for: providerID)
       bookmarkFoldersLoaded = true
+      bookmarkFoldersProviderID = providerID
     } catch {
       // Preserve the last successful session snapshot; feature models surface explicit errors.
     }
   }
 
-  func createBookmarkFolder(title: String) async throws -> Int {
-    let folderID = try await folderSession.createFolder(title: title)
-    await reloadBookmarkFolders()
+  func createBookmarkFolder(title: String, providerID: ProviderID) async throws -> BookmarkFolderID {
+    let folderID = try await folderSession.createFolder(title: title, providerID: providerID)
+    await reloadBookmarkFolders(providerID: providerID)
     return folderID
   }
 
-  func removeBookmarkFolder(id: Int) async throws {
+  func removeBookmarkFolder(id: BookmarkFolderID) async throws {
     try await folderSession.removeFolder(id: id)
-    bookmarkFolders.removeAll { $0.id == id }
+    if let numericID = id.integerValue {
+      bookmarkFolders.removeAll { $0.id == numericID }
+    }
     await repository.removeBookmarkFolderMembership(id: id)
   }
 
@@ -315,12 +321,17 @@ final class LibraryViewState: ObservableObject {
     bookmarkFolders = []
     bookmarkFoldersLoaded = false
     bookmarkFoldersLoading = false
+    bookmarkFoldersProviderID = nil
   }
 
   /// The API has no rename endpoint. Migrate without data loss: create the replacement, copy every
   /// item, then delete the original. A failed copy removes the replacement and preserves the source.
-  func renameBookmarkFolder(id: Int, title: String, itemIds: [ContentID]) async throws -> Int {
-    let replacementID = try await createBookmarkFolder(title: title)
+  func renameBookmarkFolder(
+    id: BookmarkFolderID,
+    title: String,
+    itemIds: [ContentID]
+  ) async throws -> BookmarkFolderID {
+    let replacementID = try await createBookmarkFolder(title: title, providerID: id.provider)
     do {
       for itemID in itemIds {
         try await setBookmark(itemId: itemID, folderId: replacementID, isOn: true)

@@ -14,7 +14,7 @@ final class BookmarkActionModel: ObservableObject {
   let item: MediaSummary
 
   @Published private(set) var folders: [BookmarkFolder] = []
-  @Published private(set) var inFolders: Set<Int> = []
+  @Published private(set) var inFolders: Set<BookmarkFolderID> = []
   @Published private(set) var isLoading = true
   @Published private(set) var isMutating = false
 
@@ -54,7 +54,7 @@ final class BookmarkActionModel: ObservableObject {
     }
   }
 
-  func toggleFolder(_ folderID: Int) {
+  func toggleFolder(_ folderID: BookmarkFolderID) {
     let wasInFolder = inFolders.contains(folderID)
     setFolder(folderID, selected: !wasInFolder)
 
@@ -88,7 +88,7 @@ final class BookmarkActionModel: ObservableObject {
     }
   }
 
-  private func setFolder(_ folderID: Int, selected: Bool) {
+  private func setFolder(_ folderID: BookmarkFolderID, selected: Bool) {
     if selected {
       inFolders.insert(folderID)
     } else {

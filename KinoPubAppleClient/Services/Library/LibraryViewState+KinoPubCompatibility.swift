@@ -16,8 +16,15 @@ extension LibraryViewState {
     EpisodeID(provider: .kinoPub, integerValue: episodeID)
   }
 
+  private static func kinoPubFolderID(_ folderID: Int) -> BookmarkFolderID? {
+    BookmarkFolderID(provider: .kinoPub, integerValue: folderID)
+  }
+
   func isBookmarked(itemId: Int, folderId: Int) -> Bool {
-    Self.kinoPubContentID(itemId).map { isBookmarked(itemId: $0, folderId: folderId) } ?? false
+    guard let contentID = Self.kinoPubContentID(itemId),
+          let qualifiedFolderID = Self.kinoPubFolderID(folderId)
+    else { return false }
+    return isBookmarked(itemId: contentID, folderId: qualifiedFolderID)
   }
 
   func isInAnyBookmarkFolder(itemId: Int) -> Bool {
@@ -29,6 +36,8 @@ extension LibraryViewState {
       return Just([]).eraseToAnyPublisher()
     }
     return bookmarkFolderIdsPublisher(itemId: contentID)
+      .map { Set($0.compactMap(\.integerValue)) }
+      .eraseToAnyPublisher()
   }
 
   func inWatchlist(itemId: Int) -> Bool? {
@@ -51,14 +60,20 @@ extension LibraryViewState {
     guard let contentID = Self.kinoPubContentID(itemId) else {
       throw LibraryError.invalidContentID(itemId)
     }
-    return try await toggleBookmark(itemId: contentID, folderId: folderId)
+    guard let qualifiedFolderID = Self.kinoPubFolderID(folderId) else {
+      throw LibraryError.invalidFolderID(folderId)
+    }
+    return try await toggleBookmark(itemId: contentID, folderId: qualifiedFolderID)
   }
 
   func setBookmark(itemId: Int, folderId: Int, isOn: Bool) async throws {
     guard let contentID = Self.kinoPubContentID(itemId) else {
       throw LibraryError.invalidContentID(itemId)
     }
-    try await setBookmark(itemId: contentID, folderId: folderId, isOn: isOn)
+    guard let qualifiedFolderID = Self.kinoPubFolderID(folderId) else {
+      throw LibraryError.invalidFolderID(folderId)
+    }
+    try await setBookmark(itemId: contentID, folderId: qualifiedFolderID, isOn: isOn)
   }
 
   func toggleWatchlist(itemId: Int) async throws -> Bool {
@@ -128,18 +143,27 @@ extension LibraryViewState {
 
   func seedIfAbsent(itemId: Int, folderIds: [Int], inWatchlist: Bool) async {
     guard let contentID = Self.kinoPubContentID(itemId) else { return }
-    await seedIfAbsent(itemId: contentID, folderIds: folderIds, inWatchlist: inWatchlist)
+    let qualifiedFolderIDs = folderIds.compactMap(Self.kinoPubFolderID)
+    guard qualifiedFolderIDs.count == folderIds.count else { return }
+    await seedIfAbsent(
+      itemId: contentID,
+      folderIds: qualifiedFolderIDs,
+      inWatchlist: inWatchlist)
   }
 
   func reconcileBookmarkMembership(itemId: Int, folderIds: [Int]) async {
     guard let contentID = Self.kinoPubContentID(itemId) else { return }
-    await reconcileBookmarkMembership(itemId: contentID, folderIds: folderIds)
+    let qualifiedFolderIDs = folderIds.compactMap(Self.kinoPubFolderID)
+    guard qualifiedFolderIDs.count == folderIds.count else { return }
+    await reconcileBookmarkMembership(itemId: contentID, folderIds: qualifiedFolderIDs)
   }
 
   func reconcileBookmarkFolder(folderId: Int, itemIds: [Int]) async {
     let contentIDs = itemIds.compactMap(Self.kinoPubContentID)
-    guard contentIDs.count == itemIds.count else { return }
-    await reconcileBookmarkFolder(folderId: folderId, itemIds: contentIDs)
+    guard contentIDs.count == itemIds.count,
+          let qualifiedFolderID = Self.kinoPubFolderID(folderId)
+    else { return }
+    await reconcileBookmarkFolder(folderId: qualifiedFolderID, itemIds: contentIDs)
   }
 
   func reconcileWatched(
@@ -157,12 +181,45 @@ extension LibraryViewState {
       episodes: qualifiedEpisodes)
   }
 
+  func loadBookmarkFoldersIfNeeded() async {
+    await loadBookmarkFoldersIfNeeded(providerID: .kinoPub)
+  }
+
+  func reloadBookmarkFolders() async {
+    await reloadBookmarkFolders(providerID: .kinoPub)
+  }
+
+  func createBookmarkFolder(title: String) async throws -> Int {
+    let folderID = try await createBookmarkFolder(title: title, providerID: .kinoPub)
+    guard let numericID = folderID.integerValue else {
+      throw LibraryError.invalidFolderID(0)
+    }
+    return numericID
+  }
+
+  func removeBookmarkFolder(id: Int) async throws {
+    guard let folderID = Self.kinoPubFolderID(id) else {
+      throw LibraryError.invalidFolderID(id)
+    }
+    try await removeBookmarkFolder(id: folderID)
+  }
+
   func renameBookmarkFolder(id: Int, title: String, itemIds: [Int]) async throws -> Int {
     let contentIDs = itemIds.compactMap(Self.kinoPubContentID)
     guard contentIDs.count == itemIds.count else {
       throw LibraryError.invalidContentID(itemIds.first { Self.kinoPubContentID($0) == nil } ?? 0)
     }
-    return try await renameBookmarkFolder(id: id, title: title, itemIds: contentIDs)
+    guard let folderID = Self.kinoPubFolderID(id) else {
+      throw LibraryError.invalidFolderID(id)
+    }
+    let replacementID = try await renameBookmarkFolder(
+      id: folderID,
+      title: title,
+      itemIds: contentIDs)
+    guard let numericID = replacementID.integerValue else {
+      throw LibraryError.invalidFolderID(0)
+    }
+    return numericID
   }
 
   func audioPreference(itemId: Int) -> LibraryRepository.AudioPreference? {

@@ -39,7 +39,7 @@ nonisolated private let libraryLog = Logger(subsystem: "app.kinopub.client", cat
 /// repository after every change so the @MainActor view state can keep its mirror current.
 nonisolated struct LibrarySnapshot: Sendable {
   var revision: Int
-  var bookmarkFolderIdsByItem: [ContentID: [Int]]
+  var bookmarkFolderIdsByItem: [ContentID: [BookmarkFolderID]]
   var inWatchlistByItem: [ContentID: Bool]
   var movieWatched: [ContentID: Bool]
   var episodeWatched: [EpisodeID: Bool]
@@ -54,7 +54,7 @@ nonisolated struct LibrarySnapshot: Sendable {
 /// records `before` itself at submit time so rollback is exact.
 nonisolated struct LibraryCommand: Identifiable, Sendable {
   enum Kind: Hashable, Sendable {
-    case bookmark(folderId: Int)
+    case bookmark(folderId: BookmarkFolderID)
     case watchlist
     case watched(LibraryCommand.WatchedTarget)
     case vote
@@ -123,6 +123,11 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
 
   /// Per-item owned record: which bookmark folders contain it, watchlist membership.
   private struct Record: Codable {
+    var bookmarkFolderIds: [BookmarkFolderID] = []
+    var inWatchlist: Bool?
+  }
+
+  private struct LegacyRecord: Codable {
     var bookmarkFolderIds: [Int] = []
     var inWatchlist: Bool?
   }
@@ -138,7 +143,7 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
     var subtitlePreferences: [ContentID: SubtitlePreference]?
     var userVotes: [ContentID: Bool]?
 
-    static let currentVersion = 3
+    static let currentVersion = 4
 
     init(records: [ContentID: Record], movieWatched: [ContentID: Bool], episodeWatched: [EpisodeID: Bool],
          audioPreferences: [ContentID: AudioPreference], subtitlePreferences: [ContentID: SubtitlePreference],
@@ -155,14 +160,24 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
 
   /// Persistence shape used through schema v2. Numeric keys are qualified as kino.pub during
   /// decoding so existing account partitions survive the provider-aware migration.
-  private struct LegacyPersisted: Codable {
+  private struct LegacyV2Persisted: Codable {
     var schemaVersion: Int
-    var records: [Int: Record]
+    var records: [Int: LegacyRecord]
     var movieWatched: [Int: Bool]
     var episodeWatched: [Int: Bool]
     var audioPreferences: [Int: AudioPreference]
     var subtitlePreferences: [Int: SubtitlePreference]?
     var userVotes: [Int: Bool]?
+  }
+
+  private struct LegacyV3Persisted: Codable {
+    var schemaVersion: Int
+    var records: [ContentID: LegacyRecord]
+    var movieWatched: [ContentID: Bool]
+    var episodeWatched: [EpisodeID: Bool]
+    var audioPreferences: [ContentID: AudioPreference]
+    var subtitlePreferences: [ContentID: SubtitlePreference]?
+    var userVotes: [ContentID: Bool]?
   }
 
   private struct PipelineKey: Hashable {
@@ -333,11 +348,11 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
 
   // MARK: - Synchronous reads (authoritative)
 
-  func bookmarkFolderIds(itemId: ContentID) -> [Int] {
+  func bookmarkFolderIds(itemId: ContentID) -> [BookmarkFolderID] {
     records[itemId]?.bookmarkFolderIds ?? []
   }
 
-  func isBookmarked(itemId: ContentID, folderId: Int) -> Bool {
+  func isBookmarked(itemId: ContentID, folderId: BookmarkFolderID) -> Bool {
     records[itemId]?.bookmarkFolderIds.contains(folderId) ?? false
   }
 
@@ -372,9 +387,7 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
   // MARK: - Provider-neutral Domain capabilities
 
   func state(for contentID: ContentID) -> LibraryItemState {
-    let folderIDs = Set((records[contentID]?.bookmarkFolderIds ?? []).compactMap {
-      BookmarkFolderID(provider: contentID.provider, integerValue: $0)
-    })
+    let folderIDs = Set(records[contentID]?.bookmarkFolderIds ?? [])
     return LibraryItemState(
       contentID: contentID,
       bookmarkFolderIDs: folderIDs,
@@ -387,10 +400,10 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
     let target: LibraryCommand.Target
     switch mutation {
     case .bookmark(let folderID, let isOn):
-      guard folderID.provider == contentID.provider, let numericID = folderID.integerValue else {
-        throw MutationMappingError.invalidFolderID(folderID.integerValue ?? 0)
+      guard folderID.provider == contentID.provider else {
+        throw MutationMappingError.invalidFolderID(folderID)
       }
-      kind = .bookmark(folderId: numericID)
+      kind = .bookmark(folderId: folderID)
       target = .bookmark(isOn)
     case .watchlist(let isOn):
       kind = .watchlist
@@ -430,7 +443,7 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
   /// started before a user mutation and arrived after it completed, so treating every detail load
   /// as reconciliation would overwrite the newer command. Explicit membership/folder reconcile
   /// APIs below are used where the caller fetched authoritative state for that purpose.
-  func seedIfAbsent(itemId: ContentID, folderIds: [Int], inWatchlist: Bool) {
+  func seedIfAbsent(itemId: ContentID, folderIds: [BookmarkFolderID], inWatchlist: Bool) {
     ensureLoaded()
     guard records[itemId] == nil else { return }
     records[itemId] = Record(bookmarkFolderIds: folderIds.sorted(), inWatchlist: inWatchlist)
@@ -440,12 +453,12 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
 
   /// Reconcile just bookmark-folder membership (used by Search, which fetches this endpoint
   /// independently). Existing optimistic commands remain the source of truth for their folders.
-  func reconcileBookmarkMembership(itemId: ContentID, folderIds: [Int]) {
+  func reconcileBookmarkMembership(itemId: ContentID, folderIds: [BookmarkFolderID]) {
     ensureLoaded()
     reconcileBookmarkMembership(itemId: itemId, folderIds: folderIds, emit: true)
   }
 
-  private func reconcileBookmarkMembership(itemId: ContentID, folderIds: [Int], emit: Bool) {
+  private func reconcileBookmarkMembership(itemId: ContentID, folderIds: [BookmarkFolderID], emit: Bool) {
     var record = records[itemId] ?? Record()
     var membership = Set(record.bookmarkFolderIds)
     let authoritative = Set(folderIds)
@@ -471,7 +484,7 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
 
   /// Reconcile the authoritative contents of one bookmark folder. This makes removal from a
   /// folder a known set-to-false operation and keeps poster/detail/search projections aligned.
-  func reconcileBookmarkFolder(folderId: Int, itemIds: [ContentID]) {
+  func reconcileBookmarkFolder(folderId: BookmarkFolderID, itemIds: [ContentID]) {
     ensureLoaded()
     let authoritative = Set(itemIds)
     let candidates = authoritative.union(records.compactMap { itemId, record in
@@ -531,7 +544,7 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
   }
 
   /// Clear local membership after a folder adapter confirms deletion.
-  func removeBookmarkFolderMembership(id: Int) {
+  func removeBookmarkFolderMembership(id: BookmarkFolderID) {
     ensureLoaded()
     for (itemId, var record) in records where record.bookmarkFolderIds.contains(id) {
       record.bookmarkFolderIds.removeAll { $0 == id }
@@ -679,7 +692,7 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
   }
 
   private enum MutationMappingError: Error {
-    case invalidFolderID(Int)
+    case invalidFolderID(BookmarkFolderID)
     case invalidEpisode(LibraryEpisodeLocator)
   }
 
@@ -691,12 +704,11 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
       let mutation: LibraryMutation
       switch command.kind {
       case .bookmark(let folderId):
-        guard let qualifiedFolderID = BookmarkFolderID(
-          provider: command.itemId.provider,
-          integerValue: folderId)
-        else { throw MutationMappingError.invalidFolderID(folderId) }
+        guard folderId.provider == command.itemId.provider else {
+          throw MutationMappingError.invalidFolderID(folderId)
+        }
         mutation = .bookmark(
-          folderID: qualifiedFolderID,
+          folderID: folderId,
           isOn: command.target.boolValue)
       case .watchlist:
         mutation = .watchlist(isOn: command.target.boolValue)
@@ -850,9 +862,21 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
        decoded.schemaVersion == Persisted.currentVersion {
       return decoded
     }
-    guard let legacy = try? JSONDecoder().decode(LegacyPersisted.self, from: data),
+    if let legacy = try? JSONDecoder().decode(LegacyV3Persisted.self, from: data),
+       legacy.schemaVersion == 3,
+       let records = qualifyFolderIDs(legacy.records) {
+      return Persisted(
+        records: records,
+        movieWatched: legacy.movieWatched,
+        episodeWatched: legacy.episodeWatched,
+        audioPreferences: legacy.audioPreferences,
+        subtitlePreferences: legacy.subtitlePreferences ?? [:],
+        userVotes: legacy.userVotes ?? [:])
+    }
+    guard let legacy = try? JSONDecoder().decode(LegacyV2Persisted.self, from: data),
           legacy.schemaVersion <= 2,
-          let records = qualifyKinoPubKeys(legacy.records),
+          let legacyRecords = qualifyKinoPubKeys(legacy.records),
+          let records = qualifyFolderIDs(legacyRecords),
           let movieWatched = qualifyKinoPubKeys(legacy.movieWatched),
           let episodeWatched = qualifyKinoPubEpisodeKeys(legacy.episodeWatched),
           let audioPreferences = qualifyKinoPubKeys(legacy.audioPreferences),
@@ -866,6 +890,22 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
       audioPreferences: audioPreferences,
       subtitlePreferences: subtitlePreferences,
       userVotes: userVotes)
+  }
+
+  private nonisolated static func qualifyFolderIDs(
+    _ records: [ContentID: LegacyRecord]
+  ) -> [ContentID: Record]? {
+    var qualified: [ContentID: Record] = [:]
+    for (contentID, record) in records {
+      let folderIDs = record.bookmarkFolderIds.compactMap {
+        BookmarkFolderID(provider: contentID.provider, integerValue: $0)
+      }
+      guard folderIDs.count == record.bookmarkFolderIds.count else { return nil }
+      qualified[contentID] = Record(
+        bookmarkFolderIds: folderIDs,
+        inWatchlist: record.inWatchlist)
+    }
+    return qualified
   }
 
   private nonisolated static func qualifyKinoPubEpisodeKeys<Value>(

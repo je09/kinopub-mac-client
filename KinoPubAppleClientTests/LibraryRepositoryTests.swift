@@ -315,7 +315,7 @@ final class LibraryRepositoryTests: XCTestCase {
     let (repository, _) = makeState(actionsService: service)
     let contentID = try XCTUnwrap(ContentID(provider: .kinoPub, integerValue: 42))
     let folderID = try XCTUnwrap(BookmarkFolderID(provider: .kinoPub, integerValue: 7))
-    await repository.seedIfAbsent(itemId: contentID, folderIds: [7], inWatchlist: false)
+    await repository.seedIfAbsent(itemId: contentID, folderIds: [folderID], inWatchlist: false)
 
     let initial = await repository.state(for: contentID)
     try await repository.apply(
@@ -349,18 +349,20 @@ final class LibraryRepositoryTests: XCTestCase {
     let (_, view) = makeState(actionsService: service)
     let kinoPubID = try XCTUnwrap(ContentID(provider: .kinoPub, integerValue: 42))
     let anime365ID = try XCTUnwrap(ContentID(provider: .anime365, integerValue: 42))
+    let kinoPubFolderID = try XCTUnwrap(BookmarkFolderID(provider: .kinoPub, integerValue: 7))
+    let anime365FolderID = try XCTUnwrap(BookmarkFolderID(provider: .anime365, integerValue: 8))
 
-    await view.seedIfAbsent(itemId: kinoPubID, folderIds: [7], inWatchlist: true)
-    await view.seedIfAbsent(itemId: anime365ID, folderIds: [8], inWatchlist: false)
+    await view.seedIfAbsent(itemId: kinoPubID, folderIds: [kinoPubFolderID], inWatchlist: true)
+    await view.seedIfAbsent(itemId: anime365ID, folderIds: [anime365FolderID], inWatchlist: false)
     await waitUntil("provider states reflected") {
-      view.isBookmarked(itemId: kinoPubID, folderId: 7)
-        && view.isBookmarked(itemId: anime365ID, folderId: 8)
+      view.isBookmarked(itemId: kinoPubID, folderId: kinoPubFolderID)
+        && view.isBookmarked(itemId: anime365ID, folderId: anime365FolderID)
     }
 
     XCTAssertEqual(view.inWatchlist(itemId: kinoPubID), true)
     XCTAssertEqual(view.inWatchlist(itemId: anime365ID), false)
-    XCTAssertFalse(view.isBookmarked(itemId: kinoPubID, folderId: 8))
-    XCTAssertFalse(view.isBookmarked(itemId: anime365ID, folderId: 7))
+    XCTAssertFalse(view.isBookmarked(itemId: kinoPubID, folderId: anime365FolderID))
+    XCTAssertFalse(view.isBookmarked(itemId: anime365ID, folderId: kinoPubFolderID))
 
     let kinoPubEpisodeID = try XCTUnwrap(EpisodeID(provider: .kinoPub, integerValue: 9))
     let anime365EpisodeID = try XCTUnwrap(EpisodeID(provider: .anime365, integerValue: 9))
@@ -376,9 +378,10 @@ final class LibraryRepositoryTests: XCTestCase {
     try legacy.write(to: fileURL)
     let (_, view) = makeState(actionsService: service, fileURL: fileURL)
     let contentID = try XCTUnwrap(ContentID(provider: .kinoPub, integerValue: 42))
+    let folderID = try XCTUnwrap(BookmarkFolderID(provider: .kinoPub, integerValue: 7))
 
     await waitUntil("legacy state loaded") {
-      view.isBookmarked(itemId: contentID, folderId: 7)
+      view.isBookmarked(itemId: contentID, folderId: folderID)
     }
 
     XCTAssertEqual(view.inWatchlist(itemId: contentID), true)
@@ -389,7 +392,34 @@ final class LibraryRepositoryTests: XCTestCase {
       itemId: contentID,
       .init(displayName: "Original", languageTag: nil, index: 0))
     let migrated = try JSONSerialization.jsonObject(with: Data(contentsOf: fileURL)) as? [String: Any]
-    XCTAssertEqual(migrated?["schemaVersion"] as? Int, 3)
+    XCTAssertEqual(migrated?["schemaVersion"] as? Int, 4)
+  }
+
+  func testSchemaV3QualifiesFolderIDs() async throws {
+    let service = ScriptedUserActionsService()
+    let fileURL = directory.appendingPathComponent("schema-v3-library.json")
+    let contentID = try XCTUnwrap(ContentID(provider: .kinoPub, integerValue: 42))
+    let legacy = LegacyV3LibraryFixture(
+      schemaVersion: 3,
+      records: [contentID: LegacyV3RecordFixture(bookmarkFolderIds: [7], inWatchlist: true)],
+      movieWatched: [:],
+      episodeWatched: [:],
+      audioPreferences: [:],
+      subtitlePreferences: [:],
+      userVotes: [:])
+    try JSONEncoder().encode(legacy).write(to: fileURL)
+    let (_, view) = makeState(actionsService: service, fileURL: fileURL)
+    let folderID = try XCTUnwrap(BookmarkFolderID(provider: .kinoPub, integerValue: 7))
+
+    await waitUntil("schema v3 folder loaded") {
+      view.isBookmarked(itemId: contentID, folderId: folderID)
+    }
+    await view.setAudioPreference(
+      itemId: contentID,
+      .init(displayName: "Original", languageTag: nil, index: 0))
+    let migrated = try JSONSerialization.jsonObject(with: Data(contentsOf: fileURL)) as? [String: Any]
+
+    XCTAssertEqual(migrated?["schemaVersion"] as? Int, 4)
   }
 
   func testStatePersistsAcrossRepositoryInstances() async {
@@ -631,6 +661,21 @@ final class LibraryRepositoryTests: XCTestCase {
 }
 
 // MARK: - Test doubles
+
+private struct LegacyV3RecordFixture: Codable {
+  let bookmarkFolderIds: [Int]
+  let inWatchlist: Bool?
+}
+
+private struct LegacyV3LibraryFixture: Codable {
+  let schemaVersion: Int
+  let records: [ContentID: LegacyV3RecordFixture]
+  let movieWatched: [ContentID: Bool]
+  let episodeWatched: [EpisodeID: Bool]
+  let audioPreferences: [ContentID: LibraryRepository.AudioPreference]
+  let subtitlePreferences: [ContentID: LibraryRepository.SubtitlePreference]
+  let userVotes: [ContentID: Bool]
+}
 
 private enum TestError: Error {
   case boom

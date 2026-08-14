@@ -3,13 +3,13 @@ import Foundation
 import KinoPubDomain
 
 struct BookmarkFolder: Identifiable, Equatable, Sendable {
-  let id: Int
+  let id: BookmarkFolderID
   let title: String
 }
 
 struct BookmarkFolderMembership: Equatable, Sendable {
   let folders: [BookmarkFolder]
-  let folderIDs: Set<Int>
+  let folderIDs: Set<BookmarkFolderID>
 }
 
 nonisolated protocol BookmarkFolderMembershipProviding: Sendable {
@@ -18,9 +18,9 @@ nonisolated protocol BookmarkFolderMembershipProviding: Sendable {
 
 /// Transitional folder-session capability while bookmark screens still render the legacy DTO.
 nonisolated protocol BookmarkFolderSessionProviding: Sendable {
-  func fetchFolders() async throws -> [Bookmark]
-  func createFolder(title: String) async throws -> Int
-  func removeFolder(id: Int) async throws
+  func fetchFolders(for providerID: ProviderID) async throws -> [Bookmark]
+  func createFolder(title: String, providerID: ProviderID) async throws -> BookmarkFolderID
+  func removeFolder(id: BookmarkFolderID) async throws
 }
 
 /// All kino.pub library transport behavior lives in this adapter. The local repository and
@@ -31,8 +31,10 @@ nonisolated struct KinoPubLibraryAdapter:
   BookmarkFolderSessionProviding
 {
   enum AdapterError: Error {
+    case unsupportedProvider(ProviderID)
     case unsupportedContentID(ContentID)
     case unsupportedFolderID(BookmarkFolderID)
+    case invalidNumericFolderID(Int)
     case unsupportedEpisode(LibraryEpisodeLocator)
   }
 
@@ -84,21 +86,46 @@ nonisolated struct KinoPubLibraryAdapter:
     async let loadedFolders = actionsService.fetchBookmarks()
     async let loadedMemberships = actionsService.foldersContaining(itemId: numericID)
     let (folders, memberships) = try await (loadedFolders, loadedMemberships)
+    let mappedFolders = folders.compactMap { folder -> BookmarkFolder? in
+      guard let id = BookmarkFolderID(provider: contentID.provider, integerValue: folder.id) else {
+        return nil
+      }
+      return BookmarkFolder(id: id, title: folder.title)
+    }
+    let mappedMemberships = Set(memberships.compactMap {
+      BookmarkFolderID(provider: contentID.provider, integerValue: $0)
+    })
+    guard mappedFolders.count == folders.count, mappedMemberships.count == Set(memberships).count else {
+      throw AdapterError.unsupportedContentID(contentID)
+    }
     return BookmarkFolderMembership(
-      folders: folders.map { BookmarkFolder(id: $0.id, title: $0.title) },
-      folderIDs: Set(memberships))
+      folders: mappedFolders,
+      folderIDs: mappedMemberships)
   }
 
-  func fetchFolders() async throws -> [Bookmark] {
-    try await actionsService.fetchBookmarks()
+  func fetchFolders(for providerID: ProviderID) async throws -> [Bookmark] {
+    guard providerID == .kinoPub else {
+      throw AdapterError.unsupportedProvider(providerID)
+    }
+    return try await actionsService.fetchBookmarks()
   }
 
-  func createFolder(title: String) async throws -> Int {
-    try await actionsService.createBookmarkFolder(title: title)
+  func createFolder(title: String, providerID: ProviderID) async throws -> BookmarkFolderID {
+    guard providerID == .kinoPub else {
+      throw AdapterError.unsupportedProvider(providerID)
+    }
+    let numericID = try await actionsService.createBookmarkFolder(title: title)
+    guard let folderID = BookmarkFolderID(provider: providerID, integerValue: numericID) else {
+      throw AdapterError.invalidNumericFolderID(numericID)
+    }
+    return folderID
   }
 
-  func removeFolder(id: Int) async throws {
-    try await actionsService.removeBookmarkFolder(id: id)
+  func removeFolder(id: BookmarkFolderID) async throws {
+    guard id.provider == .kinoPub, let numericID = id.integerValue else {
+      throw AdapterError.unsupportedFolderID(id)
+    }
+    try await actionsService.removeBookmarkFolder(id: numericID)
   }
 
   private func kinoPubContentID(_ contentID: ContentID) throws -> Int {
