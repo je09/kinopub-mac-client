@@ -192,6 +192,7 @@ struct LibraryFeatureFactory {
 
 struct MediaFeatureFactory {
   let contentService: VideoContentService
+  let mediaDetailsRepository: any MediaDetailsRepository
   let actionsService: UserActionsService
   let downloadManager: DownloadManager<DownloadMeta>
   let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
@@ -221,6 +222,13 @@ struct MediaFeatureFactory {
       episodeRatingsService: episodeRatingsService,
       extrasService: extrasService,
       preferences: preferences)
+  }
+
+  @MainActor func makeMediaDetailsModel(contentID: ContentID) -> MediaDetailsModel {
+    MediaDetailsModel(
+      contentID: contentID,
+      repository: mediaDetailsRepository,
+      errorHandler: errorHandler)
   }
 
   @MainActor func makeCommentsStore(mediaID: Int) -> CommentsStore {

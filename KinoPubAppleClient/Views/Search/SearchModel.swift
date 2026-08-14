@@ -484,3 +484,10 @@ struct SearchRepositoryStub: SearchRepository {
   }
   func genres() async throws -> [Genre] { [] }
 }
+
+/// Empty media-details repository for SwiftUI previews.
+struct MediaDetailsRepositoryStub: MediaDetailsRepository {
+  func details(for contentID: ContentID) async throws -> MediaDetails {
+    throw MediaError.notFound(contentID)
+  }
+}
