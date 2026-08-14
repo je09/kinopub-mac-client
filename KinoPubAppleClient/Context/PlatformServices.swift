@@ -64,6 +64,17 @@ struct AuthorizationPlatformServices {
   static let disabled = AuthorizationPlatformServices(copyText: { _ in }, openURL: { _ in })
 }
 
+@MainActor
+struct FileRevealAction: Sendable {
+  let reveal: @MainActor @Sendable (URL) -> Void
+
+  static let live = FileRevealAction { url in
+    NSWorkspace.shared.activateFileViewerSelecting([url])
+  }
+
+  static let disabled = FileRevealAction { _ in }
+}
+
 struct ImagePipelineLoader: KinoImageLoading {
   let cache: ImageCache
 

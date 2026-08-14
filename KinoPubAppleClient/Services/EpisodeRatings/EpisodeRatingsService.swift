@@ -24,7 +24,10 @@ actor IMDbEpisodeRatingsService: EpisodeRatingsService {
   func ratings(imdbID: Int) async throws -> [EpisodeRatingKey: Double] {
     if let cached = cache[imdbID] { return cached }
 
-    var request = URLRequest(url: URL(string: "https://api.graphql.imdb.com/")!)
+    guard let endpoint = URL(string: "https://api.graphql.imdb.com/") else {
+      throw URLError(.badURL)
+    }
+    var request = URLRequest(url: endpoint)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.setValue("imdb-web-next-localized", forHTTPHeaderField: "x-imdb-client-name")

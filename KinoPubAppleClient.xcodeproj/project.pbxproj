@@ -61,6 +61,7 @@
 		2407CAE6F589486EB3E67AE1 /* HomeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FABD71B3BB5D41E0B69E6F76 /* HomeModel.swift */; };
 		281FC0D75E361BD2B6E56FB7 /* EPGServiceImpl.swift in Sources */ = {isa = PBXBuildFile; fileRef = B443CFDCF14ACAA94B12A222 /* EPGServiceImpl.swift */; };
 		2CB504188B70457195E95F4C /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40D1D520ECC24E77AAEB436E /* HomeView.swift */; };
+		E50000000000000000000001 /* HomeBrowseSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000002 /* HomeBrowseSections.swift */; };
 		431C99DB3A557BBA17A2329F /* EPGSources.json in Resources */ = {isa = PBXBuildFile; fileRef = 0D48FABCB9A4733D287E8F03 /* EPGSources.json */; };
 		5BBDF543012F443B8DFABB86 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3B23261BD364C4AB70324D7 /* SearchView.swift */; };
 		5F57D63EE326465D8E99AD93 /* DeviceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB9EAF3CB4D4EE4ACCDDBCE /* DeviceSettingsView.swift */; };
@@ -218,6 +219,7 @@
 		2F03D8CE7F3C4AA4AB0C8BEA /* SportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportView.swift; sourceTree = "<group>"; };
 		406DFCAF09BC40C08AE680F9 /* CollectionsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CollectionsModel.swift; path = KinoPubAppleClient/Views/Collections/CollectionsModel.swift; sourceTree = SOURCE_ROOT; };
 		40D1D520ECC24E77AAEB436E /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		E50000000000000000000002 /* HomeBrowseSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeBrowseSections.swift; sourceTree = "<group>"; };
 		666F16BFE884475FA5F41A69 /* SearchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchModel.swift; sourceTree = "<group>"; };
 		6BE85EE55B3CBCD3B61DC7E4 /* EPGProgram.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EPGProgram.swift; sourceTree = "<group>"; };
 		7D1095862FEC71FE00CBA905 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
@@ -412,6 +414,7 @@
 			isa = PBXGroup;
 			children = (
 				40D1D520ECC24E77AAEB436E /* HomeView.swift */,
+				E50000000000000000000002 /* HomeBrowseSections.swift */,
 				FABD71B3BB5D41E0B69E6F76 /* HomeModel.swift */,
 			);
 			path = Home;
@@ -1176,6 +1179,7 @@
 				AB1000000000000000000005 /* MediaCardStatusBadge.swift in Sources */,
 				9322A36C27DD40CEA6FEB4C7 /* SportModel.swift in Sources */,
 				2CB504188B70457195E95F4C /* HomeView.swift in Sources */,
+				E50000000000000000000001 /* HomeBrowseSections.swift in Sources */,
 				2407CAE6F589486EB3E67AE1 /* HomeModel.swift in Sources */,
 				5BBDF543012F443B8DFABB86 /* SearchView.swift in Sources */,
 				1BB4FC4FDA1242B4836FFFCF /* SearchModel.swift in Sources */,

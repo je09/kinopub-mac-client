@@ -179,6 +179,7 @@ struct AppDependencies {
       preferences: preferences,
       homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
+      fileReveal: .live,
       storageService: storageService,
       authState: authState,
       errorHandler: errorHandler,
@@ -216,8 +217,10 @@ struct AppDependencies {
   static func preview() -> AppDependencies {
     let accessTokenService = AccessTokenServiceMock()
     let preferences = InMemoryUserPreferences()
-    let homeBrowseSettings = HomeBrowseSettings(
-      defaults: UserDefaults(suiteName: "KinoPubPreview.\(UUID().uuidString)")!)
+    guard let previewDefaults = UserDefaults(suiteName: "KinoPubPreview.\(UUID().uuidString)") else {
+      preconditionFailure("Unable to create isolated preview preferences")
+    }
+    let homeBrowseSettings = HomeBrowseSettings(defaults: previewDefaults)
     let fileMetadata = InMemoryFileMetadataReader()
     let notificationCenter = NotificationCenter()
     let clock = AppClock.fixed(Date(timeIntervalSince1970: 1_700_000_000))
@@ -290,6 +293,7 @@ struct AppDependencies {
       preferences: preferences,
       homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
+      fileReveal: .disabled,
       storageService: .inMemory,
       authState: authState,
       errorHandler: errorHandler,
@@ -362,6 +366,7 @@ struct AppDependencies {
     preferences: any UserPreferences,
     homeBrowseSettings: HomeBrowseSettings,
     fileMetadata: any FileMetadataReading,
+    fileReveal: FileRevealAction,
     storageService: StorageUsageService,
     authState: AuthState,
     errorHandler: ErrorHandler,
@@ -422,6 +427,7 @@ struct AppDependencies {
         downloadsDatabase: downloadedFilesDatabase,
         downloadManager: downloadManager,
         fileMetadata: fileMetadata,
+        fileReveal: fileReveal,
         storageUsageService: storageService),
       profile: ProfileFeatureFactory(
         deviceService: deviceService,

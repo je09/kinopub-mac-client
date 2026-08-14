@@ -14,6 +14,7 @@ final class DownloadsCatalog: ObservableObject {
   private let downloadsDatabase: DownloadedFilesDatabase<DownloadMeta>
   private let downloadManager: DownloadManager<DownloadMeta>
   private let fileMetadata: any FileMetadataReading
+  private let fileReveal: FileRevealAction
   
   @Published var downloadedItems: [DownloadedFileInfo<DownloadMeta>] = []
   @Published var activeDownloads: [Download<DownloadMeta>] = []
@@ -28,11 +29,13 @@ final class DownloadsCatalog: ObservableObject {
   init(
     downloadsDatabase: DownloadedFilesDatabase<DownloadMeta>,
     downloadManager: DownloadManager<DownloadMeta>,
-    fileMetadata: any FileMetadataReading
+    fileMetadata: any FileMetadataReading,
+    fileReveal: FileRevealAction
   ) {
     self.downloadsDatabase = downloadsDatabase
     self.downloadManager = downloadManager
     self.fileMetadata = fileMetadata
+    self.fileReveal = fileReveal
   }
   
   func refresh() {
@@ -98,6 +101,10 @@ final class DownloadsCatalog: ObservableObject {
 
   func byteSize(for url: URL) -> Int64? {
     fileSizes[url]
+  }
+
+  func revealInFinder(_ fileInfo: DownloadedFileInfo<DownloadMeta>) {
+    fileReveal.reveal(localFileURL(for: fileInfo))
   }
 
   private func recomputeTotalSize() {

@@ -16,13 +16,25 @@ count_matches() {
   fi
 }
 
+count_force_operations() {
+  local output
+  output="$(rg -n '(as!|try!|[[:alnum:]_)\]]!)' "$@" 2>/dev/null || true)"
+  # GraphQL non-null type declarations live inside multiline string literals, not Swift code.
+  output="$(printf '%s\n' "$output" | grep -Ev 'query .*\$.*: [[:alnum:]_]+!' || true)"
+  if [[ -z "$output" ]]; then
+    echo 0
+  else
+    printf '%s\n' "$output" | wc -l | tr -d ' '
+  fi
+}
+
 app_context_refs="$(count_matches 'AppContext\.shared' KinoPubAppleClient -g '*.swift')"
 view_backend_imports="$(count_matches '^import KinoPubBackend$' KinoPubAppleClient/Views -g '*.swift')"
 # Transitional ratchet: lower this ceiling in the same PR that migrates a feature to Domain.
-view_backend_import_limit=46
+view_backend_import_limit=45
 ui_backend_imports="$(count_matches '^import KinoPubBackend$' Packages/KinoPubUI/Sources -g '*.swift')"
-transport_force_unwraps="$(count_matches '(as!|try!|[[:alnum:]_)\]]!)' Packages/KinoPubBackend/Sources -g '*.swift')"
-production_force_operations="$(count_matches '(as!|try!|[[:alnum:]_)\]]!)' KinoPubAppleClient Packages/*/Sources -g '*.swift')"
+transport_force_unwraps="$(count_force_operations Packages/KinoPubBackend/Sources -g '*.swift')"
+production_force_operations="$(count_force_operations KinoPubAppleClient Packages/*/Sources -g '*.swift')"
 comments_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Comments -g '*.swift')"
 search_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Search -g '*.swift')"
 collections_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Collections -g '*.swift')"

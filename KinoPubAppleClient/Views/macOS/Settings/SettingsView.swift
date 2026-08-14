@@ -4,7 +4,6 @@
 //
 
 import SwiftUI
-import KinoPubBackend
 import KinoPubKit
 import KinoPubUI
 

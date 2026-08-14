@@ -261,13 +261,15 @@ struct DownloadsFeatureFactory {
   let downloadsDatabase: DownloadedFilesDatabase<DownloadMeta>
   let downloadManager: DownloadManager<DownloadMeta>
   let fileMetadata: any FileMetadataReading
+  let fileReveal: FileRevealAction
   let storageUsageService: StorageUsageService
 
   @MainActor func makeCatalog() -> DownloadsCatalog {
     DownloadsCatalog(
       downloadsDatabase: downloadsDatabase,
       downloadManager: downloadManager,
-      fileMetadata: fileMetadata)
+      fileMetadata: fileMetadata,
+      fileReveal: fileReveal)
   }
 
   @MainActor func makeStorageStore() -> StorageBreakdownStore {

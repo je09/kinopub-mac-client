@@ -5,7 +5,6 @@
 //  Created by Kirill Kunst on 22.07.2023.
 //
 
-import AppKit
 import SwiftUI
 import KinoPubKit
 import KinoPubUI
@@ -168,7 +167,7 @@ struct DownloadsView: View {
         }
         detailLink(for: fileInfo.metadata)
         Button {
-          NSWorkspace.shared.activateFileViewerSelecting([catalog.localFileURL(for: fileInfo)])
+          catalog.revealInFinder(fileInfo)
         } label: {
           Label("Show in Finder", systemImage: "folder")
         }
