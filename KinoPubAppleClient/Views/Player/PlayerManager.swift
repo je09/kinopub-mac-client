@@ -568,7 +568,7 @@ final class PlayerManager: ObservableObject {
 
   private var sourceDescriptor: PlaybackSourceDescriptor {
     PlaybackSourceDescriptor(
-      itemID: playItem.id,
+      contentID: playItem.metadata.contentID,
       mediaID: (playItem as? MediaItem)?.videos?.first?.id ?? playItem.id,
       files: playItem.files,
       trailerURL: playItem.trailer?.url,

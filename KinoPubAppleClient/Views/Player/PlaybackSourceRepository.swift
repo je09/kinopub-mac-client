@@ -1,9 +1,13 @@
 import Foundation
 @preconcurrency import KinoPubBackend
 @preconcurrency import KinoPubKit
+import KinoPubDomain
 
 nonisolated struct PlaybackSourceDescriptor: Sendable {
-  let itemID: Int
+  /// Provider-qualified identity of the playable item (series for episodes, title for movies).
+  /// Optional only for legacy transport items that cannot be mapped; kino.pub always provides one.
+  let contentID: ContentID?
+  /// Transport media id used to mint fresh playback files (kino.pub media-links).
   let mediaID: Int
   let files: [FileInfo]
   let trailerURL: String?
@@ -64,7 +68,8 @@ actor PlaybackSourceRepository {
   private let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
   private let remote: any PlaybackSourceRemote
   private let fileMetadata: any FileMetadataReading
-  private var refreshedFiles: [Int: [FileInfo]] = [:]
+  /// Provider-qualified refreshed-file cache: equal numeric ids from different providers never collide.
+  private var refreshedFiles: [ContentID: [FileInfo]] = [:]
 
   init(
     downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
@@ -111,12 +116,15 @@ actor PlaybackSourceRepository {
     maximumResolution: Int?
   ) async throws -> ResolvedPlaybackSource {
     let files: [FileInfo]
-    if let cached = refreshedFiles[descriptor.mediaID] {
+    if let contentID = descriptor.contentID,
+       let cached = refreshedFiles[contentID] {
       files = cached
     } else {
       let loadedFiles = try await remote.files(mediaID: descriptor.mediaID)
       guard !loadedFiles.isEmpty else { throw PlaybackSourceError.unavailable }
-      refreshedFiles[descriptor.mediaID] = loadedFiles
+      if let contentID = descriptor.contentID {
+        refreshedFiles[contentID] = loadedFiles
+      }
       files = loadedFiles
     }
 
@@ -135,9 +143,12 @@ actor PlaybackSourceRepository {
   }
 
   private func localURL(for descriptor: PlaybackSourceDescriptor) -> URL? {
-    let contentIDs = Set([descriptor.itemID, descriptor.mediaID])
+    // Transitional numeric matching: the downloaded-files database is still keyed by transport ids.
+    // Provider-qualified content is matched through its numeric kino.pub component when available.
+    let numericIDs = Set(
+      [descriptor.contentID?.integerValue, descriptor.mediaID].compactMap { $0 })
     let matches = (downloadedFilesDatabase.readData() ?? []).filter {
-      contentIDs.contains($0.metadata.id)
+      numericIDs.contains($0.metadata.id)
     }
     let sourceURLs = Set(descriptor.files.map(\.url.http))
     let match = matches.first(where: { sourceURLs.contains($0.originalURL.absoluteString) })

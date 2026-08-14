@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreImage
 import KinoPubBackend
+import KinoPubDomain
 import KinoPubKit
 import XCTest
 @testable import KinoPub
@@ -91,7 +92,7 @@ final class PlaybackSourceRepositoryTests: XCTestCase {
       remote: remote,
       fileMetadata: InMemoryFileMetadataReader())
     let descriptor = PlaybackSourceDescriptor(
-      itemID: 1,
+      contentID: ContentID(provider: .kinoPub, integerValue: 1),
       mediaID: 42,
       files: [file],
       trailerURL: nil,
@@ -116,6 +117,35 @@ final class PlaybackSourceRepositoryTests: XCTestCase {
     let exists = await repository.sourceStillExists(.local(URL(fileURLWithPath: "/missing/movie.mp4")))
 
     XCTAssertFalse(exists)
+  }
+
+  func testRefreshedFilesAreKeyedByContentID() async throws {
+    let file = makeFile()
+    let remote = PlaybackSourceRemoteStub(files: [file])
+    let repository = PlaybackSourceRepository(
+      downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: []),
+      remote: remote,
+      fileMetadata: InMemoryFileMetadataReader())
+    let kinoPub = PlaybackSourceDescriptor(
+      contentID: ContentID(provider: .kinoPub, integerValue: 1),
+      mediaID: 42,
+      files: [file],
+      trailerURL: nil,
+      isThreeDimensional: false)
+    let anime365 = PlaybackSourceDescriptor(
+      contentID: ContentID(provider: .anime365, integerValue: 1),
+      mediaID: 42,
+      files: [file],
+      trailerURL: nil,
+      isThreeDimensional: false)
+
+    // First request populates the cache for kino.pub:1.
+    _ = try await repository.refreshedSource(for: kinoPub, source: .hls2, maximumResolution: nil)
+    // A different provider with the same numeric media id must NOT hit the same cache entry.
+    _ = try await repository.refreshedSource(for: anime365, source: .hls2, maximumResolution: nil)
+
+    let requests = await remote.requests
+    XCTAssertEqual(requests.map(\.mediaID), [42, 42])
   }
 
   private func makeFile() -> FileInfo {
