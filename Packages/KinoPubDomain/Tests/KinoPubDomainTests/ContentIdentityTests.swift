@@ -31,6 +31,25 @@ final class ContentIdentityTests: XCTestCase {
     XCTAssertEqual(decoded.description, "anime365:series/8245")
   }
 
+  func testDistinctIdentityKindsShareProviderQualification() throws {
+    let episode = try XCTUnwrap(EpisodeID(provider: .anime365, integerValue: 42))
+    let translation = try XCTUnwrap(TranslationID(provider: .anime365, rawValue: "voice-42"))
+    let folder = try XCTUnwrap(BookmarkFolderID(provider: .kinoPub, integerValue: 3))
+
+    XCTAssertEqual(episode.description, "anime365:42")
+    XCTAssertEqual(translation.description, "anime365:voice-42")
+    XCTAssertEqual(folder.description, "kino.pub:3")
+  }
+
+  func testEpisodeIDCodableRoundTrip() throws {
+    let value = try XCTUnwrap(EpisodeID(provider: .anime365, rawValue: "episode-slug"))
+
+    let data = try JSONEncoder().encode(value)
+    let decoded = try JSONDecoder().decode(EpisodeID.self, from: data)
+
+    XCTAssertEqual(decoded, value)
+  }
+
   func testDecoderRejectsEmptyValues() {
     let emptyProvider = Data(#"{"provider":" ","rawValue":"1"}"#.utf8)
     let emptyItem = Data(#"{"provider":"kino.pub","rawValue":" "}"#.utf8)

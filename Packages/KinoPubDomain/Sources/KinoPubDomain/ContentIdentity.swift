@@ -38,9 +38,10 @@ public struct ProviderID: RawRepresentable, Hashable, Codable, Sendable, CustomS
   }
 }
 
-/// Opaque, provider-qualified identity for a media item. The raw value is deliberately a String:
-/// providers may use integers today and UUIDs or slugs later.
-public struct ContentID: Hashable, Codable, Sendable, CustomStringConvertible {
+/// Opaque, provider-qualified identity. `Kind` prevents IDs from unrelated namespaces from being
+/// passed interchangeably. The raw value is deliberately a String because providers may use
+/// integers today and UUIDs or slugs later.
+public struct ProviderQualifiedID<Kind>: Hashable, Codable, Sendable, CustomStringConvertible {
   public let provider: ProviderID
   public let rawValue: String
 
@@ -73,7 +74,7 @@ public struct ContentID: Hashable, Codable, Sendable, CustomStringConvertible {
       throw DecodingError.dataCorruptedError(
         forKey: .rawValue,
         in: container,
-        debugDescription: "Provider item identifier must not be empty."
+        debugDescription: "Provider-qualified identifier must not be empty."
       )
     }
     self = value
@@ -85,3 +86,13 @@ public struct ContentID: Hashable, Codable, Sendable, CustomStringConvertible {
     try container.encode(rawValue, forKey: .rawValue)
   }
 }
+
+public enum ContentIdentityKind: Sendable {}
+public enum EpisodeIdentityKind: Sendable {}
+public enum TranslationIdentityKind: Sendable {}
+public enum BookmarkFolderIdentityKind: Sendable {}
+
+public typealias ContentID = ProviderQualifiedID<ContentIdentityKind>
+public typealias EpisodeID = ProviderQualifiedID<EpisodeIdentityKind>
+public typealias TranslationID = ProviderQualifiedID<TranslationIdentityKind>
+public typealias BookmarkFolderID = ProviderQualifiedID<BookmarkFolderIdentityKind>
