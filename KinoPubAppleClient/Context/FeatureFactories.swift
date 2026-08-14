@@ -160,7 +160,7 @@ struct LibraryFeatureFactory {
 
   @MainActor func makeBookmarksCatalog() -> BookmarksCatalog {
     BookmarksCatalog(
-      itemsService: contentService,
+      bookmarkItemsRepository: bookmarkItemsRepository,
       libraryState: libraryState,
       authState: authState,
       errorHandler: errorHandler)

@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import KinoPubBackend
+import KinoPubDomain
 import KinoPubUI
 
 struct BookmarksView: View {
@@ -16,7 +16,7 @@ struct BookmarksView: View {
   @EnvironmentObject private var libraryState: LibraryViewState
   @StateObject private var catalog: BookmarksCatalog
   @Environment(\.sectionEmbedded) private var sectionEmbedded
-  @State private var folderToRename: Bookmark?
+  @State private var folderToRename: LibraryFolder?
   @State private var renameTitle = ""
   
   init(catalog: @autoclosure @escaping () -> BookmarksCatalog) {
@@ -71,29 +71,27 @@ struct BookmarksView: View {
   var bookmarksList: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 28) {
-        ForEach(catalog.items) { bookmark in
+        ForEach(catalog.items) { folder in
           MediaShelf(
-            title: bookmark.title,
+            title: folder.title,
             onHeaderTap: {
-              if let folder = bookmark.libraryFolder {
-                navigationState.bookmarksRoutes.append(Route.bookmarkFolder(folder))
-              }
+              navigationState.bookmarksRoutes.append(Route.bookmarkFolder(folder))
             }
           ) {
-            if let items = catalog.folderItems[bookmark.id] {
+            if let items = catalog.folderItems[folder.id] {
               ForEach(items) { item in
-                NavigationLink(value: MediaRoute.content(for: item)) {
+                NavigationLink(value: Route.content(item.id)) {
                   PosterCard(
                     imageURL: item.posters.medium,
                     title: item.localizedTitle,
                     imdbRating: item.imdbRating,
                     kinopoiskRating: item.kinopoiskRating
                   )
-                  .overlay(alignment: .topTrailing) { MediaCardStatusBadge(item: item) }
+                  .overlay(alignment: .topTrailing) { MediaCardStatusBadge(summary: item) }
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
-                  mediaActions(item, currentFolder: bookmark)
+                  mediaActions(item, currentFolder: folder)
                 }
               }
             } else {
@@ -105,8 +103,8 @@ struct BookmarksView: View {
           }
           .contextMenu {
             Button {
-              renameTitle = bookmark.title
-              folderToRename = bookmark
+              renameTitle = folder.title
+              folderToRename = folder
             } label: {
               Label("Rename folder".localized, systemImage: "pencil")
             }
@@ -119,7 +117,7 @@ struct BookmarksView: View {
   }
 
   @ViewBuilder
-  private func mediaActions(_ item: MediaItem, currentFolder: Bookmark) -> some View {
+  private func mediaActions(_ item: MediaSummary, currentFolder: LibraryFolder) -> some View {
     Button(role: .destructive) {
       Task { await catalog.remove(item, from: currentFolder) }
     } label: {
@@ -127,12 +125,16 @@ struct BookmarksView: View {
     }
 
     Divider()
-    ForEach(libraryState.bookmarkFolders.filter { $0.id != currentFolder.id }) { folder in
-      let selected = libraryState.isBookmarked(itemId: item.id, folderId: folder.id)
-      Button {
-        Task { try? await libraryState.setBookmark(itemId: item.id, folderId: folder.id, isOn: !selected) }
-      } label: {
-        Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+    ForEach(libraryState.bookmarkFolders.filter { $0.id != currentFolder.id.integerValue }) { folder in
+      if let folderID = BookmarkFolderID(provider: item.id.provider, integerValue: folder.id) {
+        let selected = libraryState.isBookmarked(itemId: item.id, folderId: folderID)
+        Button {
+          Task {
+            try? await libraryState.setBookmark(itemId: item.id, folderId: folderID, isOn: !selected)
+          }
+        } label: {
+          Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+        }
       }
     }
 
@@ -141,14 +143,13 @@ struct BookmarksView: View {
       Task { try? await libraryState.toggleWatchlist(itemId: item.id) }
     } label: {
       Label(
-        (libraryState.inWatchlist(itemId: item.id) ?? item.inWatchlist == true)
+        (libraryState.inWatchlist(itemId: item.id) ?? false)
           ? "Remove from Watching" : "Add to Watching",
         systemImage: "play.rectangle.on.rectangle")
     }
 
     if !item.isSeries {
-      let watched = libraryState.movieWatched(
-        itemId: item.id, serverWatched: item.videos?.first?.isWatched ?? false)
+      let watched = libraryState.movieWatched(itemId: item.id, serverWatched: false)
       Button {
         Task { try? await libraryState.setMovieWatched(itemId: item.id, value: !watched) }
       } label: {

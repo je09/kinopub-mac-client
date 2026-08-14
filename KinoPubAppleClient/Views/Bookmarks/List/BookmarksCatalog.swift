@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import KinoPubBackend
+import KinoPubDomain
 import OSLog
 import KinoPubLogging
 import Combine
@@ -15,22 +15,22 @@ import Combine
 class BookmarksCatalog: ObservableObject {
   
   private let authState: AuthState
-  private let contentService: VideoContentService
+  private let bookmarkItemsRepository: any BookmarkFolderItemsRepository
   private let errorHandler: ErrorHandler
   private let libraryState: LibraryViewState
   private var bag = Set<AnyCancellable>()
   
-  @Published public var items: [Bookmark] = Bookmark.skeletonMock()
+  @Published public var items: [LibraryFolder] = []
   /// Items per bookmark folder (by folder id), powering the Home-style shelves.
-  @Published public var folderItems: [Int: [MediaItem]] = [:]
+  @Published public var folderItems: [BookmarkFolderID: [MediaSummary]] = [:]
   
   init(
-    itemsService: VideoContentService,
+    bookmarkItemsRepository: any BookmarkFolderItemsRepository,
     libraryState: LibraryViewState,
     authState: AuthState,
     errorHandler: ErrorHandler
   ) {
-    self.contentService = itemsService
+    self.bookmarkItemsRepository = bookmarkItemsRepository
     self.libraryState = libraryState
     self.authState = authState
     self.errorHandler = errorHandler
@@ -47,8 +47,8 @@ class BookmarksCatalog: ObservableObject {
       .receive(on: RunLoop.main)
       .sink { [weak self] folders in
         guard let self else { return }
-        self.items = folders
-        let ids = Set(folders.map { $0.id })
+        self.items = folders.compactMap(\.libraryFolder)
+        let ids = Set(self.items.map(\.id))
         self.folderItems = self.folderItems.filter { ids.contains($0.key) }
       }
       .store(in: &bag)
@@ -63,38 +63,38 @@ class BookmarksCatalog: ObservableObject {
     // Folder list comes from the shared session cache (single source of truth across the app);
     // only each folder's contents are fetched here.
     await libraryState.loadBookmarkFoldersIfNeeded()
-    let bookmarks = libraryState.bookmarkFolders
-    items = bookmarks
-    await loadFolderItems(bookmarks)
+    items = libraryState.bookmarkFolders.compactMap(\.libraryFolder)
+    await loadFolderItems(items)
   }
   
-  private func loadFolderItems(_ bookmarks: [Bookmark]) async {
-    for bookmark in bookmarks {
-      folderItems[bookmark.id] =
-        (try? await contentService.fetchBookmarkItems(id: "\(bookmark.id)").items) ?? []
+  private func loadFolderItems(_ folders: [LibraryFolder]) async {
+    for folder in folders {
+      folderItems[folder.id] = (try? await bookmarkItemsRepository.items(in: folder.id)) ?? []
     }
   }
   
-  func rename(_ folder: Bookmark, to newTitle: String) async {
+  func rename(_ folder: LibraryFolder, to newTitle: String) async {
     let trimmed = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty, trimmed != folder.title else { return }
     do {
-      let loadedItems: [MediaItem]
+      let loadedItems: [MediaSummary]
       if let cached = folderItems[folder.id] {
         loadedItems = cached
       } else {
-        loadedItems = try await contentService.fetchBookmarkItems(id: "\(folder.id)").items
+        loadedItems = try await bookmarkItemsRepository.items(in: folder.id)
       }
       let replacementID = try await libraryState.renameBookmarkFolder(
         id: folder.id, title: trimmed, itemIds: loadedItems.map(\.id))
       folderItems.removeValue(forKey: folder.id)
-      folderItems[replacementID] = loadedItems
+      if let renamed = LibraryFolder(id: replacementID, title: trimmed) {
+        folderItems[replacementID] = loadedItems
+      }
     } catch {
       errorHandler.setError(error)
     }
   }
 
-  func remove(_ item: MediaItem, from folder: Bookmark) async {
+  func remove(_ item: MediaSummary, from folder: LibraryFolder) async {
     let previous = folderItems[folder.id] ?? []
     folderItems[folder.id]?.removeAll { $0.id == item.id }
     do {
@@ -113,7 +113,7 @@ class BookmarksCatalog: ObservableObject {
 
   @Sendable @MainActor
   func refresh() async {
-    items = Bookmark.skeletonMock()
+    items = []
     folderItems = [:]
     Logger.app.debug("refetch bookmarks")
     // Pull-to-refresh forces a fresh folder list (e.g. after creating/renaming a folder).
