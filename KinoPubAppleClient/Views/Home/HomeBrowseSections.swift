@@ -97,13 +97,15 @@ struct HomeBrowseSections: View {
       browseLink(.bookmarks, title: "Bookmarks".localized, icon: "square.grid.2x2", tint: .yellow)
       browseLink(.history, title: "History".localized, icon: "clock.arrow.circlepath", tint: .indigo)
       ForEach(libraryState.bookmarkFolders) { folder in
-        NavigationLink(value: Route.bookmarkFolder(folder)) {
-          AppleTVBrowseCard(
-            title: folder.title,
-            systemImage: "folder.fill",
-            tint: .orange)
+        if let libraryFolder = folder.libraryFolder {
+          NavigationLink(value: Route.bookmarkFolder(libraryFolder)) {
+            AppleTVBrowseCard(
+              title: folder.title,
+              systemImage: "folder.fill",
+              tint: .orange)
+          }
+          .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
       }
     }
     .accessibilityElement(children: .contain)

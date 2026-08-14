@@ -7,7 +7,7 @@
 
 import Foundation
 import SwiftUI
-import KinoPubBackend
+import KinoPubDomain
 import KinoPubUI
 
 struct BookmarkView: View {
@@ -122,15 +122,13 @@ struct BookmarkView: View {
     GeometryReader { geometryProxy in
       ContentItemsListView(
         width: geometryProxy.size.width, items: .constant(model.sortedItems),
-        onLoadMoreContent: { item in
-          
-        },
+        onLoadMoreContent: { _ in },
         onRefresh: {
           await model.refresh()
         },
         navigationLinkProvider: { item in
-          RouteLinkProvider().link(for: item)
-        }, statusOverlay: { MediaCardStatusBadge(item: $0) },
+          Route.content(item.id)
+        }, statusOverlay: { MediaCardStatusBadge(summary: $0) },
         contextMenu: { item in
           AnyView(mediaActions(item))
         })
@@ -138,19 +136,23 @@ struct BookmarkView: View {
   }
 
   @ViewBuilder
-  private func mediaActions(_ item: MediaItem) -> some View {
+  private func mediaActions(_ item: MediaSummary) -> some View {
     Button(role: .destructive) {
       Task { await model.removeFromFolder(item) }
     } label: {
       Label("Remove from folder".localized, systemImage: "bookmark.slash")
     }
 
-    ForEach(libraryState.bookmarkFolders.filter { $0.id != model.bookmark.id }) { folder in
-      let selected = libraryState.isBookmarked(itemId: item.id, folderId: folder.id)
-      Button {
-        Task { try? await libraryState.setBookmark(itemId: item.id, folderId: folder.id, isOn: !selected) }
-      } label: {
-        Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+    ForEach(libraryState.bookmarkFolders.filter { $0.id != model.folder.id.integerValue }) { folder in
+      if let folderID = BookmarkFolderID(provider: item.id.provider, integerValue: folder.id) {
+        let selected = libraryState.isBookmarked(itemId: item.id, folderId: folderID)
+        Button {
+          Task {
+            try? await libraryState.setBookmark(itemId: item.id, folderId: folderID, isOn: !selected)
+          }
+        } label: {
+          Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+        }
       }
     }
 
@@ -162,8 +164,7 @@ struct BookmarkView: View {
     }
 
     if !item.isSeries {
-      let watched = libraryState.movieWatched(
-        itemId: item.id, serverWatched: item.videos?.first?.isWatched ?? false)
+      let watched = libraryState.movieWatched(itemId: item.id, serverWatched: false)
       Button {
         Task { try? await libraryState.setMovieWatched(itemId: item.id, value: !watched) }
       } label: {

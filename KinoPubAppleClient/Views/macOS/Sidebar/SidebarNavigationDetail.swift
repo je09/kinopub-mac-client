@@ -141,11 +141,12 @@ struct SidebarNavigationDetail: View {
   
   @ViewBuilder
   func bookmarkFolder(id: Int) -> some View {
-    if let bookmark = libraryState.bookmarkFolders.first(where: { $0.id == id }) {
+    if let bookmark = libraryState.bookmarkFolders.first(where: { $0.id == id }),
+       let folder = bookmark.libraryFolder {
       NavigationStack(path: $navigationState.bookmarksRoutes) {
         BookmarkView(
           model: screenCache.model(for: .bookmarkFolder(id)) {
-            features.library.makeBookmarkModel(bookmark)
+            features.library.makeBookmarkModel(folder)
           }
         )
         .routeDestinations()

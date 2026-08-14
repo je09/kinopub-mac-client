@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import KinoPubBackend
+import KinoPubDomain
 import KinoPubUI
 import OSLog
 import KinoPubLogging
@@ -35,40 +35,40 @@ enum BookmarkSort: CaseIterable, Identifiable {
 @MainActor
 class BookmarkModel: ObservableObject {
   
-  private let contentService: VideoContentService
+  private let bookmarkItemsRepository: any BookmarkFolderItemsRepository
   private let errorHandler: ErrorHandler
   private let libraryState: LibraryViewState
   
-  public var bookmark: Bookmark
-  @Published public var items: [MediaItem] = MediaItem.skeletonMock()
+  public var folder: LibraryFolder
+  @Published public var items: [MediaSummary] = MediaSummary.skeletonMock()
   @Published public var toastMessage: ToastMessage?
   @Published public var sort: BookmarkSort = .added
   /// Latest folder title (kept in sync after a rename so the nav bar updates).
   @Published public var title: String
   
   init(
-    bookmark: Bookmark,
-    itemsService: VideoContentService,
+    folder: LibraryFolder,
+    bookmarkItemsRepository: any BookmarkFolderItemsRepository,
     libraryState: LibraryViewState,
     errorHandler: ErrorHandler
   ) {
-    self.contentService = itemsService
+    self.bookmarkItemsRepository = bookmarkItemsRepository
     self.libraryState = libraryState
-    self.bookmark = bookmark
-    self.title = bookmark.title
+    self.folder = folder
+    self.title = folder.title
     self.errorHandler = errorHandler
   }
   
   /// Items rendered by the view, sorted client-side according to `sort`.
   /// `added` keeps the server order (default).
-  var sortedItems: [MediaItem] {
+  var sortedItems: [MediaSummary] {
     switch sort {
     case .added:
       return items
     case .title:
       return items.sorted { $0.localizedTitle.localizedCaseInsensitiveCompare($1.localizedTitle) == .orderedAscending }
     case .year:
-      return items.sorted { $0.year > $1.year }
+      return items.sorted { ($0.year ?? 0) > ($1.year ?? 0) }
     case .imdb:
       return items.sorted { ($0.imdbRating ?? 0) > ($1.imdbRating ?? 0) }
     case .kinopoisk:
@@ -78,9 +78,9 @@ class BookmarkModel: ObservableObject {
   
   func fetchItems() async {
     do {
-      items = try await contentService.fetchBookmarkItems(id: "\(bookmark.id)").items
+      items = try await bookmarkItemsRepository.items(in: folder.id)
       await libraryState.reconcileBookmarkFolder(
-        folderId: bookmark.id,
+        folderId: folder.id,
         itemIds: items.map(\.id))
     } catch {
       Logger.app.debug("fetch bookmark items error: \(error)")
@@ -89,19 +89,19 @@ class BookmarkModel: ObservableObject {
   }
   
   func refresh() async {
-    items = MediaItem.skeletonMock()
+    items = MediaSummary.skeletonMock()
     Logger.app.debug("refetch bookmark items")
     await fetchItems()
   }
   
   /// Remove a single item from this folder (toggle-item against the folder). Optimistically drops
   /// it from the list and syncs the shared library state so other screens update too.
-  func removeFromFolder(_ item: MediaItem) async {
+  func removeFromFolder(_ item: MediaSummary) async {
     let previous = items
     items.removeAll { $0.id == item.id }  // optimistic
     do {
-      try await libraryState.setBookmark(itemId: item.id, folderId: bookmark.id, isOn: false)
-      toastMessage = .info(String.localizedStringWithFormat("Removed from %@".localized, bookmark.title))
+      try await libraryState.setBookmark(itemId: item.id, folderId: folder.id, isOn: false)
+      toastMessage = .info(String.localizedStringWithFormat("Removed from %@".localized, folder.title))
     } catch is CancellationError {
       items = previous  // revert
     } catch {
@@ -116,17 +116,16 @@ class BookmarkModel: ObservableObject {
     let trimmed = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty, trimmed != title else { return false }
     do {
-      let folderItems: [MediaItem]
-      if items.contains(where: { $0.skeleton == true }) {
-        folderItems = try await contentService.fetchBookmarkItems(id: "\(bookmark.id)").items
+      let folderItems: [MediaSummary]
+      if items.contains(where: \.isSkeleton) {
+        folderItems = try await bookmarkItemsRepository.items(in: folder.id)
       } else {
         folderItems = items
       }
       let newID = try await libraryState.renameBookmarkFolder(
-        id: bookmark.id, title: trimmed, itemIds: folderItems.map(\.id))
-      bookmark = Bookmark(
-        id: newID, title: trimmed, views: bookmark.views, count: bookmark.count,
-        created: bookmark.created, updated: bookmark.updated)
+        id: folder.id, title: trimmed, itemIds: folderItems.map(\.id))
+      guard let renamed = LibraryFolder(id: newID, title: trimmed) else { return false }
+      folder = renamed
       title = trimmed
       toastMessage = .success("Folder renamed".localized)
       return true
@@ -139,7 +138,7 @@ class BookmarkModel: ObservableObject {
 
   func delete() async -> Bool {
     do {
-      try await libraryState.removeBookmarkFolder(id: bookmark.id)
+      try await libraryState.removeBookmarkFolder(id: folder.id)
       return true
     } catch {
       Logger.app.debug("remove bookmark folder error: \(error)")

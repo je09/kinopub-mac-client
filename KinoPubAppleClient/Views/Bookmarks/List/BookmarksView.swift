@@ -75,7 +75,9 @@ struct BookmarksView: View {
           MediaShelf(
             title: bookmark.title,
             onHeaderTap: {
-              navigationState.bookmarksRoutes.append(Route.bookmark(bookmark))
+              if let folder = bookmark.libraryFolder {
+                navigationState.bookmarksRoutes.append(Route.bookmarkFolder(folder))
+              }
             }
           ) {
             if let items = catalog.folderItems[bookmark.id] {

@@ -500,3 +500,8 @@ struct HistoryRepositoryStub: HistoryRepository {
 
   func clear(_ entry: HistoryEntry) async throws {}
 }
+
+/// Empty bookmark-items repository for SwiftUI previews.
+struct BookmarkItemsRepositoryStub: BookmarkFolderItemsRepository {
+  func items(in folderID: BookmarkFolderID) async throws -> [MediaSummary] { [] }
+}

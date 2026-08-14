@@ -34,7 +34,8 @@ enum Route: Hashable {
   case genreCatalog(Int, String)
   /// A person search (actor/director): (query, field, title).
   case personSearch(String, String, String)
-  case bookmark(Bookmark)
+  /// A single bookmark folder opened from the Bookmarks list or a Home shelf.
+  case bookmarkFolder(LibraryFolder)
   case collection(CuratedCollection)
   /// A "see all" grid of already-loaded transport items (Home shelves, Related): (items, title).
   case mediaList([MediaItem], String)
@@ -47,7 +48,6 @@ enum Route: Hashable {
   case catalog(MediaItemsFilter, String)
   case watching(WatchingTab)
   case bookmarks
-  case bookmarkFolder(Bookmark)
   case history
   case downloads
   case sport
@@ -75,8 +75,8 @@ enum Route: Hashable {
       hasher.combine(23); hasher.combine(genreID); hasher.combine(title)
     case .personSearch(let query, let field, let title):
       hasher.combine(7); hasher.combine(query); hasher.combine(field); hasher.combine(title)
-    case .bookmark(let bookmark):
-      hasher.combine(9); hasher.combine(bookmark)
+    case .bookmarkFolder(let folder):
+      hasher.combine(9); hasher.combine(folder)
     case .collection(let collection):
       hasher.combine(10); hasher.combine(collection)
     case .mediaList(let items, let title):
@@ -91,8 +91,6 @@ enum Route: Hashable {
       hasher.combine(16); hasher.combine(tab)
     case .bookmarks:
       hasher.combine(17)
-    case .bookmarkFolder(let bookmark):
-      hasher.combine(18); hasher.combine(bookmark)
     case .history:
       hasher.combine(19)
     case .downloads:

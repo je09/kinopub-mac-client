@@ -100,8 +100,8 @@ struct RouteDestinationView: View {
         field: field,
         title: title,
         linkProvider: RouteLinkProvider())
-    case .bookmark(let bookmark):
-      BookmarkView(model: features.library.makeBookmarkModel(bookmark))
+    case .bookmarkFolder(let folder):
+      BookmarkView(model: features.library.makeBookmarkModel(folder))
     case .collection(let collection):
       CollectionDetailView(model: features.browse.makeCollectionDetailModel(collection))
     case .mediaList(let items, let title):
@@ -123,8 +123,6 @@ struct RouteDestinationView: View {
       BookmarksView(catalog: features.library.makeBookmarksCatalog())
         .environment(\.sectionEmbedded, true)
         .routeDestinations()
-    case .bookmarkFolder(let bookmark):
-      BookmarkView(model: features.library.makeBookmarkModel(bookmark))
     case .history:
       HistoryView(catalog: features.library.makeHistoryModel())
         .environment(\.sectionEmbedded, true)

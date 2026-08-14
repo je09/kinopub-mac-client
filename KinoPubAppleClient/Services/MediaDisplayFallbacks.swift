@@ -32,3 +32,11 @@ nonisolated enum MediaDisplayFallbacks {
       isInWatchlist: false)
   }
 }
+
+nonisolated extension Bookmark {
+  /// Legacy DTO → provider-neutral folder mapping (bookmark list still renders the DTO).
+  var libraryFolder: LibraryFolder? {
+    guard let id = BookmarkFolderID(provider: .kinoPub, integerValue: id) else { return nil }
+    return LibraryFolder(id: id, title: title, itemCount: Int(count))
+  }
+}

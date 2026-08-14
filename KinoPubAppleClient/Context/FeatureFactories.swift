@@ -152,6 +152,7 @@ struct LibraryFeatureFactory {
   let contentService: VideoContentService
   let actionsService: UserActionsService
   let historyRepository: any HistoryRepository
+  let bookmarkItemsRepository: any BookmarkFolderItemsRepository
   let localProgressStore: LocalWatchProgressStore
   let libraryState: LibraryViewState
   let authState: AuthState
@@ -165,10 +166,10 @@ struct LibraryFeatureFactory {
       errorHandler: errorHandler)
   }
 
-  @MainActor func makeBookmarkModel(_ bookmark: Bookmark) -> BookmarkModel {
+  @MainActor func makeBookmarkModel(_ folder: LibraryFolder) -> BookmarkModel {
     BookmarkModel(
-      bookmark: bookmark,
-      itemsService: contentService,
+      folder: folder,
+      bookmarkItemsRepository: bookmarkItemsRepository,
       libraryState: libraryState,
       errorHandler: errorHandler)
   }

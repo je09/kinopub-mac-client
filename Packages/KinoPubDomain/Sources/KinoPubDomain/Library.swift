@@ -88,3 +88,8 @@ public protocol LibrarySynchronizing: Sendable {
     for contentID: ContentID
   ) async throws -> LibrarySynchronizationResult
 }
+
+/// Fetches the media summaries inside one bookmark folder (provider-neutral).
+public protocol BookmarkFolderItemsRepository: Sendable {
+  func items(in folderID: BookmarkFolderID) async throws -> [MediaSummary]
+}

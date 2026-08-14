@@ -25,7 +25,10 @@ final class ScreenHierarchyTests: XCTestCase {
       try XCTUnwrap(CuratedCollection(id: 1, title: "Fixture")))
     _ = features.browse.makeWatchingModel(tab: .newEpisodes)
     _ = features.library.makeBookmarksCatalog()
-    _ = features.library.makeBookmarkModel(Bookmark.mock())
+    _ = features.library.makeBookmarkModel(try XCTUnwrap(
+      BookmarkFolderID(provider: .kinoPub, integerValue: 1).flatMap {
+        LibraryFolder(id: $0, title: "Fixture")
+      }))
     _ = features.library.makeHistoryModel()
     let contentID = try XCTUnwrap(ContentID(provider: .kinoPub, integerValue: 1))
     let summary = try XCTUnwrap(MediaSummary(
