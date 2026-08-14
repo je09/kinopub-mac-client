@@ -1,5 +1,6 @@
 import XCTest
 import KinoPubBackend
+import KinoPubDomain
 @testable import KinoPub
 
 @MainActor
@@ -44,7 +45,7 @@ final class LocalWatchProgressStoreTests: XCTestCase {
     let latest = store.entry(forId: 42, season: 1, episode: 3)
     XCTAssertEqual(latest?.position, 50)
     XCTAssertEqual(latest?.updatedAt, 200)
-    XCTAssertEqual(store.allEntries().map(\.id), [42])
+    XCTAssertEqual(store.allEntries().map(\.id.integerValue), [42])
   }
   
   func testEntriesPersistAcrossStoreInstancesAndClearPersists() {
@@ -59,6 +60,42 @@ final class LocalWatchProgressStoreTests: XCTestCase {
     XCTAssertTrue(LocalWatchProgressStore(fileURL: fileURL).allEntries().isEmpty)
   }
   
+  func testLegacyEntriesMigrateToKinoPubIdentity() throws {
+    let legacy = LegacyLocalWatchEntry(
+      item: .mock(id: 8),
+      position: 25,
+      duration: 100,
+      season: nil,
+      episode: nil,
+      updatedAt: 200)
+    try JSONEncoder().encode([legacy]).write(to: fileURL)
+
+    let entry = LocalWatchProgressStore(fileURL: fileURL).allEntries().first
+
+    XCTAssertEqual(entry?.id.provider, .kinoPub)
+    XCTAssertEqual(entry?.id.integerValue, 8)
+  }
+
+  func testProviderQualifiedEntriesDoNotCollide() throws {
+    let store = LocalWatchProgressStore(fileURL: fileURL)
+    let kinoPubID = try XCTUnwrap(ContentID(provider: .kinoPub, integerValue: 12))
+    let anime365ID = try XCTUnwrap(ContentID(provider: .anime365, integerValue: 12))
+    store.cacheItem(.mock(id: 12), as: kinoPubID)
+    store.cacheItem(.mock(id: 12), as: anime365ID)
+    let date = Date(timeIntervalSince1970: 100)
+    let kinoPubRecord = try XCTUnwrap(PlaybackRecord(
+      contentID: kinoPubID, position: 20, duration: 100, updatedAt: date))
+    let anime365Record = try XCTUnwrap(PlaybackRecord(
+      contentID: anime365ID, position: 30, duration: 100, updatedAt: date))
+
+    store.recordProgress(kinoPubRecord, season: nil, episode: nil)
+    store.recordProgress(anime365Record, season: nil, episode: nil)
+
+    XCTAssertEqual(store.entry(for: kinoPubID, season: nil, episode: nil)?.position, 20)
+    XCTAssertEqual(store.entry(for: anime365ID, season: nil, episode: nil)?.position, 30)
+    XCTAssertEqual(store.allEntries().count, 2)
+  }
+
   func testCorruptPersistenceStartsEmpty() throws {
     try Data("not-json".utf8).write(to: fileURL)
     
@@ -66,4 +103,13 @@ final class LocalWatchProgressStoreTests: XCTestCase {
     
     XCTAssertTrue(store.allEntries().isEmpty)
   }
+}
+
+private struct LegacyLocalWatchEntry: Codable {
+  let item: MediaItem
+  let position: Double
+  let duration: Double
+  let season: Int?
+  let episode: Int?
+  let updatedAt: Double
 }
