@@ -6,13 +6,48 @@
 //
 
 import Foundation
+import KinoPubDomain
 
 /// A recently opened search result, shown as a card in the "Recent" section.
 struct RecentSearchItem: Codable, Identifiable, Hashable {
-  let id: Int
+  let id: ContentID
   let title: String
   let subtitle: String
   let poster: String
+
+  init(id: ContentID, title: String, subtitle: String, poster: String) {
+    self.id = id
+    self.title = title
+    self.subtitle = subtitle
+    self.poster = poster
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case id
+    case title
+    case subtitle
+    case poster
+  }
+
+  init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    if let contentID = try? container.decode(ContentID.self, forKey: .id) {
+      id = contentID
+    } else {
+      let legacyID = try container.decode(Int.self, forKey: .id)
+      guard let contentID = ContentID(provider: .kinoPub, integerValue: legacyID) else {
+        throw DecodingError.dataCorruptedError(
+          forKey: .id,
+          in: container,
+          debugDescription: "Legacy recent-search identifier must be positive."
+        )
+      }
+      id = contentID
+    }
+    title = try container.decode(String.self, forKey: .title)
+    subtitle = try container.decode(String.self, forKey: .subtitle)
+    poster = try container.decode(String.self, forKey: .poster)
+  }
 }
 
 protocol RecentSearchRepository: AnyObject {

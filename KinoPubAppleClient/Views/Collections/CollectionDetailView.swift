@@ -111,7 +111,7 @@ struct CollectionDetailView: View {
         metaHeader
         LazyVGrid(columns: PosterGridLayout.columns(width: width), spacing: 16) {
           ForEach(model.items) { item in
-            NavigationLink(value: Route.detailsByID(item.id)) {
+            NavigationLink(value: Route.content(item.id)) {
               PosterCard(
                 imageURL: item.posters.medium,
                 title: item.localizedTitle,

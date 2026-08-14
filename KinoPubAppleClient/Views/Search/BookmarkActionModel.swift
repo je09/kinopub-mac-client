@@ -38,21 +38,24 @@ final class BookmarkActionModel: ObservableObject {
     self.actionsService = actionsService
     self.libraryState = libraryState
     self.errorHandler = errorHandler
-    cancellable = libraryState.bookmarkFolderIdsPublisher(itemId: item.id)
-      .sink { [weak self] in self?.inFolders = $0 }
+    if let itemID = Self.kinoPubItemID(for: item.id) {
+      cancellable = libraryState.bookmarkFolderIdsPublisher(itemId: itemID)
+        .sink { [weak self] in self?.inFolders = $0 }
+    }
   }
 
   func load() async {
     isLoading = true
     defer { isLoading = false }
+    guard let itemID = Self.kinoPubItemID(for: item.id) else { return }
     do {
       async let loadedFolders = actionsService.fetchBookmarks()
-      async let memberships = actionsService.foldersContaining(itemId: item.id)
+      async let memberships = actionsService.foldersContaining(itemId: itemID)
       let rawFolders = try await loadedFolders
       let rawMemberships = try await memberships
       folders = rawFolders.map { BookmarkFolder(id: $0.id, title: $0.title) }
       inFolders = Set(rawMemberships)
-      await libraryState.reconcileBookmarkMembership(itemId: item.id, folderIds: rawMemberships)
+      await libraryState.reconcileBookmarkMembership(itemId: itemID, folderIds: rawMemberships)
     } catch is CancellationError {
       return
     } catch {
@@ -61,12 +64,13 @@ final class BookmarkActionModel: ObservableObject {
   }
 
   func toggleFolder(_ folderID: Int) {
+    guard let itemID = Self.kinoPubItemID(for: item.id) else { return }
     let wasInFolder = inFolders.contains(folderID)
     setFolder(folderID, selected: !wasInFolder)
 
     Task {
       do {
-        try await libraryState.setBookmark(itemId: item.id, folderId: folderID, isOn: !wasInFolder)
+        try await libraryState.setBookmark(itemId: itemID, folderId: folderID, isOn: !wasInFolder)
       } catch is CancellationError {
         setFolder(folderID, selected: wasInFolder)
       } catch {
@@ -77,14 +81,14 @@ final class BookmarkActionModel: ObservableObject {
   }
 
   func toggleWatchlist() async -> Bool {
-    guard !isMutating else { return false }
+    guard !isMutating, let itemID = Self.kinoPubItemID(for: item.id) else { return false }
     isMutating = true
     defer { isMutating = false }
 
-    let previous = libraryState.inWatchlist(itemId: item.id) ?? false
+    let previous = libraryState.inWatchlist(itemId: itemID) ?? false
     let target = !previous
     do {
-      try await libraryState.setWatchlist(itemId: item.id, value: target)
+      try await libraryState.setWatchlist(itemId: itemID, value: target)
       return true
     } catch is CancellationError {
       return false
@@ -92,6 +96,11 @@ final class BookmarkActionModel: ObservableObject {
       errorHandler.setError(error)
       return false
     }
+  }
+
+  private static func kinoPubItemID(for id: ContentID) -> Int? {
+    guard id.provider == .kinoPub else { return nil }
+    return id.integerValue
   }
 
   private func setFolder(_ folderID: Int, selected: Bool) {

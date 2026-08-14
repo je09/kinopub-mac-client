@@ -38,7 +38,8 @@ final class CollectionsRepositoryAdapterTests: XCTestCase {
 
     XCTAssertTrue(client.lastRequest is CollectionViewRequest)
     XCTAssertEqual(contents.collection?.title, "Sci-Fi")
-    XCTAssertEqual(contents.items.items.map(\.id), [11, 12])
+    XCTAssertEqual(contents.items.items.map(\.id.integerValue), [11, 12])
+    XCTAssertTrue(contents.items.items.allSatisfy { $0.id.provider == .kinoPub })
     XCTAssertEqual(contents.items.current, 1)
     XCTAssertEqual(contents.items.total, 1)
     XCTAssertEqual(contents.items.perPage, 2)

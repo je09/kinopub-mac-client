@@ -15,7 +15,8 @@ final class SearchRepositoryAdapterTests: XCTestCase {
       .search(query: "guardians", field: .title, page: 1)
 
     XCTAssertTrue(client.lastRequest is SearchItemsRequest)
-    XCTAssertEqual(page.items.map(\.id), [1, 2])
+    XCTAssertEqual(page.items.map(\.id.integerValue), [1, 2])
+    XCTAssertTrue(page.items.allSatisfy { $0.id.provider == .kinoPub })
     XCTAssertEqual(page.total, 7)
     XCTAssertEqual(page.current, 1)
     XCTAssertEqual(page.perPage, 2)
@@ -35,7 +36,7 @@ final class SearchRepositoryAdapterTests: XCTestCase {
       .search(query: "Джеки Чан", field: .cast, page: nil)
 
     XCTAssertTrue(client.lastRequest is FilterItemsRequest)
-    XCTAssertEqual(page.items.map(\.id), [3])
+    XCTAssertEqual(page.items.map(\.id.integerValue), [3])
   }
 
   func testDirectorSearchRoutesThroughPersonFilter() async throws {
@@ -45,7 +46,7 @@ final class SearchRepositoryAdapterTests: XCTestCase {
       .search(query: "Джеймс Ганн", field: .director, page: nil)
 
     XCTAssertTrue(client.lastRequest is FilterItemsRequest)
-    XCTAssertEqual(page.items.map(\.id), [4])
+    XCTAssertEqual(page.items.map(\.id.integerValue), [4])
   }
 
   func testFilterMapsKindGenreAndSort() async throws {
@@ -56,7 +57,7 @@ final class SearchRepositoryAdapterTests: XCTestCase {
       page: nil)
 
     XCTAssertTrue(client.lastRequest is FilterItemsRequest)
-    XCTAssertEqual(page.items.map(\.id), [5])
+    XCTAssertEqual(page.items.map(\.id.integerValue), [5])
   }
 
   func testMalformedItemIsDroppedAtBoundary() async throws {
@@ -69,7 +70,7 @@ final class SearchRepositoryAdapterTests: XCTestCase {
     let page = try await SearchRepositoryAdapter(client: client)
       .search(query: "x", field: .title, page: nil)
 
-    XCTAssertEqual(page.items.map(\.id), [6])
+    XCTAssertEqual(page.items.map(\.id.integerValue), [6])
   }
 
   func testGenresRequestsMoviesAndDropsOtherTaxonomiesAndEmptyTitles() async throws {

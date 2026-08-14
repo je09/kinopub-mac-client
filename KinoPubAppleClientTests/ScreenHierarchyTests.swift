@@ -27,8 +27,9 @@ final class ScreenHierarchyTests: XCTestCase {
     _ = features.library.makeBookmarksCatalog()
     _ = features.library.makeBookmarkModel(Bookmark.mock())
     _ = features.library.makeHistoryModel()
+    let contentID = try XCTUnwrap(ContentID(provider: .kinoPub, integerValue: 1))
     let summary = try XCTUnwrap(MediaSummary(
-      id: 1,
+      id: contentID,
       title: "Fixture",
       year: 2026,
       type: "movie",

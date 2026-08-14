@@ -83,7 +83,7 @@ public struct PosterSet: Equatable, Hashable, Sendable {
 /// A validated summary of a media title for list/catalog surfaces. Carries the fields the search
 /// presentation needs (title, kind, posters, credits) without the full transport payload.
 public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable {
-  public let id: Int
+  public let id: ContentID
   public let title: String
   public let year: Int
   public let type: String
@@ -96,7 +96,7 @@ public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable {
   public let isSkeleton: Bool
 
   public init?(
-    id: Int,
+    id: ContentID,
     title: String,
     year: Int,
     type: String,
@@ -109,7 +109,7 @@ public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable {
     isSkeleton: Bool = false
   ) {
     let normalizedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard id > 0, !normalizedTitle.isEmpty else { return nil }
+    guard !normalizedTitle.isEmpty else { return nil }
     self.id = id
     self.title = normalizedTitle
     self.year = year

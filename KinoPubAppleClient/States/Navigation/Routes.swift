@@ -18,7 +18,9 @@ import KinoPubDomain
 /// `Route` type the comparison always succeeds, so no per-selection `.id` hack is needed.
 enum Route: Hashable {
   case details(MediaItem)
-  /// Open a media detail by id (used where only the id is known, e.g. the watching list).
+  /// Provider-qualified detail route used by migrated features.
+  case content(ContentID)
+  /// Transitional kino.pub-only route used by features that still expose transport IDs.
   case detailsByID(Int)
   case seasons([Season])
   case season(Season)
@@ -58,6 +60,8 @@ enum Route: Hashable {
     switch self {
     case .details(let item):
       hasher.combine(0); hasher.combine(item)
+    case .content(let id):
+      hasher.combine(24); hasher.combine(id)
     case .detailsByID(let id):
       hasher.combine(1); hasher.combine(id)
     case .seasons(let seasons):

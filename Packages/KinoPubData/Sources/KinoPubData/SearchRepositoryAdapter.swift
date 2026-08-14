@@ -73,8 +73,9 @@ enum SearchPageMapper {
 
 enum MediaSummaryMapper {
   static func map(_ dto: MediaItem) -> MediaSummary? {
-    MediaSummary(
-      id: dto.id,
+    guard let id = ContentID(provider: .kinoPub, integerValue: dto.id) else { return nil }
+    return MediaSummary(
+      id: id,
       title: dto.title,
       year: dto.year,
       type: dto.type,

@@ -13,7 +13,7 @@ struct SearchSectionsSection: View {
   @ObservedObject var model: SearchModel
   @EnvironmentObject private var navigationState: NavigationState
   let onBookmark: (MediaSummary) -> Void
-  @State private var hoveredItemID: Int?
+  @State private var hoveredItemID: ContentID?
 
   var body: some View {
     Group {
@@ -55,7 +55,7 @@ struct SearchSectionsSection: View {
   }
 
   private func resultRow(_ item: MediaSummary) -> some View {
-    NavigationLink(value: Route.detailsByID(item.id)) {
+    NavigationLink(value: Route.content(item.id)) {
       HStack(spacing: 14) {
         CachedAsyncImage(url: URL(string: item.posters.medium)) { image in
           image
@@ -101,7 +101,7 @@ struct SearchSectionsSection: View {
     .contextMenu {
       Button {
         model.recordRecent(item)
-        navigationState.searchRoutes.append(.detailsByID(item.id))
+        navigationState.searchRoutes.append(.content(item.id))
       } label: {
         Label("Open".localized, systemImage: "info.circle")
       }

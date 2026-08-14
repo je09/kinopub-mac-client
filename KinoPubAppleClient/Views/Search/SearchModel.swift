@@ -58,7 +58,7 @@ class SearchModel: ObservableObject {
 
   /// Deduplicated union across all three scopes (skeletons excluded), for the "All" tab.
   public var allResults: [MediaSummary] {
-    var seen = Set<Int>()
+    var seen = Set<ContentID>()
     var out: [MediaSummary] = []
     for item in titleResults + castResults + directorResults
     where !item.isSkeleton && seen.insert(item.id).inserted {
@@ -455,8 +455,9 @@ extension MediaSummary {
   /// first page arrives, so placeholder ids never collide with real results.
   static func skeletonMock() -> [MediaSummary] {
     (1...15).compactMap { id in
-      MediaSummary(
-        id: id,
+      guard let contentID = ContentID(provider: .kinoPub, rawValue: "skeleton-\(id)") else { return nil }
+      return MediaSummary(
+        id: contentID,
         title: "Loading",
         year: 0,
         type: "movie",

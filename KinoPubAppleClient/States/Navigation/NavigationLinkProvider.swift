@@ -66,6 +66,8 @@ struct RouteDestinationView: View {
     switch route {
     case .details(let item):
       mediaItem(id: item.id)
+    case .content(let id):
+      providerMediaItem(id: id)
     case .detailsByID(let id):
       mediaItem(id: id)
     case .seasons(let seasons):
@@ -146,6 +148,15 @@ struct RouteDestinationView: View {
     }
   }
   
+  @ViewBuilder
+  private func providerMediaItem(id: ContentID) -> some View {
+    if id.provider == .kinoPub, let numericID = id.integerValue {
+      mediaItem(id: numericID)
+    } else {
+      Text("This content provider is not available yet.".localized)
+    }
+  }
+
   @ViewBuilder
   private func mediaItem(id: Int) -> some View {
     MediaItemView(model: features.media.makeMediaItemModel(id: id))

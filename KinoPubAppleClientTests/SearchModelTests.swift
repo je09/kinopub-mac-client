@@ -23,9 +23,9 @@ final class SearchModelTests: XCTestCase {
     await repository.resolve(query: "old", field: .director, page: nil, items: [.testItem(id: 12)])
     await old.value
 
-    XCTAssertEqual(model.titleResults.map(\.id), [20])
-    XCTAssertEqual(model.castResults.map(\.id), [21])
-    XCTAssertEqual(model.directorResults.map(\.id), [22])
+    XCTAssertEqual(model.titleResults.map(\.id.integerValue), [20])
+    XCTAssertEqual(model.castResults.map(\.id.integerValue), [21])
+    XCTAssertEqual(model.directorResults.map(\.id.integerValue), [22])
     XCTAssertFalse(model.searching)
   }
 
@@ -43,7 +43,7 @@ final class SearchModelTests: XCTestCase {
     await repository.resolve(query: "old", field: .title, page: nil, items: [.testItem(id: 1)])
     await old.value
 
-    XCTAssertEqual(model.results.map(\.id), [2])
+    XCTAssertEqual(model.results.map(\.id.integerValue), [2])
     XCTAssertFalse(model.searching)
   }
 
@@ -113,7 +113,7 @@ final class SearchModelTests: XCTestCase {
     )
     await eventually { model.results.count == 2 }
 
-    XCTAssertEqual(model.results.map(\.id), [1, 2])
+    XCTAssertEqual(model.results.map(\.id.integerValue), [1, 2])
   }
 
 
@@ -132,8 +132,8 @@ final class SearchModelTests: XCTestCase {
     // The failing scope is recorded and stays empty; the others still render.
     XCTAssertEqual(model.failedScopes, [.title])
     XCTAssertTrue(model.titleResults.isEmpty)
-    XCTAssertEqual(model.castResults.map(\.id), [21])
-    XCTAssertEqual(model.directorResults.map(\.id), [22])
+    XCTAssertEqual(model.castResults.map(\.id.integerValue), [21])
+    XCTAssertEqual(model.directorResults.map(\.id.integerValue), [22])
     XCTAssertFalse(model.searching)
   }
 
@@ -164,19 +164,33 @@ final class SearchModelTests: XCTestCase {
     model.recordRecent(.testItem(id: 7))
     model.recordRecent(.testItem(id: 9))
 
-    XCTAssertEqual(model.recentItems.map(\.id), [9, 7])
-    XCTAssertEqual(repository.load().map(\.id), [9, 7])
+    XCTAssertEqual(model.recentItems.map(\.id.integerValue), [9, 7])
+    XCTAssertEqual(repository.load().map(\.id.integerValue), [9, 7])
 
     // A fresh model loads the persisted recents from the same repository.
     let reloaded = SearchModel(
       repository: SearchRepositoryStub(),
       recentsRepository: repository,
       errorHandler: ErrorHandler())
-    XCTAssertEqual(reloaded.recentItems.map(\.id), [9, 7])
+    XCTAssertEqual(reloaded.recentItems.map(\.id.integerValue), [9, 7])
 
     model.clearRecents()
     XCTAssertTrue(model.recentItems.isEmpty)
     XCTAssertTrue(repository.load().isEmpty)
+  }
+
+  func testRecentSearchRepositoryMigratesLegacyNumericIDs() throws {
+    let suiteName = "RecentSearchRepositoryTests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+    defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+    defaults.set(
+      Data(#"[{"id":7,"title":"Legacy","subtitle":"Movie","poster":"poster"}]"#.utf8),
+      forKey: "recentSearchItems")
+
+    let items = UserDefaultsRecentSearchRepository(defaults: defaults).load()
+
+    XCTAssertEqual(items.first?.id.provider, .kinoPub)
+    XCTAssertEqual(items.first?.id.integerValue, 7)
   }
 
   func testPeopleMiningRecoversCanonicalNamesFromCredits() async {
@@ -288,7 +302,7 @@ private actor ControlledSearchRepository: SearchRepository {
 private extension MediaSummary {
   static func testItem(id: Int, cast: String = "", director: String = "") -> MediaSummary {
     MediaSummary(
-      id: id,
+      id: ContentID(provider: .kinoPub, integerValue: id)!,
       title: "Title \(id)",
       year: 2020,
       type: "movie",

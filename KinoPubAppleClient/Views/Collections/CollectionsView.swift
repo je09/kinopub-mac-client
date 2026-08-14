@@ -80,7 +80,7 @@ struct CollectionsView: View {
           if let items = model.collectionItems[collection.id] {
             let shown = Array(items.prefix(10))
             ForEach(shown) { item in
-              NavigationLink(value: Route.detailsByID(item.id)) {
+              NavigationLink(value: Route.content(item.id)) {
                 PosterCard(
                   imageURL: item.posters.medium,
                   title: item.localizedTitle,

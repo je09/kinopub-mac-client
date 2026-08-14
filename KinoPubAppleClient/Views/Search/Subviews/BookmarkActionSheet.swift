@@ -13,7 +13,7 @@ import KinoPubUI
 /// Wrapper so a `MediaSummary` can drive a `.sheet(item:)` (MediaSummary isn't Identifiable on its own).
 struct BookmarkTarget: Identifiable {
   let item: MediaSummary
-  var id: Int { item.id }
+  var id: ContentID { item.id }
 }
 
 struct BookmarkActionSheet: View {
@@ -82,7 +82,7 @@ struct SearchMediaGridView: View {
       ScrollView {
         LazyVGrid(columns: PosterGridLayout.columns(width: width), spacing: 16) {
           ForEach(items, id: \.id) { item in
-            NavigationLink(value: Route.detailsByID(item.id)) {
+            NavigationLink(value: Route.content(item.id)) {
               PosterCard(imageURL: item.posters.medium, title: item.localizedTitle, width: nil)
             }
             .buttonStyle(.plain)

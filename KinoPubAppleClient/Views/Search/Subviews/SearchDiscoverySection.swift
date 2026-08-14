@@ -51,7 +51,7 @@ struct SearchDiscoverySection: View {
   private var recentSection: some View {
     MediaShelf(title: "Recent".localized, showsChevron: false, horizontalPadding: 0) {
       ForEach(model.recentItems) { recent in
-        NavigationLink(value: Route.detailsByID(recent.id)) {
+        NavigationLink(value: Route.content(recent.id)) {
           recentCard(recent)
         }
         .buttonStyle(.plain)

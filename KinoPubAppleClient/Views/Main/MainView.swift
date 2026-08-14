@@ -261,7 +261,7 @@ struct PersonSearchView: View {
             if item.isSkeleton {
               PosterCard.placeholder(width: nil)
             } else {
-              NavigationLink(value: Route.detailsByID(item.id)) {
+              NavigationLink(value: Route.content(item.id)) {
                 PosterCard(imageURL: item.posters.medium, title: item.localizedTitle, width: nil)
               }
               .buttonStyle(.plain)

@@ -15,7 +15,7 @@ import KinoPubUI
 
 struct MediaCardStatusBadge: View {
   @Environment(\.libraryViewState) private var libraryState
-  private let itemID: Int
+  private let itemID: Int?
   private let isSeries: Bool
   private let serverWatched: Bool
   /// Whether to show the "watched" check (hidden on Continue Watching, where it's redundant).
@@ -29,21 +29,21 @@ struct MediaCardStatusBadge: View {
   }
 
   init(summary: MediaSummary, showsWatched: Bool = true) {
-    itemID = summary.id
+    itemID = summary.id.provider == .kinoPub ? summary.id.integerValue : nil
     isSeries = summary.isSeries
     serverWatched = false
     self.showsWatched = showsWatched
   }
 
   var body: some View {
-    let downloaded = libraryState?.isDownloadedAny(itemId: itemID) ?? false
-    let downloading = !downloaded && (libraryState?.isDownloadingAny(itemId: itemID) ?? false)
-    let watched =
-      showsWatched
+    let downloaded = itemID.map { libraryState?.isDownloadedAny(itemId: $0) ?? false } ?? false
+    let downloading = !downloaded
+      && (itemID.map { libraryState?.isDownloadingAny(itemId: $0) ?? false } ?? false)
+    let watched = showsWatched
       && !isSeries
-      && (libraryState?.movieWatched(
-        itemId: itemID,
-        serverWatched: serverWatched) ?? false)
+      && (itemID.map {
+        libraryState?.movieWatched(itemId: $0, serverWatched: serverWatched) ?? false
+      } ?? false)
 
     HStack(spacing: 4) {
       if watched { badge("eye.fill") }

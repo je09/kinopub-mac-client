@@ -3,8 +3,9 @@ import XCTest
 
 final class MediaSummaryTests: XCTestCase {
   func testValidSummaryIsAcceptedAndTrimsTitle() {
+    let id = ContentID(provider: .kinoPub, integerValue: 7)!
     let summary = MediaSummary(
-      id: 7,
+      id: id,
       title: "  Стражи Галактики / Guardians  ",
       year: 2023,
       type: "movie",
@@ -15,7 +16,7 @@ final class MediaSummaryTests: XCTestCase {
     )
 
     XCTAssertNotNil(summary)
-    XCTAssertEqual(summary?.id, 7)
+    XCTAssertEqual(summary?.id, id)
     XCTAssertEqual(summary?.title, "Стражи Галактики / Guardians")
     XCTAssertEqual(summary?.localizedTitle, "Стражи Галактики")
     XCTAssertEqual(summary?.originalTitle, "Guardians")
@@ -25,12 +26,10 @@ final class MediaSummaryTests: XCTestCase {
     XCTAssertEqual(summary?.kind, .movie)
   }
 
-  func testInvalidIdentifiersAndEmptyTitlesAreRejected() {
+  func testEmptyTitlesAreRejected() {
+    let id = ContentID(provider: .kinoPub, integerValue: 1)!
     XCTAssertNil(MediaSummary(
-      id: 0, title: "Title", year: 2023, type: "movie",
-      cast: "", director: "", genres: [], posters: PosterSet(small: "", medium: "")))
-    XCTAssertNil(MediaSummary(
-      id: 1, title: "   ", year: 2023, type: "movie",
+      id: id, title: "   ", year: 2023, type: "movie",
       cast: "", director: "", genres: [], posters: PosterSet(small: "", medium: "")))
   }
 
@@ -85,7 +84,7 @@ final class PageTests: XCTestCase {
 private extension MediaSummary {
   static func testItem(id: Int, type: String = "movie", isSkeleton: Bool = false) -> MediaSummary {
     MediaSummary(
-      id: id,
+      id: ContentID(provider: .kinoPub, integerValue: id)!,
       title: "Title \(id)",
       year: 2020,
       type: type,
