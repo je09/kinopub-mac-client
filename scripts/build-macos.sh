@@ -16,8 +16,8 @@ set -euo pipefail
 PROJECT="KinoPubAppleClient.xcodeproj"
 SCHEME="KinoPubAppleClient"
 CONFIGURATION="Release"
-APP_NAME="pTV"
-BUNDLE_ID="${BUNDLE_ID:-com.ptv.app}"
+APP_NAME="KinoPub"
+BUNDLE_ID="${BUNDLE_ID:-com.kino.pub}"
 # -----------------------------------------------------------------------------
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

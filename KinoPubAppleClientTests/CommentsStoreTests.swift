@@ -1,6 +1,6 @@
 import XCTest
 import KinoPubDomain
-@testable import pTV
+@testable import KinoPub
 
 @MainActor
 final class CommentsStoreTests: XCTestCase {

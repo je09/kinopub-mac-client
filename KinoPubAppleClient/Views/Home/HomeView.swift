@@ -89,7 +89,7 @@ struct HomeView: View {
         if !homeIsCurrentScreen { muteHeroPreview() }
       }
       .onDisappear { muteHeroPreview() }
-      // A zero-width verbatim title suppresses AppKit's fallback window title ("pTV") without
+      // A zero-width verbatim title suppresses AppKit's fallback window title ("KinoPub") without
       // looking up the localization catalog's empty-string key.
       .navigationTitle(Text(verbatim: "\u{200B}"))
       // The native macOS toolbar owns the titlebar material.

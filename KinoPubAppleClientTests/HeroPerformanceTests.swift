@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import XCTest
 import KinoPubUI
-@testable import pTV
+@testable import KinoPub
 
 /// Performance coverage for the two full-screen hero layouts. These tests deliberately disable
 /// remote media so regressions measure SwiftUI layout/compositing rather than network variability.

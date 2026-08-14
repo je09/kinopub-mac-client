@@ -18,7 +18,7 @@ enum AppAccent: String, CaseIterable, Identifiable {
   var title: String {
     switch self {
     case .system: return "System"
-    case .kinoPub: return "pTV Red"
+    case .kinoPub: return "KinoPub Red"
     case .blue: return "Blue"
     case .purple: return "Purple"
     case .pink: return "Pink"

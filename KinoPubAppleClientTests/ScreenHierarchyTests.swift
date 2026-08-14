@@ -2,7 +2,7 @@ import XCTest
 import ViewInspector
 import KinoPubBackend
 import KinoPubDomain
-@testable import pTV
+@testable import KinoPub
 
 @MainActor
 final class ScreenHierarchyTests: XCTestCase {
