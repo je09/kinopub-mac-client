@@ -61,14 +61,9 @@ public extension View {
   /// one frame; standard traffic lights remain owned by the window.
   @ViewBuilder
   func cinematicPlayerChrome() -> some View {
-    if #available(macOS 14.0, *) {
-      navigationTitle("")
-        .toolbar(.hidden, for: .windowToolbar)
-        .toolbar(removing: .sidebarToggle)
-    } else {
-      navigationTitle("")
-        .toolbar(.hidden, for: .windowToolbar)
-    }
+    navigationTitle("")
+      .toolbar(.hidden, for: .windowToolbar)
+      .toolbar(removing: .sidebarToggle)
   }
 
   /// Shapes the context-menu "lift" preview to a rounded rectangle so a surrounding ScrollView /

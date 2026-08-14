@@ -97,7 +97,7 @@ jobs:
             CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM="" \
             test
 
-      - name: Verify minimum Xcode and macOS 13 deployment target
+      - name: Verify minimum Xcode and macOS 14 deployment target
         if: matrix.lane == 'minimum'
         run: |
           xcodebuild \
@@ -106,7 +106,7 @@ jobs:
             -configuration Debug \
             -destination 'generic/platform=macOS' \
             -skipPackagePluginValidation \
-            MACOSX_DEPLOYMENT_TARGET=13.0 \
+            MACOSX_DEPLOYMENT_TARGET=14.0 \
             CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="" \
             build
 

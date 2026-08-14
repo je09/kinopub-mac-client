@@ -21,11 +21,7 @@ struct Sidebar: View {
   
   @ViewBuilder
   var body: some View {
-    if #available(macOS 14.0, *) {
-      sidebarList.toolbar(removing: .sidebarToggle)
-    } else {
-      sidebarList
-    }
+    sidebarList.toolbar(removing: .sidebarToggle)
   }
 
   private var sidebarList: some View {

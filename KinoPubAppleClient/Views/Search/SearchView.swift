@@ -64,11 +64,7 @@ struct SearchView: View {
 private extension View {
   @ViewBuilder
   func searchContentMargins() -> some View {
-    if #available(macOS 14.0, *) {
-      contentMargins(0, for: .scrollContent)
-    } else {
-      self
-    }
+    contentMargins(0, for: .scrollContent)
   }
 }
 

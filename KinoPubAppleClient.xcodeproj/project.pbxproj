@@ -165,7 +165,6 @@
 		CCF3882B2A718E6300242581 /* Configuration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF3882A2A718E6300242581 /* Configuration.swift */; };
 		CCF3882F2A718EAA00242581 /* BundleConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF3882E2A718EAA00242581 /* BundleConfiguration.swift */; };
 		CCF388322A71C13900242581 /* MediaCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388312A71C13900242581 /* MediaCatalog.swift */; };
-		CCF388352A71C83500242581 /* KeychainAccess in Frameworks */ = {isa = PBXBuildFile; productRef = CCF388342A71C83500242581 /* KeychainAccess */; };
 		CCF388382A71C87E00242581 /* KeychainStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388372A71C87E00242581 /* KeychainStorage.swift */; };
 		CCF3883C2A71C8D600242581 /* KeychainStorageImpl.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF3883B2A71C8D600242581 /* KeychainStorageImpl.swift */; };
 		CCF3883F2A71C98C00242581 /* AccessTokenService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF3883E2A71C98C00242581 /* AccessTokenService.swift */; };
@@ -375,7 +374,6 @@
 				CC71E7082A6DD119004AFB3F /* KinoPubLogging in Frameworks */,
 				CC71E7062A6DD119004AFB3F /* KinoPubKit in Frameworks */,
 				CC71E7042A6DD119004AFB3F /* KinoPubBackend in Frameworks */,
-				CCF388352A71C83500242581 /* KeychainAccess in Frameworks */,
 				CC71E70A2A6DD119004AFB3F /* KinoPubUI in Frameworks */,
 				F70000000000000000000002 /* KinoPubImagePipeline in Frameworks */,
 			);
@@ -1011,7 +1009,6 @@
 				CC71E7072A6DD119004AFB3F /* KinoPubLogging */,
 				CC71E7092A6DD119004AFB3F /* KinoPubUI */,
 				F70000000000000000000012 /* KinoPubImagePipeline */,
-				CCF388342A71C83500242581 /* KeychainAccess */,
 			);
 			productName = KinoPubAppleClient;
 			productReference = CC88E1E12A6586E600E9387F /* KinoPub.app */;
@@ -1061,7 +1058,6 @@
 			);
 			mainGroup = CC88E1D82A6586E600E9387F;
 			packageReferences = (
-				CCF388332A71C83500242581 /* XCRemoteSwiftPackageReference "KeychainAccess" */,
 				F00000000000000000000003 /* XCRemoteSwiftPackageReference "ViewInspector" */,
 			);
 			productRefGroup = CC88E1E22A6586E600E9387F /* Products */;
@@ -1363,7 +1359,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -1419,7 +1415,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -1451,7 +1447,7 @@
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				KINO_APP_BUNDLE_IDENTIFIER = com.kino.pub;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(KINO_APP_BUNDLE_IDENTIFIER)";
 				PRODUCT_NAME = KinoPub;
@@ -1487,7 +1483,7 @@
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				KINO_APP_BUNDLE_IDENTIFIER = com.kino.pub;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(KINO_APP_BUNDLE_IDENTIFIER)";
 				PRODUCT_NAME = KinoPub;
@@ -1541,14 +1537,6 @@
 				version = 0.10.2;
 			};
 		};
-		CCF388332A71C83500242581 /* XCRemoteSwiftPackageReference "KeychainAccess" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/kishikawakatsumi/KeychainAccess.git";
-			requirement = {
-				kind = upToNextMinorVersion;
-				minimumVersion = 4.2.2;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1584,11 +1572,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F00000000000000000000003 /* XCRemoteSwiftPackageReference "ViewInspector" */;
 			productName = ViewInspector;
-		};
-		CCF388342A71C83500242581 /* KeychainAccess */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = CCF388332A71C83500242581 /* XCRemoteSwiftPackageReference "KeychainAccess" */;
-			productName = KeychainAccess;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
