@@ -43,6 +43,7 @@ class HomeModel: ObservableObject {
   private let authState: AuthState
   private let errorHandler: ErrorHandler
   private let itemsService: VideoContentService
+  private let newEpisodesProvider: NewEpisodesProvider
   private let settings: HomeBrowseSettings
   private var bag = Set<AnyCancellable>()
   private var freshItems: [MediaType: [MediaItem]] = [:]
@@ -60,9 +61,11 @@ class HomeModel: ObservableObject {
     itemsService: VideoContentService,
     authState: AuthState,
     errorHandler: ErrorHandler,
-    settings: HomeBrowseSettings
+    settings: HomeBrowseSettings,
+    newEpisodesProvider: NewEpisodesProvider? = nil
   ) {
     self.itemsService = itemsService
+    self.newEpisodesProvider = newEpisodesProvider ?? NewEpisodesProvider(contentService: itemsService)
     self.authState = authState
     self.errorHandler = errorHandler
     self.settings = settings
@@ -92,12 +95,12 @@ class HomeModel: ObservableObject {
     // Only build them once: returning from a pushed detail must not rebuild the list (which
     // would reset the scroll position). Pull-to-refresh goes through `refresh()` instead.
     if !didLoadShelves {
-      let popularItems =
-        (try? await itemsService.fetch(
-          shortcut: .popular,
-          contentType: .movie,
-          page: nil,
-          forceRefresh: forceRefresh))?.items ?? []
+      async let popularResponse = try? itemsService.fetch(
+        shortcut: .popular,
+        contentType: .movie,
+        page: nil,
+        forceRefresh: forceRefresh)
+      async let newEpisodeEntries = try? newEpisodesProvider.fetch(forceRefresh: forceRefresh)
       var loadedItems: [MediaType: [MediaItem]] = [:]
       for spec in HomeModel.shelfSpecs {
         let items = (try? await itemsService.filter(
@@ -107,6 +110,12 @@ class HomeModel: ObservableObject {
         if !items.isEmpty { loadedItems[spec.type] = items }
       }
 
+      let popularItems = await popularResponse?.items ?? []
+      let personalizedItems = (await newEpisodeEntries ?? [])
+        .map(\.item)
+        .filter { $0.trailer?.url?.isEmpty == false }
+        .prefix(2)
+
       // Only commit once something came back so a transient failure can retry on next appearance.
       if !loadedItems.isEmpty {
         didLoadShelves = true
@@ -115,8 +124,9 @@ class HomeModel: ObservableObject {
 
         // Fall back to fresh shelves only if the dedicated website feed is unavailable.
         let fallbackItems = HomeModel.shelfSpecs.flatMap { loadedItems[$0.type] ?? [] }
+        let generalItems = popularItems.isEmpty ? fallbackItems : popularItems
         var heroSeen = Set<Int>()
-        let featuredItems = (popularItems.isEmpty ? fallbackItems : popularItems)
+        let featuredItems = (Array(personalizedItems) + generalItems)
           .filter { heroSeen.insert($0.id).inserted }
           .prefix(6)
           .map { $0 }
@@ -134,7 +144,11 @@ class HomeModel: ObservableObject {
     var enriched: [MediaItem] = []
     for item in items {
       guard !Task.isCancelled else { return }
-      enriched.append((try? await itemsService.fetchDetails(for: "\(item.id)").item) ?? item)
+      if item.trailer?.url?.isEmpty == false {
+        enriched.append(item)
+      } else {
+        enriched.append((try? await itemsService.fetchDetails(for: "\(item.id)").item) ?? item)
+      }
     }
     guard featured.map(\.id) == items.map(\.id) else { return }
     featured = enriched

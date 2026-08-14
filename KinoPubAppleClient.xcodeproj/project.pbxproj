@@ -150,6 +150,7 @@
 		CCF3881A2A71882300242581 /* AuthorizationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388192A71882300242581 /* AuthorizationService.swift */; };
 		CCF3881E2A71885900242581 /* AuthorizationServiceImpl.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF3881D2A71885900242581 /* AuthorizationServiceImpl.swift */; };
 		CCF388212A718ADE00242581 /* VideoContentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388202A718ADE00242581 /* VideoContentService.swift */; };
+		D40000000000000000000101 /* NewEpisodesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000001 /* NewEpisodesProvider.swift */; };
 		CCF388252A718AF300242581 /* VideoContentServiceImpl.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388242A718AF300242581 /* VideoContentServiceImpl.swift */; };
 		CCF388282A718BB600242581 /* AppDependencies.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388272A718BB600242581 /* AppDependencies.swift */; };
 		B30000000000000000000101 /* PlatformServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000001 /* PlatformServices.swift */; };
@@ -308,6 +309,7 @@
 		CCF388192A71882300242581 /* AuthorizationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthorizationService.swift; sourceTree = "<group>"; };
 		CCF3881D2A71885900242581 /* AuthorizationServiceImpl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthorizationServiceImpl.swift; sourceTree = "<group>"; };
 		CCF388202A718ADE00242581 /* VideoContentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoContentService.swift; sourceTree = "<group>"; };
+		D40000000000000000000001 /* NewEpisodesProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewEpisodesProvider.swift; sourceTree = "<group>"; };
 		CCF388242A718AF300242581 /* VideoContentServiceImpl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoContentServiceImpl.swift; sourceTree = "<group>"; };
 		CCF388272A718BB600242581 /* AppDependencies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDependencies.swift; sourceTree = "<group>"; };
 		B30000000000000000000001 /* PlatformServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformServices.swift; sourceTree = "<group>"; };
@@ -891,6 +893,7 @@
 			isa = PBXGroup;
 			children = (
 				CCF388202A718ADE00242581 /* VideoContentService.swift */,
+				D40000000000000000000001 /* NewEpisodesProvider.swift */,
 				CCF388242A718AF300242581 /* VideoContentServiceImpl.swift */,
 			);
 			path = VideoContent;
@@ -1132,6 +1135,7 @@
 				B30000000000000000000104 /* BookmarkActionModel.swift in Sources */,
 				B30000000000000000000105 /* StorageBreakdownStore.swift in Sources */,
 				CCF388212A718ADE00242581 /* VideoContentService.swift in Sources */,
+				D40000000000000000000101 /* NewEpisodesProvider.swift in Sources */,
 				CCF3881A2A71882300242581 /* AuthorizationService.swift in Sources */,
 				CC09047F2A7BE95D00A71F53 /* AuthState.swift in Sources */,
 				AAAAAAAA0000000000000003 /* CommentsView.swift in Sources */,

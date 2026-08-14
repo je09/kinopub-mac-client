@@ -372,7 +372,8 @@ struct AppDependencies {
     makeRemoteCommands: @escaping @MainActor () -> any PlayerRemoteCommandManaging,
     makeNotificationCenter: @escaping () -> NotificationCenter
   ) -> FeatureFactories {
-    FeatureFactories(
+    let newEpisodesProvider = NewEpisodesProvider(contentService: contentService)
+    return FeatureFactories(
       auth: AuthFeatureFactory(
         authService: authService,
         authState: authState,
@@ -381,6 +382,7 @@ struct AppDependencies {
         pollingClock: authorizationPollingClock),
       browse: BrowseFeatureFactory(
         contentService: contentService,
+        newEpisodesProvider: newEpisodesProvider,
         libraryState: libraryState,
         epgService: epgService,
         collectionsService: collectionsService,

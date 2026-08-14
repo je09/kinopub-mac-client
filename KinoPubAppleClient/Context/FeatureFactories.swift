@@ -61,6 +61,7 @@ struct AuthFeatureFactory {
 
 struct BrowseFeatureFactory {
   let contentService: VideoContentService
+  let newEpisodesProvider: NewEpisodesProvider
   let libraryState: LibraryViewState
   let epgService: EPGService
   let collectionsService: CollectionsService
@@ -84,7 +85,8 @@ struct BrowseFeatureFactory {
       itemsService: contentService,
       authState: authState,
       errorHandler: errorHandler,
-      settings: homeSettings)
+      settings: homeSettings,
+      newEpisodesProvider: newEpisodesProvider)
   }
 
   @MainActor
@@ -141,7 +143,8 @@ struct BrowseFeatureFactory {
       libraryState: libraryState,
       authState: authState,
       errorHandler: errorHandler,
-      tab: tab)
+      tab: tab,
+      newEpisodesProvider: newEpisodesProvider)
   }
 }
 

@@ -53,10 +53,10 @@ class WatchingModel: ObservableObject {
   private let authState: AuthState
   private let errorHandler: ErrorHandler
   private let contentService: VideoContentService
+  private let newEpisodesProvider: NewEpisodesProvider
   private let libraryState: LibraryViewState
   private var bag = Set<AnyCancellable>()
   private var loadGeneration = 0
-  private static let recentEpisodeWindow: TimeInterval = 14 * 24 * 60 * 60
   
   @Published public var serials: [WatchingSerial] = []
   @Published public var isLoading: Bool = true
@@ -70,9 +70,11 @@ class WatchingModel: ObservableObject {
     libraryState: LibraryViewState,
     authState: AuthState,
     errorHandler: ErrorHandler,
-    tab: WatchingTab = .newEpisodes
+    tab: WatchingTab = .newEpisodes,
+    newEpisodesProvider: NewEpisodesProvider? = nil
   ) {
     self.contentService = itemsService
+    self.newEpisodesProvider = newEpisodesProvider ?? NewEpisodesProvider(contentService: itemsService)
     self.libraryState = libraryState
     self.authState = authState
     self.errorHandler = errorHandler
@@ -100,15 +102,11 @@ class WatchingModel: ObservableObject {
     do {
       switch tab {
       case .newEpisodes:
-        // New Episodes is a projection of the user's subscribed feed, not the endpoint's default
-        // suggestions. The API ignores `type`, so narrow by type and positive unwatched count here.
-        let data = try await contentService.fetchWatchingSerials(subscribed: 1, type: nil)
-        let candidates = data.items.filter {
-          $0.type == contentType.rawValue && ($0.new ?? 0) > 0
-        }
-        let recentIDs = await recentlyUpdatedIDs(in: candidates)
+        let entries = try await newEpisodesProvider.fetch()
         guard generation == loadGeneration else { return }
-        serials = candidates.filter { recentIDs.contains($0.id) }
+        serials = entries
+          .map(\.serial)
+          .filter { $0.type == contentType.rawValue }
       case .watchlist:
         if contentType == .movie {
           let data = try await contentService.fetchWatchingMovies()
@@ -129,29 +127,6 @@ class WatchingModel: ObservableObject {
     }
   }
   
-  /// `/watching/serials` exposes unread counts but no release date. Item details provide the only
-  /// content-update timestamp, so New Episodes is subscribed + unread + updated in the last 14 days.
-  private func recentlyUpdatedIDs(in candidates: [WatchingSerial]) async -> Set<Int> {
-    let service = contentService
-    let cutoff = Date().timeIntervalSince1970 - Self.recentEpisodeWindow
-    let candidateIDs = candidates.map(\.id)
-    return await withTaskGroup(of: Int?.self, returning: Set<Int>.self) { group in
-      for id in candidateIDs {
-        group.addTask {
-          guard let item = try? await service.fetchDetails(for: "\(id)").item,
-                Double(item.updatedAt ?? 0) >= cutoff
-          else { return nil }
-          return id
-        }
-      }
-      var ids = Set<Int>()
-      for await id in group {
-        if let id { ids.insert(id) }
-      }
-      return ids
-    }
-  }
-
   func removeFromWatching(_ serial: WatchingSerial) async {
     let previous = serials
     serials.removeAll { $0.id == serial.id }
@@ -180,7 +155,7 @@ class WatchingModel: ObservableObject {
   /// New Episodes is cached across sidebar switches, so always refetch its authoritative API
   /// projection when the destination becomes visible again.
   func refreshOnAppear() {
-    guard tab == .newEpisodes else { return }
+    guard tab == .newEpisodes, !isLoading else { return }
     Task { await refresh() }
   }
 
@@ -188,6 +163,9 @@ class WatchingModel: ObservableObject {
   func refresh() async {
     errorHandler.reset()
     Logger.app.debug("refetch watching serials")
+    if tab == .newEpisodes {
+      _ = try? await newEpisodesProvider.fetch(forceRefresh: true)
+    }
     await fetchItems()
   }
   
