@@ -56,6 +56,27 @@ final class ScreenHierarchyTests: XCTestCase {
     XCTAssertNil(loadedImage)
   }
 
+  func testMediaDetailRouteResolvesProviderInComposition() async throws {
+    let dependencies = AppDependencies.preview()
+    let features = dependencies.featureFactories
+
+    let kinoPubID = try XCTUnwrap(ContentID(provider: .kinoPub, integerValue: 1))
+    let anime365ID = try XCTUnwrap(ContentID(provider: .anime365, integerValue: 1))
+
+    let kinoPubRoute = features.media.makeMediaDetailRoute(for: kinoPubID)
+    let animeRoute = features.media.makeMediaDetailRoute(for: anime365ID)
+
+    guard case .legacy = kinoPubRoute else {
+      XCTFail("Expected kino.pub route to resolve to the legacy detail model")
+      return
+    }
+    guard case .unavailable(let contentID) = animeRoute else {
+      XCTFail("Expected anime365 route to resolve unavailable")
+      return
+    }
+    XCTAssertEqual(contentID.provider, .anime365)
+  }
+
   func testSearchRendersAccessibilityEnvironment() throws {
     let dependencies = AppDependencies.preview()
     let view = SearchView(

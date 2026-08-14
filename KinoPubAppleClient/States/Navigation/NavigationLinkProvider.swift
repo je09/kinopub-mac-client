@@ -150,10 +150,11 @@ struct RouteDestinationView: View {
   
   @ViewBuilder
   private func providerMediaItem(id: ContentID) -> some View {
-    if id.provider == .kinoPub, let numericID = id.integerValue {
-      mediaItem(id: numericID)
-    } else {
-      Text("This content provider is not available yet.".localized)
+    switch features.media.makeMediaDetailRoute(for: id) {
+    case .legacy(let model):
+      MediaItemView(model: model)
+    case .unavailable(let contentID):
+      ProviderUnavailableView(providerID: contentID.provider)
     }
   }
 

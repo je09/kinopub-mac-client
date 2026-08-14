@@ -190,6 +190,14 @@ struct LibraryFeatureFactory {
   }
 }
 
+/// Resolved destination for a provider-qualified media route. The provider-specific mapping is
+/// decided once, in the feature factory; screens render a typed result instead of branching.
+@MainActor
+enum MediaDetailRoute {
+  case legacy(MediaItemModel)
+  case unavailable(ContentID)
+}
+
 struct MediaFeatureFactory {
   let contentService: VideoContentService
   let mediaDetailsRepository: any MediaDetailsRepository
@@ -229,6 +237,16 @@ struct MediaFeatureFactory {
       contentID: contentID,
       repository: mediaDetailsRepository,
       errorHandler: errorHandler)
+  }
+
+  /// Provider-neutral route resolution for a qualified content id. Provider dispatch happens in the
+  /// composition layer; navigation and presentation never branch on concrete providers.
+  @MainActor
+  func makeMediaDetailRoute(for contentID: ContentID) -> MediaDetailRoute {
+    if contentID.provider == .kinoPub, let numericID = contentID.integerValue {
+      return .legacy(makeMediaItemModel(id: numericID))
+    }
+    return .unavailable(contentID)
   }
 
   @MainActor func makeCommentsStore(mediaID: Int) -> CommentsStore {
