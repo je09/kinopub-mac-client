@@ -247,27 +247,7 @@ struct HomeView: View {
        heroIsVisible,
        currentFeaturedItem?.trailer?.url?.isEmpty == false {
       HeroMuteButton(isMuted: $heroVideoMuted)
-    } else {
-      emptyHeroToolbarSlot
     }
-  }
-
-  @ViewBuilder
-  private var emptyHeroToolbarSlot: some View {
-#if compiler(>=6.2)
-    if #available(macOS 26.0, *) {
-      // Keep the detail toolbar structurally present before trailer enrichment. Without an item,
-      // macOS 26 initially places the floating sidebar below the traffic lights, then moves it when
-      // the mute control appears. Suppress the placeholder's Liquid Glass background entirely.
-      Color.clear
-        .frame(width: 32, height: 32)
-        .accessibilityHidden(true)
-    } else {
-      EmptyView()
-    }
-#else
-    EmptyView()
-#endif
   }
 
   private var homeCarouselControls: some View {

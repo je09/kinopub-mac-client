@@ -48,7 +48,7 @@ public extension View {
 
   /// Shared navigation and scroll treatment for full-bleed hero screens.
   func heroScreenChrome() -> some View {
-    heroScrollEdge().heroNavBar()
+    heroScrollEdge().heroNavBar().modifier(StableWindowToolbarModifier())
   }
 
   @ViewBuilder
@@ -176,6 +176,29 @@ private struct WindowGlassProbe: NSViewRepresentable {
   }
 }
 
+private struct StableWindowToolbarModifier: ViewModifier {
+  @ToolbarContentBuilder
+  private var stableSlot: some ToolbarContent {
+#if compiler(>=6.2)
+    if #available(macOS 26.0, *) {
+      // Removing the sidebar toggle leaves screens without actions with an empty toolbar. Tahoe
+      // then falls back to the legacy sidebar geometry until another item appears. Keep a zero-width
+      // detail item present without drawing a Liquid Glass background.
+      ToolbarItem(placement: .primaryAction) {
+        Color.clear
+          .frame(width: 1, height: 32)
+          .accessibilityHidden(true)
+      }
+      .sharedBackgroundVisibility(.hidden)
+    }
+#endif
+  }
+
+  func body(content: Content) -> some View {
+    content.toolbar { stableSlot }
+  }
+}
+
 private struct KinoScreenModifier: ViewModifier {
   let title: String
 
@@ -183,5 +206,6 @@ private struct KinoScreenModifier: ViewModifier {
     content
       .navigationTitle(title)
       .background(Color.KinoPub.background)
+      .modifier(StableWindowToolbarModifier())
   }
 }
