@@ -1,0 +1,252 @@
+import Foundation
+
+// MARK: - Artwork
+
+/// Stable, validated image URLs for a media title. All values are absolute https URLs or nil;
+/// malformed wire URLs are rejected by the mapping layer, never by presentation.
+public struct MediaArtwork: Equatable, Hashable, Sendable {
+  public let small: URL?
+  public let medium: URL?
+  public let large: URL?
+  public let wide: URL?
+
+  public init(small: URL?, medium: URL?, large: URL?, wide: URL?) {
+    self.small = small
+    self.medium = medium
+    self.large = large
+    self.wide = wide
+  }
+
+  /// The best square-ish poster for a card.
+  public var cardURL: URL? { medium ?? small ?? large }
+}
+
+// MARK: - Metadata
+public struct MediaMetadata: Equatable, Hashable, Sendable {
+  public let year: Int?
+  public let plot: String?
+  public let cast: String?
+  public let director: String?
+  public let genres: [String]
+  public let countries: [String]
+  public let durationSeconds: TimeInterval?
+  public let rating: Double?
+  public let ratingVotes: Int?
+  public let externalIDs: ExternalMediaIDs
+
+  public init(
+    year: Int? = nil,
+    plot: String? = nil,
+    cast: String? = nil,
+    director: String? = nil,
+    genres: [String] = [],
+    countries: [String] = [],
+    durationSeconds: TimeInterval? = nil,
+    rating: Double? = nil,
+    ratingVotes: Int? = nil,
+    externalIDs: ExternalMediaIDs = ExternalMediaIDs()
+  ) {
+    self.year = year
+    self.plot = plot
+    self.cast = cast
+    self.director = director
+    self.genres = genres
+    self.countries = countries
+    self.durationSeconds = durationSeconds
+    self.rating = rating
+    self.ratingVotes = ratingVotes
+    self.externalIDs = externalIDs
+  }
+}
+
+/// References into third-party catalogs. Values are opaque; they are never used as local identities.
+public struct ExternalMediaIDs: Equatable, Hashable, Sendable {
+  public let imdb: String?
+  public let kinopoisk: Int?
+  public let mal: Int?
+  public let anilist: Int?
+
+  public init(imdb: String? = nil, kinopoisk: Int? = nil, mal: Int? = nil, anilist: Int? = nil) {
+    self.imdb = imdb
+    self.kinopoisk = kinopoisk
+    self.mal = mal
+    self.anilist = anilist
+  }
+}
+
+// MARK: - Details
+
+/// Provider-neutral full media details used by the detail screen.
+public struct MediaDetails: Equatable, Hashable, Sendable {
+  public let contentID: ContentID
+  public let kind: MediaKind
+
+  public let localizedTitle: String
+  public let originalTitle: String
+  public let artwork: MediaArtwork
+  public let metadata: MediaMetadata
+  public let trailerURL: URL?
+  public let seasons: [MediaSeason]
+  public let videos: [MediaVideo]
+  public let isInWatchlist: Bool?
+  public let isSubscribed: Bool?
+
+  public init(
+    contentID: ContentID,
+    kind: MediaKind,
+    localizedTitle: String,
+    originalTitle: String,
+    artwork: MediaArtwork,
+    metadata: MediaMetadata,
+    trailerURL: URL? = nil,
+    seasons: [MediaSeason] = [],
+    videos: [MediaVideo] = [],
+    isInWatchlist: Bool? = nil,
+    isSubscribed: Bool? = nil
+  ) {
+    self.contentID = contentID
+    self.kind = kind
+    self.localizedTitle = localizedTitle
+    self.originalTitle = originalTitle
+    self.artwork = artwork
+    self.metadata = metadata
+    self.trailerURL = trailerURL
+    self.seasons = seasons
+    self.videos = videos
+    self.isInWatchlist = isInWatchlist
+    self.isSubscribed = isSubscribed
+  }
+}
+
+public struct MediaSeason: Equatable, Hashable, Sendable {
+  public let id: Int
+  public let number: Int
+  public let title: String
+  public let episodes: [MediaEpisode]
+
+  public init(id: Int, number: Int, title: String, episodes: [MediaEpisode]) {
+    self.id = id
+    self.number = number
+    self.title = title
+    self.episodes = episodes
+  }
+}
+
+public struct MediaEpisode: Equatable, Hashable, Sendable {
+  public let id: EpisodeID
+  public let number: Int
+  public let title: String
+  public let durationSeconds: TimeInterval
+  public let thumbnailURL: URL?
+  public let watched: Bool
+  public let watching: MediaWatchProgress
+  public let translations: [MediaTranslation]
+
+  public init(
+    id: EpisodeID,
+    number: Int,
+    title: String,
+    durationSeconds: TimeInterval,
+    thumbnailURL: URL? = nil,
+    watched: Bool = false,
+    watching: MediaWatchProgress = MediaWatchProgress(position: 0, duration: 0),
+    translations: [MediaTranslation] = []
+  ) {
+    self.id = id
+    self.number = number
+    self.title = title
+    self.durationSeconds = durationSeconds
+    self.thumbnailURL = thumbnailURL
+    self.watched = watched
+    self.watching = watching
+    self.translations = translations
+  }
+}
+
+public struct MediaTranslation: Equatable, Hashable, Sendable {
+  public let id: TranslationID
+  public let title: String
+  public let author: String?
+  public let isDefault: Bool
+  public let audioLanguages: [String]
+  public let subtitleLanguages: [String]
+
+  public init(
+    id: TranslationID,
+    title: String,
+    author: String? = nil,
+    isDefault: Bool = false,
+    audioLanguages: [String] = [],
+    subtitleLanguages: [String] = []
+  ) {
+    self.id = id
+    self.title = title
+    self.author = author
+    self.isDefault = isDefault
+    self.audioLanguages = audioLanguages
+    self.subtitleLanguages = subtitleLanguages
+  }
+}
+
+/// Movie "video" tracks (movies use videos instead of seasons).
+public struct MediaVideo: Equatable, Hashable, Sendable {
+  public let id: Int
+  public let number: Int
+  public let title: String
+  public let thumbnailURL: URL?
+  public let durationSeconds: TimeInterval
+  public let watched: Bool
+  public let watching: MediaWatchProgress
+  public let translations: [MediaTranslation]
+
+  public init(
+    id: Int,
+    number: Int,
+    title: String,
+    thumbnailURL: URL? = nil,
+    durationSeconds: TimeInterval,
+    watched: Bool = false,
+    watching: MediaWatchProgress = MediaWatchProgress(position: 0, duration: 0),
+    translations: [MediaTranslation] = []
+  ) {
+    self.id = id
+    self.number = number
+    self.title = title
+    self.thumbnailURL = thumbnailURL
+    self.durationSeconds = durationSeconds
+    self.watched = watched
+    self.watching = watching
+    self.translations = translations
+  }
+}
+
+public struct MediaWatchProgress: Equatable, Hashable, Sendable {
+  public let position: TimeInterval
+  public let duration: TimeInterval
+
+  public init(position: TimeInterval, duration: TimeInterval) {
+    self.position = position
+    self.duration = duration
+  }
+
+  public var fraction: Double {
+    guard duration > 0 else { return 0 }
+    return min(max(position / duration, 0), 1)
+  }
+
+  public var isFinished: Bool {
+    duration > 0 && position >= duration
+  }
+}
+
+// MARK: - Playback source
+
+public struct PlaybackSource: Equatable, Sendable {
+  public let url: URL
+  public let isRemote: Bool
+
+  public init(url: URL, isRemote: Bool) {
+    self.url = url
+    self.isRemote = isRemote
+  }
+}
