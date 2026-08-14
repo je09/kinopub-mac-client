@@ -16937,9 +16937,6 @@
         }
       }
     },
-    "Mute preview" : {
-
-    },
     "My Library" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27830,9 +27827,6 @@
           }
         }
       }
-    },
-    "Turn on preview sound" : {
-
     },
     "TV Show" : {
       "extractionState" : "manual",

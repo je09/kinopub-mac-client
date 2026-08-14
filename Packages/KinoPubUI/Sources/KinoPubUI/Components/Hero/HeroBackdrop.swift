@@ -123,6 +123,31 @@ public struct HeroBackdropScrim: View {
   }
 }
 
+public struct HeroMuteButton: View {
+  @Binding private var isMuted: Bool
+
+  public init(isMuted: Binding<Bool>) {
+    _isMuted = isMuted
+  }
+
+  public var body: some View {
+    Button { isMuted.toggle() } label: {
+      Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(.white)
+        .frame(width: 32, height: 32)
+        .background(Color.black.opacity(0.42), in: Circle())
+        .overlay {
+          Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.5)
+        }
+        .contentShape(Circle())
+    }
+    .buttonStyle(.plain)
+    .help(isMuted ? "Turn on preview sound" : "Mute preview")
+    .accessibilityLabel(isMuted ? "Turn on preview sound" : "Mute preview")
+  }
+}
+
 public struct HeroBackdrop<Overlay: View>: View {
 
   private let imageURLs: [String]
@@ -133,6 +158,7 @@ public struct HeroBackdrop<Overlay: View>: View {
   private let transparentBase: Bool
   private let extendsBackground: Bool
   private let videoMuted: Binding<Bool>?
+  private let showsCarouselControls: Bool
   private let overlay: Overlay
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -152,6 +178,7 @@ public struct HeroBackdrop<Overlay: View>: View {
               style: HeroBackdropStyle = .standard,
               transparentBase: Bool? = nil,
               videoMuted: Binding<Bool>? = nil,
+              showsCarouselControls: Bool = true,
               @ViewBuilder overlay: () -> Overlay) {
     self.init(imageURLs: imageURL.map { [$0] } ?? [],
               videoURL: videoURL,
@@ -161,6 +188,7 @@ public struct HeroBackdrop<Overlay: View>: View {
               style: style,
               transparentBase: transparentBase,
               videoMuted: videoMuted,
+              showsCarouselControls: showsCarouselControls,
               overlay: overlay)
   }
 
@@ -173,6 +201,7 @@ public struct HeroBackdrop<Overlay: View>: View {
               style: HeroBackdropStyle = .standard,
               transparentBase: Bool? = nil,
               videoMuted: Binding<Bool>? = nil,
+              showsCarouselControls: Bool = true,
               @ViewBuilder overlay: () -> Overlay) {
     var seen = Set<String>()
     self.imageURLs = imageURLs.filter { !$0.isEmpty && seen.insert($0).inserted }
@@ -183,6 +212,7 @@ public struct HeroBackdrop<Overlay: View>: View {
     self.extendsBackground = style.usesNativeBackgroundExtension
     self.transparentBase = transparentBase ?? (style == .splitView && !self.extendsBackground)
     self.videoMuted = videoMuted
+    self.showsCarouselControls = showsCarouselControls
     self.overlay = overlay()
   }
 
@@ -191,7 +221,7 @@ public struct HeroBackdrop<Overlay: View>: View {
     // and the bottom-leading overlay) anchored to the screen.
     extendedBackgroundStage
       .overlay(alignment: .topTrailing) {
-        if !transparentBase { carouselControls }
+        if !transparentBase, showsCarouselControls { carouselControls }
       }
       .overlay(alignment: .bottomLeading) {
         overlay

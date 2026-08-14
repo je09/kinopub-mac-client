@@ -37,6 +37,7 @@ struct MediaItemView: View {
   @State private var pendingPersonRoute: Route?
   @State private var showPerson: Bool = false
   @State private var heroIsVisible = true
+  @State private var heroVideoMuted = true
   
   init(model: @autoclosure @escaping () -> MediaItemModel) {
     _itemModel = StateObject(wrappedValue: model())
@@ -66,7 +67,7 @@ struct MediaItemView: View {
       posterURL: poster,
       videoURL: trailer,
       revealVideo: trailer != nil,
-      videoMuted: true,
+      videoMuted: heroVideoMuted,
       height: heroHeight,
       strongTextScrim: true)
   }
@@ -80,7 +81,8 @@ struct MediaItemView: View {
           showCastCrew: $showCastCrew,
           showCreateFolder: $showCreateFolder,
           newFolderName: $newFolderName,
-          usesSidebar: usesSidebarSections)
+          usesSidebar: usesSidebarSections,
+          videoMuted: $heroVideoMuted)
           .background {
             GeometryReader { proxy in
               Color.clear.legacyWindowHeroOffset(
@@ -168,6 +170,13 @@ struct MediaItemView: View {
     .toast(message: $itemModel.toastMessage)
     // The native macOS toolbar owns the titlebar material and scroll-edge transition.
     .heroScreenChrome()
+    .toolbar {
+      ToolbarItem(placement: .primaryAction) {
+        if heroIsVisible, mediaItem.trailer?.url?.isEmpty == false {
+          HeroMuteButton(isMuted: $heroVideoMuted)
+        }
+      }
+    }
     .task {
       itemModel.fetchData()
       itemModel.loadBookmarkFolders()
@@ -187,8 +196,12 @@ struct MediaItemView: View {
   }
 
   private func updateHeroOffset(_ minY: CGFloat) {
-    guard !usesNativeBackgroundExtension else { return }
     let visible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
+    if usesNativeBackgroundExtension {
+      guard visible != heroIsVisible else { return }
+      heroIsVisible = visible
+      return
+    }
     guard minY != windowHeroScrollBinding?.wrappedValue || visible != heroIsVisible else { return }
     Task { @MainActor in
       await Task.yield()

@@ -25,9 +25,7 @@ extension EnvironmentValues {
 extension View {
   @ViewBuilder
   func windowHeroScrollTracking(_ action: @escaping (CGFloat) -> Void) -> some View {
-    if #available(macOS 26.0, *) {
-      self
-    } else if #available(macOS 15.0, *) {
+    if #available(macOS 15.0, *) {
       onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, offset in
         action(-offset)
       }
@@ -156,7 +154,7 @@ struct SidebarView: View {
     // AnyNavigationPath.comparisonTypeMismatch). That means no per-selection `.id` hack — the
     // sidebar keeps its identity, scroll position, and selection animation.
     NavigationSplitView(columnVisibility: $navigationState.columnVisibility) {
-      Sidebar(selection: $navigationState.sidebarSelection)
+      sidebarContent
     } detail: {
       detailContent
     }
@@ -260,6 +258,24 @@ struct SidebarView: View {
     }
   }
   
+  @ViewBuilder
+  private var sidebarContent: some View {
+    if #available(macOS 26.0, *) {
+      Sidebar(selection: $navigationState.sidebarSelection)
+        .toolbar(removing: .sidebarToggle)
+        // On macOS 26 an entirely empty sidebar toolbar initially chooses the wrong titlebar
+        // composition. A native spacer keeps that toolbar present without drawing a glass item.
+        .toolbar {
+          ToolbarSpacer(.fixed, placement: .navigation)
+        }
+    } else if #available(macOS 14.0, *) {
+      Sidebar(selection: $navigationState.sidebarSelection)
+        .toolbar(removing: .sidebarToggle)
+    } else {
+      Sidebar(selection: $navigationState.sidebarSelection)
+    }
+  }
+
   @ViewBuilder
   private var detailContent: some View {
     if let visualTestDetail {

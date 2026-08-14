@@ -20,6 +20,7 @@ struct MediaHeroSection: View {
   @Binding var showCreateFolder: Bool
   @Binding var newFolderName: String
   let usesSidebar: Bool
+  var videoMuted: Binding<Bool> = .constant(true)
 
   private var mediaItem: MediaItem { model.mediaItem }
   private var isSkeleton: Bool { !model.itemLoaded }
@@ -33,7 +34,9 @@ struct MediaHeroSection: View {
       height: heroHeight,
       leadingScrim: true,
       bottomScrim: false,
-      style: .splitView
+      style: .splitView,
+      videoMuted: videoMuted,
+      showsCarouselControls: false
     ) {
       HStack(alignment: .bottom, spacing: 24) {
         heroMainColumn

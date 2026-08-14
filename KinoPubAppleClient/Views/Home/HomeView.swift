@@ -87,6 +87,13 @@ struct HomeView: View {
       .navigationTitle(Text(verbatim: "\u{200B}"))
       // The native macOS toolbar owns the titlebar material.
       .heroScreenChrome()
+      .toolbar {
+        ToolbarItem(placement: .primaryAction) {
+          if heroIsVisible, currentFeaturedItem?.trailer?.url?.isEmpty == false {
+            HeroMuteButton(isMuted: $heroVideoMuted)
+          }
+        }
+      }
       .routeDestinations()
       .handleError(state: $errorHandler.state)
       .preference(key: WindowHeroMediaPreferenceKey.self, value: windowBackdropMedia)
@@ -127,15 +134,6 @@ struct HomeView: View {
           .padding(.horizontal, 6)
           
           VStack {
-            HStack {
-              Spacer()
-              if !usesNativeBackgroundExtension,
-                 currentFeaturedItem?.trailer?.url?.isEmpty == false {
-                heroMuteButton
-              }
-            }
-            .padding(.top, 16)
-            .padding(.trailing, 16)
             Spacer()
             homeCarouselControls
               .padding(.bottom, 18)
@@ -145,7 +143,8 @@ struct HomeView: View {
         .contentShape(Rectangle())
         .legacyWindowHeroOffset(proxy.frame(in: .named("home-hero-scroll")).minY)
         .onHover { heroHovered = $0 }
-        .highPriorityGesture(heroSwipeGesture, including: .all)
+        // Recognize carousel swipes alongside child controls instead of pre-empting their clicks.
+        .simultaneousGesture(heroSwipeGesture)
         .overlay {
           HeroTrackpadSwipeCapture { offset in
             selectFeatured(offset: offset)
@@ -169,8 +168,12 @@ struct HomeView: View {
   }
   
   private func updateHeroOffset(_ minY: CGFloat) {
-    guard !usesNativeBackgroundExtension else { return }
     let visible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
+    if usesNativeBackgroundExtension {
+      guard visible != heroIsVisible else { return }
+      heroIsVisible = visible
+      return
+    }
     guard minY != windowHeroScrollBinding?.wrappedValue || visible != heroIsVisible else { return }
     Task { @MainActor in
       await Task.yield()
@@ -204,25 +207,6 @@ struct HomeView: View {
       strongTextScrim: false)
   }
   
-  private var heroMuteButton: some View {
-    Button {
-      heroVideoMuted.toggle()
-    } label: {
-      Image(systemName: heroVideoMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-        .font(.system(size: 13, weight: .semibold))
-        .foregroundStyle(.white)
-        .frame(width: 32, height: 32)
-        .background(Color.black.opacity(0.42), in: Circle())
-        .overlay {
-          Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.5)
-        }
-        .contentShape(Circle())
-    }
-    .buttonStyle(.plain)
-    .help(heroVideoMuted ? "Turn on preview sound" : "Mute preview")
-    .accessibilityLabel(heroVideoMuted ? "Turn on preview sound" : "Mute preview")
-  }
-
   private var homeCarouselControls: some View {
     HStack(spacing: 7) {
       ForEach(model.featured.indices, id: \.self) { index in
@@ -291,7 +275,8 @@ struct HomeView: View {
       videoURL: hero.trailer?.url,
       height: heroHeight,
       style: .splitView,
-      videoMuted: $heroVideoMuted
+      videoMuted: $heroVideoMuted,
+      showsCarouselControls: false
     ) {
       VStack(alignment: .leading, spacing: 8) {
         Text(hero.localizedTitle)
