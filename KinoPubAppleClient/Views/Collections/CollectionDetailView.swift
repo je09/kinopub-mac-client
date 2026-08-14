@@ -7,16 +7,16 @@
 
 import SwiftUI
 import KinoPubUI
-import KinoPubBackend
+import KinoPubDomain
 
 struct CollectionDetailView: View {
   @EnvironmentObject var errorHandler: ErrorHandler
   @StateObject private var model: CollectionDetailModel
-  
+
   init(model: @autoclosure @escaping () -> CollectionDetailModel) {
     _model = StateObject(wrappedValue: model())
   }
-  
+
   var body: some View {
     content
       .navigationTitle(model.collection.title)
@@ -28,7 +28,7 @@ struct CollectionDetailView: View {
         }
       }
   }
-  
+
   @ViewBuilder
   private var content: some View {
     if model.isLoading {
@@ -39,20 +39,20 @@ struct CollectionDetailView: View {
       itemsGrid
     }
   }
-  
+
   // MARK: - Meta header
-  
+
   private var metaHeader: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 12) {
         metaItem(systemImage: "film", value: "\(model.itemsCountText)")
-        if let watchers = model.collection.watchers {
+        if let watchers = model.collection.watchersCount {
           metaItem(systemImage: "person.2", value: Self.compact(watchers))
         }
-        if let views = model.collection.views {
+        if let views = model.collection.viewsCount {
           metaItem(systemImage: "eye", value: Self.compact(views))
         }
-        if let updated = model.collection.updated {
+        if let updated = model.collection.updatedAt {
           metaItem(systemImage: "clock", value: Self.dateText(from: updated))
         }
       }
@@ -62,7 +62,7 @@ struct CollectionDetailView: View {
     .padding(.top, 12)
     .padding(.bottom, 4)
   }
-  
+
   private func metaItem(systemImage: String, value: String) -> some View {
     HStack(spacing: 4) {
       Image(systemName: systemImage)
@@ -72,7 +72,7 @@ struct CollectionDetailView: View {
     }
     .foregroundStyle(Color.KinoPub.subtitle)
   }
-  
+
   private var sortMenu: some View {
     Menu {
       ForEach(MediaItemsSort.allCases) { sort in
@@ -104,41 +104,48 @@ struct CollectionDetailView: View {
     .accessibilityLabel("Sort")
     .accessibilityValue(model.selectedSort.localizedTitle)
   }
-  
+
   private var itemsGrid: some View {
-    GeometryReader { geometryProxy in
-      ContentItemsListView(
-        width: geometryProxy.size.width,
-        items: $model.items,
-        onLoadMoreContent: { model.loadMore(after: $0) },
-        onRefresh: {
-          await model.refresh()
-        },
-        navigationLinkProvider: { item in
-          RouteLinkProvider().link(for: item)
-        },
-        statusOverlay: { MediaCardStatusBadge(item: $0) },
-        // Meta scrolls with the grid (was a pinned header that broke the large-title
-        // → nav-bar-title collapse).
-        header: { metaHeader })
+    WidthReader { width in
+      ScrollView {
+        metaHeader
+        LazyVGrid(columns: PosterGridLayout.columns(width: width), spacing: 16) {
+          ForEach(model.items) { item in
+            NavigationLink(value: Route.detailsByID(item.id)) {
+              PosterCard(
+                imageURL: item.posters.medium,
+                title: item.localizedTitle,
+                imdbRating: item.imdbRating,
+                kinopoiskRating: item.kinopoiskRating,
+                width: nil
+              )
+              .overlay(alignment: .topTrailing) { MediaCardStatusBadge(summary: item) }
+            }
+            .buttonStyle(.plain)
+            .onAppear { model.loadMore(after: item) }
+          }
+        }
+        .padding(16)
+      }
+      .refreshable { await model.refresh() }
     }
   }
-  
+
   // MARK: - Formatting
-  
+
   private static func compact(_ value: Int) -> String {
     value.formatted(
       .number
         .notation(.compactName)
         .precision(.fractionLength(0...1)))
   }
-  
-  private static func dateText(from timestamp: Int) -> String {
-    Date(timeIntervalSince1970: TimeInterval(timestamp)).formatted(date: .abbreviated, time: .omitted)
+
+  private static func dateText(from date: Date) -> String {
+    date.formatted(date: .abbreviated, time: .omitted)
   }
-  
+
   // MARK: - States
-  
+
   private var loading: some View {
     VStack {
       Spacer()
@@ -147,7 +154,7 @@ struct CollectionDetailView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
-  
+
   private var emptyState: some View {
     VStack(spacing: 10) {
       Spacer()
@@ -167,10 +174,13 @@ struct CollectionDetailView: View {
 struct CollectionDetailView_Previews: PreviewProvider {
   static var previews: some View {
     let dependencies = AppDependencies.preview()
-    return NavigationStack {
-      CollectionDetailView(
-        model: dependencies.featureFactories.browse.makeCollectionDetailModel(
-          Collection.mock(title: "Best of 2026")))
+    return Group {
+      if let collection = CuratedCollection(id: 1, title: "Best of 2026") {
+        NavigationStack {
+          CollectionDetailView(
+            model: dependencies.featureFactories.browse.makeCollectionDetailModel(collection))
+        }
+      }
     }
     .appPreviewEnvironment(dependencies)
   }

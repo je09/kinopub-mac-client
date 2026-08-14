@@ -36,7 +36,7 @@ enum Route: Hashable {
   /// A person search (actor/director): (query, field, title).
   case personSearch(String, String, String)
   case bookmark(Bookmark)
-  case collection(Collection)
+  case collection(CuratedCollection)
   /// A "see all" grid of already-loaded transport items (Home shelves, Related): (items, title).
   case mediaList([MediaItem], String)
   /// A "see all" grid of already-loaded search results (domain summaries): (items, title).

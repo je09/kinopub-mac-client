@@ -10,9 +10,9 @@ import KinoPubBackend
 
 nonisolated final class UserActionsServiceImpl: UserActionsService {
   
-  private let apiClient: APIClient
+  private let apiClient: any HTTPClient
   
-  init(apiClient: APIClient) {
+  init(apiClient: any HTTPClient) {
     self.apiClient = apiClient
   }
   

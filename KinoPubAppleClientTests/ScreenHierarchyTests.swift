@@ -21,7 +21,8 @@ final class ScreenHierarchyTests: XCTestCase {
     _ = features.browse.makeFilterModel(contentType: .movie, initialFilter: nil)
     _ = features.browse.makeSportModel()
     _ = features.browse.makeCollectionsModel()
-    _ = features.browse.makeCollectionDetailModel(Collection.mock())
+    _ = features.browse.makeCollectionDetailModel(
+      try XCTUnwrap(CuratedCollection(id: 1, title: "Fixture")))
     _ = features.browse.makeWatchingModel(tab: .newEpisodes)
     _ = features.library.makeBookmarksCatalog()
     _ = features.library.makeBookmarkModel(Bookmark.mock())

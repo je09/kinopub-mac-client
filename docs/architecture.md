@@ -18,6 +18,21 @@ KinoPubDomain ───────────────────> Foundat
 Dependencies point inward toward stable domain contracts. `KinoPubAppleClientApp` and
 `AppDependencies` are the composition root and may import concrete implementation modules.
 
+## Clean Architecture mapping
+
+- **Entities and ports:** provider-neutral values, errors, and repository protocols in
+  `KinoPubDomain`.
+- **Use cases:** application workflows expressed only through Domain ports. They may live in
+  `KinoPubDomain` while the codebase is small; they never import transport, UI, or platform APIs.
+- **Interface adapters:** provider DTO mapping and repository implementations in `KinoPubData`.
+- **Frameworks and drivers:** HTTP/DTO transport in `KinoPubBackend`, persistence/platform adapters,
+  and SwiftUI in the app target.
+- **Composition:** `AppDependencies` is the only place that selects concrete live adapters.
+
+A transport protocol such as `HTTPClient` is an infrastructure seam, not a Domain port. Presentation
+must depend on use cases/repositories returning Domain values; wrapping a provider DTO service in a
+protocol does not satisfy the boundary.
+
 ## Module responsibilities
 
 ### KinoPubDomain

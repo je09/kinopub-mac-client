@@ -34,6 +34,16 @@ public protocol HTTPClient: Sendable {
   func clearCache()
 }
 
+public extension HTTPClient {
+  func performRequest<T: Decodable>(with requestData: Endpoint,
+                                    decodingType: T.Type) async throws -> T {
+    try await performRequest(
+      with: requestData,
+      decodingType: decodingType,
+      forceRefresh: false)
+  }
+}
+
 /// Refreshes credentials once after an eligible 401. Implementations must persist the replacement
 /// credential before returning.
 public protocol CredentialRefreshing: Sendable {

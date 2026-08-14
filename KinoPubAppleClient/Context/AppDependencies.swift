@@ -58,7 +58,8 @@ struct AppDependencies {
     let clock = AppClock.continuous
 
     let fileManager = FileManager.default
-    let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first
+    let documents =
+      fileManager.urls(for: .documentDirectory, in: .userDomainMask).first
       ?? fileManager.temporaryDirectory
     let fileSaver = FileSaver(
       fileManager: fileManager,
@@ -88,7 +89,7 @@ struct AppDependencies {
     let contentService = VideoContentServiceImpl(apiClient: apiClient)
     let auxiliarySession = URLSession(configuration: .default)
     let epgService = EPGServiceImpl(session: auxiliarySession)
-    let collectionsService = CollectionsServiceImpl(apiClient: apiClient)
+    let collectionsRepository = CollectionsRepositoryAdapter(client: apiClient)
     let deviceService = DeviceServiceImpl(apiClient: apiClient)
     let userService = UserServiceImpl(apiClient: apiClient)
     let authService = AuthorizationServiceImpl(
@@ -161,7 +162,7 @@ struct AppDependencies {
       authService: authService,
       contentService: contentService,
       epgService: epgService,
-      collectionsService: collectionsService,
+      collectionsRepository: collectionsRepository,
       deviceService: deviceService,
       accountProfile: accountProfile,
       actionsService: actionsService,
@@ -238,7 +239,7 @@ struct AppDependencies {
     let actionsService = UserActionsServiceMock()
     let contentService = VideoContentServiceMock()
     let epgService = EPGServiceMock()
-    let collectionsService = CollectionsServiceMock()
+    let collectionsRepository = CollectionsRepositoryStub()
     let deviceService = DeviceServiceMock()
     let userService = UserServiceMock()
     let authService = AuthorizationServiceMock()
@@ -272,7 +273,7 @@ struct AppDependencies {
       authService: authService,
       contentService: contentService,
       epgService: epgService,
-      collectionsService: collectionsService,
+      collectionsRepository: collectionsRepository,
       deviceService: deviceService,
       accountProfile: accountProfile,
       actionsService: actionsService,
@@ -344,7 +345,7 @@ struct AppDependencies {
     authService: AuthorizationService,
     contentService: VideoContentService,
     epgService: EPGService,
-    collectionsService: CollectionsService,
+    collectionsRepository: any CollectionsRepository,
     deviceService: DeviceService,
     accountProfile: AccountProfileState,
     actionsService: UserActionsService,
@@ -385,7 +386,7 @@ struct AppDependencies {
         newEpisodesProvider: newEpisodesProvider,
         libraryState: libraryState,
         epgService: epgService,
-        collectionsService: collectionsService,
+        collectionsRepository: collectionsRepository,
         searchRepository: searchRepository,
         recentsRepository: recentsRepository,
         localProgressStore: localProgressStore,

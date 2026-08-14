@@ -7,7 +7,7 @@
 
 import SwiftUI
 import KinoPubUI
-import KinoPubBackend
+import KinoPubDomain
 
 struct CollectionsView: View {
   @EnvironmentObject var navigationState: NavigationState
@@ -80,14 +80,14 @@ struct CollectionsView: View {
           if let items = model.collectionItems[collection.id] {
             let shown = Array(items.prefix(10))
             ForEach(shown) { item in
-              NavigationLink(value: Route.details(item)) {
+              NavigationLink(value: Route.detailsByID(item.id)) {
                 PosterCard(
                   imageURL: item.posters.medium,
                   title: item.localizedTitle,
                   imdbRating: item.imdbRating,
                   kinopoiskRating: item.kinopoiskRating
                 )
-                .overlay(alignment: .topTrailing) { MediaCardStatusBadge(item: item) }
+                .overlay(alignment: .topTrailing) { MediaCardStatusBadge(summary: item) }
               }
               .buttonStyle(.plain)
             }

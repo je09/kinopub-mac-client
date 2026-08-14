@@ -64,7 +64,7 @@ struct BrowseFeatureFactory {
   let newEpisodesProvider: NewEpisodesProvider
   let libraryState: LibraryViewState
   let epgService: EPGService
-  let collectionsService: CollectionsService
+  let collectionsRepository: any CollectionsRepository
   let searchRepository: any SearchRepository
   let recentsRepository: any RecentSearchRepository
   let localProgressStore: LocalWatchProgressStore
@@ -124,16 +124,16 @@ struct BrowseFeatureFactory {
 
   @MainActor func makeCollectionsModel(previewLimit: Int? = nil) -> CollectionsModel {
     CollectionsModel(
-      collectionsService: collectionsService,
+      repository: collectionsRepository,
       authState: authState,
       errorHandler: errorHandler,
       previewLimit: previewLimit)
   }
 
-  @MainActor func makeCollectionDetailModel(_ collection: Collection) -> CollectionDetailModel {
+  @MainActor func makeCollectionDetailModel(_ collection: CuratedCollection) -> CollectionDetailModel {
     CollectionDetailModel(
       collection: collection,
-      collectionsService: collectionsService,
+      repository: collectionsRepository,
       errorHandler: errorHandler)
   }
 

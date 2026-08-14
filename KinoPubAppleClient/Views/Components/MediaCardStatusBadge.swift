@@ -10,24 +10,41 @@
 
 import SwiftUI
 import KinoPubBackend
+import KinoPubDomain
 import KinoPubUI
 
 struct MediaCardStatusBadge: View {
   @Environment(\.libraryViewState) private var libraryState
-  let item: MediaItem
+  private let itemID: Int
+  private let isSeries: Bool
+  private let serverWatched: Bool
   /// Whether to show the "watched" check (hidden on Continue Watching, where it's redundant).
-  var showsWatched: Bool = true
-  
+  var showsWatched: Bool
+
+  init(item: MediaItem, showsWatched: Bool = true) {
+    itemID = item.id
+    isSeries = item.isSeries
+    serverWatched = item.videos?.first?.isWatched ?? false
+    self.showsWatched = showsWatched
+  }
+
+  init(summary: MediaSummary, showsWatched: Bool = true) {
+    itemID = summary.id
+    isSeries = summary.isSeries
+    serverWatched = false
+    self.showsWatched = showsWatched
+  }
+
   var body: some View {
-    let downloaded = libraryState?.isDownloadedAny(itemId: item.id) ?? false
-    let downloading = !downloaded && (libraryState?.isDownloadingAny(itemId: item.id) ?? false)
+    let downloaded = libraryState?.isDownloadedAny(itemId: itemID) ?? false
+    let downloading = !downloaded && (libraryState?.isDownloadingAny(itemId: itemID) ?? false)
     let watched =
-    showsWatched
-    && !item.isSeries
-    && (libraryState?.movieWatched(
-      itemId: item.id,
-      serverWatched: item.videos?.first?.isWatched ?? false) ?? false)
-    
+      showsWatched
+      && !isSeries
+      && (libraryState?.movieWatched(
+        itemId: itemID,
+        serverWatched: serverWatched) ?? false)
+
     HStack(spacing: 4) {
       if watched { badge("eye.fill") }
       if downloaded {
@@ -41,7 +58,7 @@ struct MediaCardStatusBadge: View {
     }
     .padding(6)
   }
-  
+
   private func badge(_ systemName: String) -> some View {
     Image(systemName: systemName)
       .font(.system(size: 16, weight: .semibold))

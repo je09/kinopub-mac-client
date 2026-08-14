@@ -10,9 +10,9 @@ import KinoPubBackend
 
 final class UserServiceImpl: UserService {
   
-  private var apiClient: APIClient
+  private let apiClient: any HTTPClient
   
-  init(apiClient: APIClient) {
+  init(apiClient: any HTTPClient) {
     self.apiClient = apiClient
   }
   

@@ -55,8 +55,6 @@
 		D20000000000000000000004 /* CommentsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000014 /* CommentsStore.swift */; };
 		D20000000000000000000005 /* CommentsStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000015 /* CommentsStoreTests.swift */; };
 		004DA870AEAB48D39E765EC5 /* InlinePlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0147169BF0594D23A485BA23 /* InlinePlayerView.swift */; };
-		00F44064D1424897BB1C22B8 /* CollectionsServiceImpl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7811B97B446F45EEA0F3128F /* CollectionsServiceImpl.swift */; };
-		1131CDC9936E45ACB72818AA /* CollectionsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60A8F5C7D6274479919AD25F /* CollectionsService.swift */; };
 		13DE1D2418FC48E6BB538483 /* HistoryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD13911584DC413B9B356179 /* HistoryModel.swift */; };
 		188EDB242F3742D7B647CCE4 /* DeviceSettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBDFD113A58A4EBC86A2F77C /* DeviceSettingsModel.swift */; };
 		1BB4FC4FDA1242B4836FFFCF /* SearchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 666F16BFE884475FA5F41A69 /* SearchModel.swift */; };
@@ -220,10 +218,8 @@
 		2F03D8CE7F3C4AA4AB0C8BEA /* SportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportView.swift; sourceTree = "<group>"; };
 		406DFCAF09BC40C08AE680F9 /* CollectionsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CollectionsModel.swift; path = KinoPubAppleClient/Views/Collections/CollectionsModel.swift; sourceTree = SOURCE_ROOT; };
 		40D1D520ECC24E77AAEB436E /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
-		60A8F5C7D6274479919AD25F /* CollectionsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CollectionsService.swift; path = KinoPubAppleClient/Services/Collections/CollectionsService.swift; sourceTree = SOURCE_ROOT; };
 		666F16BFE884475FA5F41A69 /* SearchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchModel.swift; sourceTree = "<group>"; };
 		6BE85EE55B3CBCD3B61DC7E4 /* EPGProgram.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EPGProgram.swift; sourceTree = "<group>"; };
-		7811B97B446F45EEA0F3128F /* CollectionsServiceImpl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CollectionsServiceImpl.swift; path = KinoPubAppleClient/Services/Collections/CollectionsServiceImpl.swift; sourceTree = SOURCE_ROOT; };
 		7D1095862FEC71FE00CBA905 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
 		7E91BA99CEF94B7DAD49978B /* WatchingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchingView.swift; sourceTree = "<group>"; };
 		832A183220814749A7092C79 /* WatchingModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchingModel.swift; sourceTree = "<group>"; };
@@ -439,8 +435,6 @@
 				EBDFD113A58A4EBC86A2F77C /* DeviceSettingsModel.swift */,
 				9CB9EAF3CB4D4EE4ACCDDBCE /* DeviceSettingsView.swift */,
 				AB100000000000000000000A /* DevicesView.swift */,
-				60A8F5C7D6274479919AD25F /* CollectionsService.swift */,
-				7811B97B446F45EEA0F3128F /* CollectionsServiceImpl.swift */,
 				406DFCAF09BC40C08AE680F9 /* CollectionsModel.swift */,
 				17AB5C067D7242C98AB63C7E /* CollectionsView.swift */,
 				0ADECA273F29409C805FDB2A /* CollectionDetailModel.swift */,
@@ -1171,8 +1165,6 @@
 				5F57D63EE326465D8E99AD93 /* DeviceSettingsView.swift in Sources */,
 				AB1000000000000000000009 /* DevicesView.swift in Sources */,
 				AB100000000000000000000B /* ActorImageProvider.swift in Sources */,
-				1131CDC9936E45ACB72818AA /* CollectionsService.swift in Sources */,
-				00F44064D1424897BB1C22B8 /* CollectionsServiceImpl.swift in Sources */,
 				C5BF7A739EE24673BBA8C540 /* CollectionsModel.swift in Sources */,
 				7AB2C53B0AEA4619AAAFCB43 /* CollectionsView.swift in Sources */,
 				6EADDABF2C7E44C7AF8DB04E /* CollectionDetailModel.swift in Sources */,
