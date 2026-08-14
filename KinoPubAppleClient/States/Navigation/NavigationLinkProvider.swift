@@ -26,7 +26,7 @@ protocol NavigationLinkProvider {
 
 /// The one and only link provider: every section now navigates with the shared `Route` type.
 struct RouteLinkProvider: NavigationLinkProvider {
-  func link(for item: MediaItem) -> any Hashable { Route.details(item) }
+  func link(for item: MediaItem) -> any Hashable { MediaRoute.content(for: item) }
   func player(for item: any PlayableItem) -> any Hashable { Route.player(item) }
   func episodePlayer(for episode: Episode, queue: [Episode]) -> any Hashable {
     Route.episodePlayer(episode, queue)
@@ -64,12 +64,8 @@ struct RouteDestinationView: View {
   
   var body: some View {
     switch route {
-    case .details(let item):
-      mediaItem(id: item.id)
     case .content(let id):
       providerMediaItem(id: id)
-    case .detailsByID(let id):
-      mediaItem(id: id)
     case .seasons(let seasons):
       SeasonsView(model: SeasonsModel(seasons: seasons, linkProvider: RouteLinkProvider()))
     case .season(let season):
@@ -158,11 +154,6 @@ struct RouteDestinationView: View {
     }
   }
 
-  @ViewBuilder
-  private func mediaItem(id: Int) -> some View {
-    MediaItemView(model: features.media.makeMediaItemModel(id: id))
-  }
-  
   @ViewBuilder
   private func player(
     _ item: any PlayableItem,

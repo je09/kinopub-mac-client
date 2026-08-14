@@ -80,7 +80,7 @@ struct BookmarksView: View {
           ) {
             if let items = catalog.folderItems[bookmark.id] {
               ForEach(items) { item in
-                NavigationLink(value: Route.details(item)) {
+                NavigationLink(value: MediaRoute.content(for: item)) {
                   PosterCard(
                     imageURL: item.posters.medium,
                     title: item.localizedTitle,

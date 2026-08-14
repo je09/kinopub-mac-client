@@ -192,7 +192,7 @@ struct DownloadsView: View {
     // A series episode always carries a season/episode number; a movie has neither — reliable even
     // for older saved entries whose `episode` label may be wrong.
     let isSeries = meta.metadata.season != nil || meta.metadata.video != nil
-    NavigationLink(value: Route.detailsByID(meta.id)) {
+    NavigationLink(value: MediaRoute.content(forID: meta.id)) {
       Label(
         isSeries ? "Go to Series".localized : "Go to Movie".localized,
         systemImage: "info.circle")

@@ -91,7 +91,7 @@ struct WatchingView: View {
   private func serialsGrid(width: CGFloat) -> some View {
     LazyVGrid(columns: PosterGridLayout.columns(width: width, horizontalPadding: 20), spacing: 24) {
       ForEach(model.serials) { serial in
-        NavigationLink(value: Route.detailsByID(serial.id)) {
+        NavigationLink(value: MediaRoute.content(forID: serial.id)) {
           WatchingSerialView(serial: serial)
         }
         .buttonStyle(PlainButtonStyle())

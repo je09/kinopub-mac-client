@@ -29,7 +29,7 @@ struct MediaListGridView: View {
       ScrollView {
         LazyVGrid(columns: PosterGridLayout.columns(width: width), spacing: 16) {
           ForEach(items, id: \.id) { item in
-            NavigationLink(value: Route.details(item)) {
+            NavigationLink(value: MediaRoute.content(for: item)) {
               PosterCard(imageURL: item.posters.medium, title: item.localizedTitle, width: nil)
             }
             .buttonStyle(.plain)

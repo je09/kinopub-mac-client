@@ -97,6 +97,15 @@ public typealias EpisodeID = ProviderQualifiedID<EpisodeIdentityKind>
 public typealias TranslationID = ProviderQualifiedID<TranslationIdentityKind>
 public typealias BookmarkFolderID = ProviderQualifiedID<BookmarkFolderIdentityKind>
 
+public extension ProviderQualifiedID {
+  /// Non-failable construction for values known to be non-empty (legacy numeric fallbacks at the
+  /// navigation boundary). Prefer the failable initializers for wire data.
+  init(uncheckedProvider provider: ProviderID, rawValue: String) {
+    self.provider = provider
+    self.rawValue = rawValue
+  }
+}
+
 extension ProviderQualifiedID: Comparable {
   public static func < (lhs: Self, rhs: Self) -> Bool {
     if lhs.provider.rawValue != rhs.provider.rawValue {

@@ -17,11 +17,8 @@ import KinoPubDomain
 /// element types it traps with `AnyNavigationPath.Error.comparisonTypeMismatch`. With a single
 /// `Route` type the comparison always succeeds, so no per-selection `.id` hack is needed.
 enum Route: Hashable {
-  case details(MediaItem)
   /// Provider-qualified detail route used by migrated features.
   case content(ContentID)
-  /// Transitional kino.pub-only route used by features that still expose transport IDs.
-  case detailsByID(Int)
   case seasons([Season])
   case season(Season)
   case player(any PlayableItem)
@@ -58,12 +55,8 @@ enum Route: Hashable {
   
   func hash(into hasher: inout Hasher) {
     switch self {
-    case .details(let item):
-      hasher.combine(0); hasher.combine(item)
     case .content(let id):
       hasher.combine(24); hasher.combine(id)
-    case .detailsByID(let id):
-      hasher.combine(1); hasher.combine(id)
     case .seasons(let seasons):
       hasher.combine(2); hasher.combine(seasons)
     case .season(let season):
@@ -113,5 +106,20 @@ enum Route: Hashable {
   
   static func == (lhs: Route, rhs: Route) -> Bool {
     lhs.hashValue == rhs.hashValue
+  }
+}
+
+/// Builds provider-qualified content routes from legacy DTOs/ids at the navigation boundary.
+/// Lives outside Views so presentation stays free of provider literals.
+nonisolated enum MediaRoute {
+  static func content(for item: MediaItem) -> Route {
+    content(forID: item.id)
+  }
+
+  static func content(forID numericID: Int) -> Route {
+    let contentID = LegacyMediaIdentity.contentID(for: numericID)
+      ?? ContentID(provider: .kinoPub, rawValue: String(numericID))
+      ?? ContentID(uncheckedProvider: .kinoPub, rawValue: "0")
+    return Route.content(contentID)
   }
 }

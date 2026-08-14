@@ -180,3 +180,26 @@ final class ScreenHierarchyTests: XCTestCase {
     )
   }
 }
+
+final class MediaRouteTests: XCTestCase {
+  func testContentRouteQualifiesLegacyDTOID() throws {
+    let route = MediaRoute.content(for: MediaItem.mock(id: 42))
+
+    guard case .content(let contentID) = route else {
+      XCTFail("Expected content route")
+      return
+    }
+    XCTAssertEqual(contentID.provider, .kinoPub)
+    XCTAssertEqual(contentID.integerValue, 42)
+  }
+
+  func testContentRouteQualifiesNumericID() throws {
+    let route = MediaRoute.content(forID: 7)
+
+    guard case .content(let contentID) = route else {
+      XCTFail("Expected content route")
+      return
+    }
+    XCTAssertEqual(contentID.integerValue, 7)
+  }
+}

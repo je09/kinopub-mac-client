@@ -346,7 +346,7 @@ struct HomeView: View {
         }
         
         HStack(spacing: 12) {
-          NavigationLink(value: Route.details(hero)) {
+          NavigationLink(value: MediaRoute.content(for: hero)) {
             Label("More Info".localized, systemImage: "info.circle")
               .font(.system(size: 16, weight: .semibold))
               .foregroundStyle(.black)
@@ -383,7 +383,7 @@ struct HomeView: View {
       }
     ) {
       ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
-        NavigationLink(value: Route.details(item)) {
+        NavigationLink(value: MediaRoute.content(for: item)) {
           // Apple TV's Home shelves let artwork carry the row; titles and ratings belong on detail
           // screens. Popular rows add the oversized chart number directly over the poster.
           PosterCard(
