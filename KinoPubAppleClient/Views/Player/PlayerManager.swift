@@ -162,7 +162,7 @@ final class PlayerManager: ObservableObject {
       else { return }
       item.select(group.options[id], in: group)
       selectedAudioID = id
-      await mediaPreferences.captureSelection(from: item, itemID: playItem.metadata.id)
+      await mediaPreferences.captureSelection(from: item, itemID: playItem.metadata.contentID)
     }
   }
 
@@ -173,7 +173,7 @@ final class PlayerManager: ObservableObject {
       let option = id.flatMap { group.options.indices.contains($0) ? group.options[$0] : nil }
       item.select(option, in: group)
       selectedSubtitleID = id
-      await mediaPreferences.captureSelection(from: item, itemID: playItem.metadata.id)
+      await mediaPreferences.captureSelection(from: item, itemID: playItem.metadata.contentID)
     }
   }
 
@@ -420,11 +420,11 @@ final class PlayerManager: ObservableObject {
     await session.becameReady()
     await publishCurrentState()
     guard watchMode == .media else { return }
-    await mediaPreferences.applyPreferredAudio(to: item, itemID: playItem.metadata.id)
+    await mediaPreferences.applyPreferredAudio(to: item, itemID: playItem.metadata.contentID)
     subtitleRestoreTask?.cancel()
     subtitleRestoreTask = await mediaPreferences.restorePreferredSubtitle(
       to: item,
-      itemID: playItem.metadata.id)
+      itemID: playItem.metadata.contentID)
     await publishMediaOptions(for: item)
   }
 
@@ -583,6 +583,6 @@ final class PlayerManager: ObservableObject {
 
   private func captureCurrentMediaSelection() async {
     guard watchMode == .media, let item = player.currentItem else { return }
-    await mediaPreferences.captureSelection(from: item, itemID: playItem.metadata.id)
+    await mediaPreferences.captureSelection(from: item, itemID: playItem.metadata.contentID)
   }
 }

@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import KinoPubDomain
 
 @MainActor
 final class MediaPreferenceStore {
@@ -22,8 +23,9 @@ final class MediaPreferenceStore {
     preferences.setThreeDMode(mode)
   }
 
-  func applyPreferredAudio(to item: AVPlayerItem, itemID: Int) async {
-    guard let group = try? await item.asset.loadMediaSelectionGroup(for: .audible) else { return }
+  func applyPreferredAudio(to item: AVPlayerItem, itemID: ContentID?) async {
+    guard let itemID,
+          let group = try? await item.asset.loadMediaSelectionGroup(for: .audible) else { return }
     let options = group.options
     let preference = libraryState.audioPreference(itemId: itemID)
     let selected: AVMediaSelectionOption?
@@ -37,8 +39,12 @@ final class MediaPreferenceStore {
     if let selected { item.select(selected, in: group) }
   }
 
-  func restorePreferredSubtitle(to item: AVPlayerItem, itemID: Int) async -> Task<Void, Never>? {
-    guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) else { return nil }
+  func restorePreferredSubtitle(
+    to item: AVPlayerItem,
+    itemID: ContentID?
+  ) async -> Task<Void, Never>? {
+    guard let itemID,
+          let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) else { return nil }
     let preference = libraryState.subtitlePreference(itemId: itemID)
     let selected: AVMediaSelectionOption?
     if let preference, preference.isEnabled {
@@ -59,12 +65,13 @@ final class MediaPreferenceStore {
     }
   }
 
-  func captureSelection(from item: AVPlayerItem, itemID: Int) async {
+  func captureSelection(from item: AVPlayerItem, itemID: ContentID?) async {
+    guard let itemID else { return }
     await captureAudio(from: item, itemID: itemID)
     await captureSubtitle(from: item, itemID: itemID)
   }
 
-  private func captureAudio(from item: AVPlayerItem, itemID: Int) async {
+  private func captureAudio(from item: AVPlayerItem, itemID: ContentID) async {
     guard let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
           let selected = item.currentMediaSelection.selectedMediaOption(in: group),
           let index = group.options.firstIndex(of: selected)
@@ -77,7 +84,7 @@ final class MediaPreferenceStore {
         index: index))
   }
 
-  private func captureSubtitle(from item: AVPlayerItem, itemID: Int) async {
+  private func captureSubtitle(from item: AVPlayerItem, itemID: ContentID) async {
     guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) else { return }
     let selected = item.currentMediaSelection.selectedMediaOption(in: group)
     let preference: LibraryRepository.SubtitlePreference

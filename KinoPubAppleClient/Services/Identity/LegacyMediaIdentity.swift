@@ -14,3 +14,15 @@ nonisolated extension MediaItem {
     LegacyMediaIdentity.contentID(for: id)
   }
 }
+
+nonisolated extension DownloadMeta {
+  var contentID: ContentID? {
+    LegacyMediaIdentity.contentID(for: id)
+  }
+}
+
+nonisolated extension WatchingMetadata {
+  var contentID: ContentID? {
+    LegacyMediaIdentity.contentID(for: id)
+  }
+}
