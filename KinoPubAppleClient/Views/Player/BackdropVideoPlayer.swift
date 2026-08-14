@@ -94,6 +94,7 @@ private final class BackdropVideoView: NSView {
   private var isPlaying = false
   private var desiredPlaying = false
   private var isMuted = true
+  private var volumeFadeTask: Task<Void, Never>?
   var onReady: () -> Void = {}
 
   override init(frame frameRect: NSRect) {
@@ -136,7 +137,8 @@ private final class BackdropVideoView: NSView {
     item.preferredForwardBufferDuration = 5
     item.canUseNetworkResourcesForLiveStreamingWhilePaused = false
     let player = AVQueuePlayer()
-    player.isMuted = true
+    player.isMuted = isMuted
+    player.volume = isMuted ? 0 : 1
     player.actionAtItemEnd = .none
     player.automaticallyWaitsToMinimizeStalling = true
     self.player = player
@@ -151,7 +153,29 @@ private final class BackdropVideoView: NSView {
   func setMuted(_ muted: Bool) {
     guard muted != isMuted else { return }
     isMuted = muted
-    player?.isMuted = muted
+    volumeFadeTask?.cancel()
+    guard let player else { return }
+
+    if !muted {
+      player.isMuted = false
+    }
+    fadeVolume(of: player, to: muted ? 0 : 1, muteWhenFinished: muted)
+  }
+
+  private func fadeVolume(of player: AVQueuePlayer, to target: Float, muteWhenFinished: Bool) {
+    let start = player.volume
+    let steps = 12
+    volumeFadeTask = Task { @MainActor [weak self, weak player] in
+      for step in 1...steps {
+        try? await Task.sleep(for: .milliseconds(25))
+        guard !Task.isCancelled, let self, let player, self.player === player else { return }
+        let progress = Float(step) / Float(steps)
+        player.volume = start + (target - start) * progress
+      }
+      guard let self, let player, self.player === player else { return }
+      if muteWhenFinished { player.isMuted = true }
+      self.volumeFadeTask = nil
+    }
   }
 
   func setPlaying(_ playing: Bool) {
@@ -186,6 +210,8 @@ private final class BackdropVideoView: NSView {
   }
 
   func stop() {
+    volumeFadeTask?.cancel()
+    volumeFadeTask = nil
     teardownPlayer()
     isMuted = true
     currentURL = nil

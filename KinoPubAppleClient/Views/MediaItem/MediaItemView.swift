@@ -186,6 +186,10 @@ struct MediaItemView: View {
     .onAppear {
       itemModel.refreshOnReappear()
     }
+    .onChange(of: navigationState.sidebarSelection) { _ in
+      muteHeroPreview()
+    }
+    .onDisappear { muteHeroPreview() }
     // Cache artwork/title locally so a started title can resume in Continue Watching.
     .onChange(of: itemModel.itemLoaded) { loaded in
       if loaded {
@@ -199,15 +203,25 @@ struct MediaItemView: View {
     let visible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
     if usesNativeBackgroundExtension {
       guard visible != heroIsVisible else { return }
-      heroIsVisible = visible
+      setHeroVisibility(visible)
       return
     }
     guard minY != windowHeroScrollBinding?.wrappedValue || visible != heroIsVisible else { return }
     Task { @MainActor in
       await Task.yield()
       windowHeroScrollBinding?.wrappedValue = minY
-      if visible != heroIsVisible { heroIsVisible = visible }
+      setHeroVisibility(visible)
     }
+  }
+
+  private func setHeroVisibility(_ visible: Bool) {
+    guard visible != heroIsVisible else { return }
+    if !visible { muteHeroPreview() }
+    heroIsVisible = visible
+  }
+
+  private func muteHeroPreview() {
+    if !heroVideoMuted { heroVideoMuted = true }
   }
 }
 

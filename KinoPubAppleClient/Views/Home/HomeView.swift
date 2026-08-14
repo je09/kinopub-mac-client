@@ -82,6 +82,13 @@ struct HomeView: View {
         guard !Task.isCancelled, currentFeaturedItem?.id == item.id else { return }
         trailerReadyItemID = item.id
       }
+      .onChange(of: navigationState.sidebarSelection) { _ in
+        if !homeIsCurrentScreen { muteHeroPreview() }
+      }
+      .onChange(of: navigationState.homeRoutes.isEmpty) { _ in
+        if !homeIsCurrentScreen { muteHeroPreview() }
+      }
+      .onDisappear { muteHeroPreview() }
       // A zero-width verbatim title suppresses AppKit's fallback window title ("KinoPub") without
       // looking up the localization catalog's empty-string key.
       .navigationTitle(Text(verbatim: "\u{200B}"))
@@ -182,15 +189,31 @@ struct HomeView: View {
     let visible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
     if usesNativeBackgroundExtension {
       guard visible != heroIsVisible else { return }
-      heroIsVisible = visible
+      setHeroVisibility(visible)
       return
     }
     guard minY != windowHeroScrollBinding?.wrappedValue || visible != heroIsVisible else { return }
     Task { @MainActor in
       await Task.yield()
       windowHeroScrollBinding?.wrappedValue = minY
-      if visible != heroIsVisible { heroIsVisible = visible }
+      setHeroVisibility(visible)
     }
+  }
+
+  private func setHeroVisibility(_ visible: Bool) {
+    guard visible != heroIsVisible else { return }
+    // The toolbar mute control uses this same visibility boundary. Start fading audio before the
+    // state change removes that control, and keep the next hero appearance muted by default.
+    if !visible { muteHeroPreview() }
+    heroIsVisible = visible
+  }
+
+  private var homeIsCurrentScreen: Bool {
+    navigationState.sidebarSelection == .new && navigationState.homeRoutes.isEmpty
+  }
+
+  private func muteHeroPreview() {
+    if !heroVideoMuted { heroVideoMuted = true }
   }
 
   private var currentFeaturedItem: MediaItem? {
@@ -220,7 +243,9 @@ struct HomeView: View {
   
   @ViewBuilder
   private var heroMuteToolbarContent: some View {
-    if heroIsVisible, currentFeaturedItem?.trailer?.url?.isEmpty == false {
+    if homeIsCurrentScreen,
+       heroIsVisible,
+       currentFeaturedItem?.trailer?.url?.isEmpty == false {
       HeroMuteButton(isMuted: $heroVideoMuted)
     } else {
       emptyHeroToolbarSlot
