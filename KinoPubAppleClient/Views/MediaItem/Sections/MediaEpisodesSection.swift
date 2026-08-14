@@ -15,7 +15,6 @@ struct MediaEpisodesSection: View {
   @ObservedObject var model: MediaItemModel
   @EnvironmentObject private var libraryState: LibraryViewState
   @EnvironmentObject private var homeSettings: HomeBrowseSettings
-  @State private var selectedSeasonNumber: Int?
 
   private var mediaItem: MediaItem { model.mediaItem }
 
@@ -126,7 +125,7 @@ struct MediaEpisodesSection: View {
 
   /// Default to the season holding the last watched episode; fall back to the first season.
   private func currentSeason(in seasons: [Season]) -> Season {
-    if let number = selectedSeasonNumber, let match = seasons.first(where: { $0.number == number }) {
+    if let number = model.selectedSeasonNumber, let match = seasons.first(where: { $0.number == number }) {
       return match
     }
     return lastWatchedEpisode(in: seasons)?.season ?? seasons[0]
@@ -134,7 +133,7 @@ struct MediaEpisodesSection: View {
 
   private func scrollToResume(proxy: ScrollViewProxy, seasons: [Season]) {
     // Only auto-scroll while showing the auto-selected season (don't fight manual season changes).
-    guard selectedSeasonNumber == nil,
+    guard model.selectedSeasonNumber == nil,
           let target = lastWatchedEpisode(in: seasons),
           target.season.number == currentSeason(in: seasons).number
     else { return }
@@ -153,7 +152,7 @@ struct MediaEpisodesSection: View {
             let selected = season.number == current.number
             Button {
               withAnimation(.easeInOut(duration: 0.18)) {
-                selectedSeasonNumber = season.number
+                model.selectedSeasonNumber = season.number
               }
             } label: {
               SeasonChip(title: season.fixedTitle, selected: selected)

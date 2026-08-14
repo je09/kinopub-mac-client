@@ -64,6 +64,10 @@ class MediaItemModel: ObservableObject {
   /// Bumped when the screen reappears (e.g. back from the player) so the local-progress overlay
   /// re-reads the store immediately, before the authoritative server refetch returns.
   @Published private var localProgressTick: Int = 0
+  /// The season the user picked in the episode shelf. Lives here rather than in the section's
+  /// `@State` so it survives the player push/pop round trip — the player is pushed on top of this
+  /// page and popping it must not reset the user's season choice.
+  @Published public var selectedSeasonNumber: Int?
   
   // MARK: - Local watch progress overlay (instant resume feedback, "Netflix-style")
   
