@@ -23,6 +23,7 @@ public enum UserVote: Equatable {
 class MediaItemModel: ObservableObject {
   
   private let itemsService: VideoContentService
+  private let searchRepository: any SearchRepository
   private let downloadManager: DownloadManager<DownloadMeta>
   private let errorHandler: ErrorHandler
   private let libraryState: LibraryViewState
@@ -187,6 +188,7 @@ class MediaItemModel: ObservableObject {
   init(
     mediaItemId: Int,
     itemsService: VideoContentService,
+    searchRepository: any SearchRepository,
     downloadManager: DownloadManager<DownloadMeta>,
     linkProvider: NavigationLinkProvider,
     errorHandler: ErrorHandler,
@@ -198,6 +200,7 @@ class MediaItemModel: ObservableObject {
     preferences: any UserPreferences
   ) {
     self.itemsService = itemsService
+    self.searchRepository = searchRepository
     self.mediaItemId = mediaItemId
     self.linkProvider = linkProvider
     self.errorHandler = errorHandler
@@ -207,7 +210,7 @@ class MediaItemModel: ObservableObject {
     self.seasonDownloadManager = seasonDownloadManager
     self.episodeRatingsService = episodeRatingsService
     self.recommendations = MediaRecommendationsLoader(
-      itemsService: itemsService,
+      searchRepository: searchRepository,
       errorHandler: errorHandler)
     self.extras = MediaExtrasLoader(extrasService: extrasService)
     self.preferences = preferences
@@ -395,11 +398,13 @@ class MediaItemModel: ObservableObject {
           folderIds: mediaItem.bookmarks?.map { $0.id } ?? [],
           inWatchlist: mediaItem.inWatchlist == true)
         if includeSupplementary {
-          recommendations.loadRelated(for: mediaItem)
-          recommendations.loadPeopleShelves(
-            for: mediaItem,
-            director: directorNames.first,
-            actor: castNames.first)
+          if let summary = MediaSummaryMapper.map(mediaItem) {
+            recommendations.loadRelated(for: summary)
+            recommendations.loadPeopleShelves(
+              for: summary,
+              director: directorNames.first,
+              actor: castNames.first)
+          }
           extras.load(for: mediaItem)
         }
       } catch {

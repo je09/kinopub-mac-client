@@ -201,6 +201,7 @@ enum MediaDetailRoute {
 
 struct MediaFeatureFactory {
   let contentService: VideoContentService
+  let searchRepository: any SearchRepository
   let mediaDetailsRepository: any MediaDetailsRepository
   let actionsService: UserActionsService
   let downloadManager: DownloadManager<DownloadMeta>
@@ -222,6 +223,7 @@ struct MediaFeatureFactory {
     MediaItemModel(
       mediaItemId: id,
       itemsService: contentService,
+      searchRepository: searchRepository,
       downloadManager: downloadManager,
       linkProvider: RouteLinkProvider(),
       errorHandler: errorHandler,

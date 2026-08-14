@@ -8,6 +8,7 @@
 
 import SwiftUI
 import KinoPubBackend
+import KinoPubDomain
 import KinoPubUI
 
 // MARK: - Related
@@ -27,10 +28,10 @@ struct MediaRelatedSection: View {
     if !recommendations.relatedItems.isEmpty {
       MediaShelf(
         title: "Related".localized,
-        headerValue: Route.mediaList(recommendations.relatedItems, "Related".localized)
+        headerValue: Route.mediaSummaries(recommendations.relatedItems, "Related".localized)
       ) {
         ForEach(recommendations.relatedItems) { item in
-          NavigationLink(value: model.linkProvider.link(for: item)) {
+          NavigationLink(value: Route.content(item.id)) {
             PosterCard(imageURL: item.posters.medium, title: item.localizedTitle)
           }
           .buttonStyle(.plain)
@@ -88,13 +89,13 @@ struct MediaPeopleShelvesSection: View {
   }
 
   @ViewBuilder
-  private func peopleShelf(_ title: String, items: [MediaItem], headerValue: (any Hashable)? = nil) -> some View {
+  private func peopleShelf(_ title: String, items: [MediaSummary], headerValue: (any Hashable)? = nil) -> some View {
     if !items.isEmpty {
       MediaShelf(title: title, headerValue: headerValue) {
         ForEach(items) { item in
-          NavigationLink(value: model.linkProvider.link(for: item)) {
+          NavigationLink(value: Route.content(item.id)) {
             PosterCard(imageURL: item.posters.medium, title: item.localizedTitle)
-              .overlay(alignment: .topTrailing) { MediaCardStatusBadge(item: item) }
+              .overlay(alignment: .topTrailing) { MediaCardStatusBadge(summary: item) }
           }
           .buttonStyle(.plain)
         }

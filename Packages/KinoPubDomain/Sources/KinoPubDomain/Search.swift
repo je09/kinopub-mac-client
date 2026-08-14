@@ -213,11 +213,17 @@ public struct CatalogQuery: Equatable, Hashable, Sendable {
   public var kind: ContentKind
   public var genreID: Int?
   public var sort: Sort?
+  /// Filter by director / cast name (people shelves).
+  public var director: String?
+  public var cast: String?
 
-  public init(kind: ContentKind = .all, genreID: Int? = nil, sort: Sort? = nil) {
+  public init(kind: ContentKind = .all, genreID: Int? = nil, sort: Sort? = nil,
+              director: String? = nil, cast: String? = nil) {
     self.kind = kind
     self.genreID = genreID
     self.sort = sort
+    self.director = director
+    self.cast = cast
   }
 }
 

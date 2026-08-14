@@ -38,6 +38,8 @@ public struct SearchRepositoryAdapter: SearchRepository {
       contentType: query.kind.mediaType,
       genres: query.genreID.map { [$0] },
       sort: query.sort?.rawValue,
+      director: query.director,
+      cast: query.cast,
       page: page
     )
     let response = try await client.performRequest(
@@ -71,8 +73,8 @@ enum SearchPageMapper {
   }
 }
 
-enum MediaSummaryMapper {
-  static func map(_ dto: MediaItem) -> MediaSummary? {
+public enum MediaSummaryMapper {
+  public static func map(_ dto: MediaItem) -> MediaSummary? {
     guard let id = ContentID(provider: .kinoPub, integerValue: dto.id) else { return nil }
     return MediaSummary(
       id: id,

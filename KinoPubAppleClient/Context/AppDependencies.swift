@@ -423,6 +423,7 @@ struct AppDependencies {
         errorHandler: errorHandler),
       media: MediaFeatureFactory(
         contentService: contentService,
+        searchRepository: searchRepository,
         mediaDetailsRepository: mediaDetailsRepository,
         actionsService: actionsService,
         downloadManager: downloadManager,
