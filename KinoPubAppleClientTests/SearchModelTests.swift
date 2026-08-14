@@ -1,6 +1,6 @@
 import XCTest
 import KinoPubDomain
-@testable import KinoPub
+@testable import pTV
 
 @MainActor
 final class SearchModelTests: XCTestCase {

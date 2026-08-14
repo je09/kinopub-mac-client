@@ -1,6 +1,6 @@
 //
-//  KinoPubAppleClientApp.swift
-//  KinoPubAppleClient
+//  PTVApp.swift
+//  pTV
 //
 //  Created by Kirill Kunst on 17.07.2023.
 //
@@ -16,7 +16,7 @@ enum WindowMetrics {
 }
 
 @main
-struct KinoPubAppleClientApp: App {
+struct PTVApp: App {
 
   @StateObject private var navigationState: NavigationState
   @StateObject private var errorHandler: ErrorHandler
@@ -47,7 +47,7 @@ struct KinoPubAppleClientApp: App {
   var body: some Scene {
     // Give the native window a real identity for the Dock's window list and Window menu. Individual
     // destinations still own the visible navigation title inside the content hierarchy.
-    WindowGroup("KinoPub") {
+    WindowGroup("pTV") {
       RootView()
         .environment(\.featureFactories, dependencies.featureFactories)
         .environment(\.kinoImageLoader, dependencies.imageLoader)
@@ -93,7 +93,7 @@ struct KinoPubAppleClientApp: App {
     .windowResizability(.contentMinSize)
     .commands {
       SidebarCommands()
-      KinoPubCommands(navigationState: navigationState)
+      PTVCommands(navigationState: navigationState)
     }
 
     Settings {
@@ -111,7 +111,7 @@ struct KinoPubAppleClientApp: App {
   }
 }
 
-private struct KinoPubCommands: Commands {
+private struct PTVCommands: Commands {
   @ObservedObject var navigationState: NavigationState
 
   var body: some Commands {

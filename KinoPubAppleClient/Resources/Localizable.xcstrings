@@ -13314,26 +13314,6 @@
         }
       }
     },
-    "KinoPub" : {
-
-    },
-    "KinoPub Red" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KinoPub Red"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Красный KinoPub"
-          }
-        }
-      }
-    },
     "Language" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -20978,6 +20958,26 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Profil"
+          }
+        }
+      }
+    },
+    "pTV" : {
+
+    },
+    "pTV Red" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pTV Red"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Красный pTV"
           }
         }
       }

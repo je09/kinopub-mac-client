@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 #
-# Package a built KinoPub.app into a drag-to-install .dmg.
+# Package a built pTV.app into a drag-to-install .dmg.
 #
 # The disk image contains:
-#   • KinoPub.app
+#   • pTV.app
 #   • an "Applications" symlink (drag to install), and
-#   • "Install KinoPub.command" — copies the app to /Applications, strips the Gatekeeper quarantine
+#   • "Install pTV.command" — copies the app to /Applications, strips the Gatekeeper quarantine
 #     (xattr -dr com.apple.quarantine) and launches it, so an unsigned/unnotarized build just works.
 #
-# Usage: ./scripts/build-dmg.sh [path/to/KinoPub.app]
+# Usage: ./scripts/build-dmg.sh [path/to/pTV.app]
 #   Defaults to the app produced by scripts/build-macos.sh.
 #
 set -euo pipefail
 
-APP_NAME="KinoPub"
+APP_NAME="pTV"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="${ROOT_DIR}/dist"
 APP_PATH="${1:-${ROOT_DIR}/build-macos/Build/Products/Release/${APP_NAME}.app}"
@@ -40,34 +40,34 @@ cat > "${STAGE}/Install ${APP_NAME}.command" <<'CMD'
 # Installs KinoPub to /Applications and removes the Gatekeeper quarantine so the unsigned build opens.
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
-echo "Installing KinoPub…"
-rm -rf "/Applications/KinoPub.app"
-cp -R "$HERE/KinoPub.app" "/Applications/KinoPub.app"
-xattr -dr com.apple.quarantine "/Applications/KinoPub.app" 2>/dev/null || true
-echo "Done. Launching KinoPub…"
-open "/Applications/KinoPub.app"
+echo "Installing pTV…"
+rm -rf "/Applications/pTV.app"
+cp -R "$HERE/pTV.app" "/Applications/pTV.app"
+xattr -dr com.apple.quarantine "/Applications/pTV.app" 2>/dev/null || true
+echo "Done. Launching pTV…"
+open "/Applications/pTV.app"
 CMD
 chmod +x "${STAGE}/Install ${APP_NAME}.command"
 
 cat > "${STAGE}/READ ME — first launch.txt" <<'TXT'
-KinoPub — установка на macOS
+pTV — установка на macOS
 ============================
 
 Способ 1 (проще всего):
-  Дважды кликните «Install KinoPub.command».
+  Дважды кликните «Install pTV.command».
   Если macOS скажет, что не может проверить разработчика — кликните по файлу
   ПРАВОЙ кнопкой → «Открыть» → «Открыть».
   Скрипт скопирует приложение в «Программы», снимет карантин и запустит его.
 
 Способ 2 (вручную):
-  Перетащите KinoPub.app на ярлык «Applications».
+  Перетащите pTV.app на ярлык «Applications».
   Если при первом запуске macOS блокирует приложение
   («Apple не удалось проверить, что … не содержит вредоносного ПО»),
   откройте Терминал и выполните:
 
-      xattr -dr com.apple.quarantine /Applications/KinoPub.app
+      xattr -dr com.apple.quarantine /Applications/pTV.app
 
-  затем запустите KinoPub из «Программ».
+  затем запустите pTV из «Программ».
 
 Почему так: приложение не нотаризовано Apple (для этого нужен платный
 аккаунт разработчика), поэтому Gatekeeper его придерживает. Снятие карантина —

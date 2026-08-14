@@ -1,7 +1,7 @@
 import XCTest
 import KinoPubBackend
 import KinoPubKit
-@testable import KinoPub
+@testable import pTV
 
 @MainActor
 final class PlayerWatchMarkTests: XCTestCase {

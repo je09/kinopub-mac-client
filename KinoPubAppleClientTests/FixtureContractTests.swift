@@ -1,6 +1,6 @@
 import XCTest
 import KinoPubBackend
-@testable import KinoPub
+@testable import pTV
 
 @MainActor
 final class FixtureContractTests: XCTestCase {

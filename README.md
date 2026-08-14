@@ -1,6 +1,6 @@
 <div align="center">
 
-# KinoPub for macOS
+# pTV for macOS
 
 Native **macOS-only** client for [kino.pub](https://kino.pub), built with SwiftUI, AppKit, AVKit, and AVFoundation. The interface has been reworked for the desktop with an Apple TV-inspired browsing experience.
 
@@ -29,7 +29,7 @@ Native **macOS-only** client for [kino.pub](https://kino.pub), built with SwiftU
 ## Install
 
 Download the latest `.dmg` from [Releases](https://github.com/je09/kinopub-mac-client/releases/latest),
-open it, and drag **KinoPub** to Applications. Release builds are ad-hoc signed rather than notarized;
+open it, and drag **pTV** to Applications. Release builds are ad-hoc signed rather than notarized;
 the DMG includes a helper command for removing Gatekeeper quarantine when needed.
 
 An active kino.pub subscription is required. Sign in with the device code shown by the app.

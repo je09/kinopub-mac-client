@@ -130,7 +130,7 @@
 		CC8203022A86BB0F0041079A /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC8203012A86BB0F0041079A /* SidebarView.swift */; };
 		CC844A9B2A7D0DF100E2495A /* FilterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC844A9A2A7D0DF100E2495A /* FilterView.swift */; };
 		CC844A9D2A7D0E1700E2495A /* FilterModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC844A9C2A7D0E1700E2495A /* FilterModel.swift */; };
-		CC88E1E52A6586E600E9387F /* KinoPubAppleClientApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC88E1E42A6586E600E9387F /* KinoPubAppleClientApp.swift */; };
+		CC88E1E52A6586E600E9387F /* PTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC88E1E42A6586E600E9387F /* PTVApp.swift */; };
 		CC88E1E72A6586E600E9387F /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC88E1E62A6586E600E9387F /* RootView.swift */; };
 		CC88E1E92A6586E700E9387F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CC88E1E82A6586E700E9387F /* Assets.xcassets */; };
 		CCC70B8A2A7FC15F00274E5F /* BookmarkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCC70B892A7FC15F00274E5F /* BookmarkView.swift */; };
@@ -280,8 +280,8 @@
 		CC8203012A86BB0F0041079A /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
 		CC844A9A2A7D0DF100E2495A /* FilterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterView.swift; sourceTree = "<group>"; };
 		CC844A9C2A7D0E1700E2495A /* FilterModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterModel.swift; sourceTree = "<group>"; };
-		CC88E1E12A6586E600E9387F /* KinoPub.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KinoPub.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		CC88E1E42A6586E600E9387F /* KinoPubAppleClientApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KinoPubAppleClientApp.swift; sourceTree = "<group>"; };
+		CC88E1E12A6586E600E9387F /* pTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = pTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC88E1E42A6586E600E9387F /* PTVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PTVApp.swift; sourceTree = "<group>"; };
 		CC88E1E62A6586E600E9387F /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		CC88E1E82A6586E700E9387F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		CC88E1EA2A6586E700E9387F /* KinoPubAppleClient.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = KinoPubAppleClient.entitlements; sourceTree = "<group>"; };
@@ -640,7 +640,7 @@
 		CC88E1E22A6586E600E9387F /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				CC88E1E12A6586E600E9387F /* KinoPub.app */,
+				CC88E1E12A6586E600E9387F /* pTV.app */,
 				D00000000000000000000012 /* KinoPubAppleClientTests.xctest */,
 			);
 			name = Products;
@@ -697,7 +697,7 @@
 		CC88E1F42A6587CC00E9387F /* App */ = {
 			isa = PBXGroup;
 			children = (
-				CC88E1E42A6586E600E9387F /* KinoPubAppleClientApp.swift */,
+				CC88E1E42A6586E600E9387F /* PTVApp.swift */,
 				CC71E7252A6DD643004AFB3F /* AppDelegate.swift */,
 			);
 			path = App;
@@ -999,7 +999,7 @@
 				CCF388342A71C83500242581 /* KeychainAccess */,
 			);
 			productName = KinoPubAppleClient;
-			productReference = CC88E1E12A6586E600E9387F /* KinoPub.app */;
+			productReference = CC88E1E12A6586E600E9387F /* pTV.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -1223,7 +1223,7 @@
 				E60000000000000000000006 /* ThreeDVideoComposition.swift in Sources */,
 				CCF388322A71C13900242581 /* MediaCatalog.swift in Sources */,
 				CCF388382A71C87E00242581 /* KeychainStorage.swift in Sources */,
-				CC88E1E52A6586E600E9387F /* KinoPubAppleClientApp.swift in Sources */,
+				CC88E1E52A6586E600E9387F /* PTVApp.swift in Sources */,
 				CC0904812A7C34D200A71F53 /* PlayerView.swift in Sources */,
 				CCC70B8A2A7FC15F00274E5F /* BookmarkView.swift in Sources */,
 				CCE1BCA22A86D1F90012E474 /* SidebarNavigationDetail.swift in Sources */,
@@ -1267,7 +1267,7 @@
 				SUPPORTED_PLATFORMS = macosx;
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/KinoPub.app/Contents/MacOS/KinoPub";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/pTV.app/Contents/MacOS/pTV";
 			};
 			name = Debug;
 		};
@@ -1286,7 +1286,7 @@
 				SUPPORTED_PLATFORMS = macosx;
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/KinoPub.app/Contents/MacOS/KinoPub";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/pTV.app/Contents/MacOS/pTV";
 			};
 			name = Release;
 		};
@@ -1410,7 +1410,7 @@
 		CC88E1F12A6586E700E9387F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_KEY_CFBundleIconFile = AppIcon;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -1426,15 +1426,15 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = KinoPubAppleClient/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = KinoPub;
+				INFOPLIST_KEY_CFBundleDisplayName = pTV;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
-				KINO_APP_BUNDLE_IDENTIFIER = com.kino.pub;
+				KINO_APP_BUNDLE_IDENTIFIER = com.ptv.app;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(KINO_APP_BUNDLE_IDENTIFIER)";
-				PRODUCT_NAME = KinoPub;
+				PRODUCT_NAME = pTV;
 				SDKROOT = macosx;
 				SUPPORTED_PLATFORMS = macosx;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -1445,7 +1445,7 @@
 		CC88E1F22A6586E700E9387F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_KEY_CFBundleIconFile = AppIcon;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -1462,15 +1462,15 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = KinoPubAppleClient/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = KinoPub;
+				INFOPLIST_KEY_CFBundleDisplayName = pTV;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
-				KINO_APP_BUNDLE_IDENTIFIER = com.kino.pub;
+				KINO_APP_BUNDLE_IDENTIFIER = com.ptv.app;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(KINO_APP_BUNDLE_IDENTIFIER)";
-				PRODUCT_NAME = KinoPub;
+				PRODUCT_NAME = pTV;
 				SDKROOT = macosx;
 				SUPPORTED_PLATFORMS = macosx;
 				SWIFT_COMPILATION_MODE = incremental;

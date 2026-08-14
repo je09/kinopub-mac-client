@@ -2,7 +2,7 @@ import XCTest
 import Combine
 import KinoPubBackend
 import KinoPubKit
-@testable import KinoPub
+@testable import pTV
 
 /// Phase 4 gate tests for the library command journal, actor-owned persistence, and account
 /// partitioning. A deterministic scripted service stands in for the network so every scenario

@@ -3,7 +3,7 @@ import CoreImage
 import KinoPubBackend
 import KinoPubKit
 import XCTest
-@testable import KinoPub
+@testable import pTV
 
 @MainActor
 final class PlaybackSessionTests: XCTestCase {

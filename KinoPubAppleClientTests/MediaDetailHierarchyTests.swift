@@ -2,7 +2,7 @@ import SwiftUI
 import XCTest
 import ViewInspector
 import KinoPubBackend
-@testable import KinoPub
+@testable import pTV
 
 /// Deterministic hierarchy contracts for the split media-detail screen (Phase 5): loading and
 /// loaded states expose stable texts and VoiceOver labels without any network. Sections are

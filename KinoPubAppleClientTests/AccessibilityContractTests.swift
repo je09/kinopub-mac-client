@@ -3,7 +3,7 @@ import SwiftUI
 import ScreenCaptureKit
 import XCTest
 import KinoPubUI
-@testable import KinoPub
+@testable import pTV
 
 @MainActor
 final class AccessibilityContractTests: XCTestCase {

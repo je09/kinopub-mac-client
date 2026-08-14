@@ -1,5 +1,5 @@
 import XCTest
-@testable import KinoPub
+@testable import pTV
 
 /// Deterministic filesystem contracts for `StorageUsageRepository` (Phase 5): file/bundle sizes and
 /// the downloads bucket of the usage snapshot, computed off the main actor against temp files.
