@@ -184,7 +184,7 @@ private struct StableWindowToolbarModifier: ViewModifier {
       // Removing the sidebar toggle leaves screens without actions with an empty toolbar. Tahoe
       // then falls back to the legacy sidebar geometry until another item appears. Keep a zero-width
       // detail item present without drawing a Liquid Glass background.
-      ToolbarItem(placement: .primaryAction) {
+      ToolbarItem(placement: .secondaryAction) {
         Color.clear
           .frame(width: 1, height: 32)
           .accessibilityHidden(true)
