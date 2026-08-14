@@ -6,8 +6,8 @@
 //
 
 import SwiftUI
+import KinoPubDomain
 import KinoPubUI
-import KinoPubBackend
 
 struct HistoryView: View {
   @EnvironmentObject var navigationState: NavigationState
@@ -59,14 +59,14 @@ struct HistoryView: View {
     FilterChipBar(
       items: filterItems,
       selection: Binding(
-        get: { catalog.selectedType?.rawValue ?? "all" },
-        set: { catalog.selectedType = $0 == "all" ? nil : MediaType(rawValue: $0) }
+        get: { catalog.selectedKind?.rawValue ?? "all" },
+        set: { catalog.selectedKind = $0 == "all" ? nil : MediaKind(rawType: $0) }
       ))
   }
   
   private var filterItems: [FilterChipItem] {
     [FilterChipItem(id: "all", title: "All".localized)]
-    + catalog.availableTypes.map { FilterChipItem(id: $0.rawValue, title: $0.title.localized) }
+    + catalog.availableKinds.map { FilterChipItem(id: $0.rawValue, title: $0.title.localized) }
   }
   
   // MARK: - History list
@@ -85,21 +85,18 @@ struct HistoryView: View {
   
   func skeletonList(width: CGFloat) -> some View {
     ContentItemsListView(
-      width: width, items: $catalog.items,
-      onLoadMoreContent: { _ in
-      },
-      onRefresh: {
-        await catalog.refresh()
-      },
-      navigationLinkProvider: { item in
-        RouteLinkProvider().link(for: item)
-      }, statusOverlay: { MediaCardStatusBadge(item: $0) })
+      width: width,
+      items: $catalog.entries,
+      onLoadMoreContent: { _ in },
+      onRefresh: { await catalog.refresh() },
+      navigationLinkProvider: { MediaRoute.content(forID: $0.contentID.integerValue ?? 0) },
+      statusOverlay: { _ in EmptyView() })
   }
   
   func groupedList(width: CGFloat) -> some View {
     ScrollView {
       // Chips scroll with the content so the large title collapses.
-      if !catalog.availableTypes.isEmpty {
+      if !catalog.availableKinds.isEmpty {
         filterTabs
           .padding(.bottom, 4)
       }
@@ -108,10 +105,10 @@ struct HistoryView: View {
           Section {
             LazyVGrid(columns: gridLayout(width: width), spacing: 24) {
               ForEach(section.items, id: \.uniqueID) { historyItem in
-                NavigationLink(value: RouteLinkProvider().link(for: historyItem.item)) {
+                NavigationLink(value: Route.content(historyItem.contentID)) {
                   HistoryItemCell(historyItem: historyItem)
                     .onAppear {
-                      catalog.loadMoreContent(after: historyItem.item)
+                      catalog.loadMoreContent(after: historyItem)
                     }
                 }
                 .buttonStyle(.plain)
@@ -132,28 +129,34 @@ struct HistoryView: View {
   }
   
   @ViewBuilder
-  private func historyActions(_ historyItem: HistoryItem) -> some View {
-    let item = historyItem.item
+  private func historyActions(_ historyItem: HistoryEntry) -> some View {
+    let contentID = historyItem.contentID
     ForEach(libraryState.bookmarkFolders) { folder in
-      let selected = libraryState.isBookmarked(itemId: item.id, folderId: folder.id)
-      Button {
-        Task { try? await libraryState.setBookmark(itemId: item.id, folderId: folder.id, isOn: !selected) }
-      } label: {
-        Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+      if let folderID = BookmarkFolderID(provider: contentID.provider, integerValue: folder.id) {
+        let selected = libraryState.isBookmarked(itemId: contentID, folderId: folderID)
+        Button {
+          Task {
+            try? await libraryState.setBookmark(
+              itemId: contentID, folderId: folderID, isOn: !selected)
+          }
+        } label: {
+          Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+        }
       }
     }
 
     Button {
-      Task { try? await libraryState.toggleWatchlist(itemId: item.id) }
+      Task { try? await libraryState.toggleWatchlist(itemId: contentID) }
     } label: {
       Label("Toggle Watching", systemImage: "play.rectangle.on.rectangle")
     }
 
-    if !item.isSeries {
+    if !historyItem.kind.isSeries {
       let watched = libraryState.movieWatched(
-        itemId: item.id, serverWatched: item.videos?.first?.isWatched ?? false)
+        itemId: contentID,
+        serverWatched: false)
       Button {
-        Task { try? await libraryState.setMovieWatched(itemId: item.id, value: !watched) }
+        Task { try? await libraryState.setMovieWatched(itemId: contentID, value: !watched) }
       } label: {
         Label(watched ? "Mark as Unwatched" : "Mark as Watched",
               systemImage: watched ? "eye.slash" : "checkmark.circle")
@@ -196,15 +199,23 @@ struct HistoryView: View {
   }
 }
 
+// MARK: - ContentItemPresentable (skeleton grid reuse)
+
+extension HistoryEntry: ContentItemPresentable {
+  public var contentPosterURL: URL? { posterURL }
+  public var contentTitle: String { localizedTitle }
+  public var contentSubtitle: String { originalTitle }
+  public var contentIMDbRating: Double? { nil }
+  public var contentKinopoiskRating: Double? { nil }
+  public var isContentPlaceholder: Bool { isPlaceholder }
+}
+
 // MARK: - Cell
 
 /// Lightweight history grid cell mirroring the look of the shared content cell
-/// (poster + localized/original titles). Built in-app because the shared
-/// `ContentItemView` initializer is not public.
+/// (poster + localized/original titles). Renders the provider-neutral entry.
 struct HistoryItemCell: View {
-  let historyItem: HistoryItem
-  
-  private var mediaItem: MediaItem { historyItem.item }
+  let historyItem: HistoryEntry
   
   var body: some View {
     VStack(alignment: .center, spacing: 8) {
@@ -212,7 +223,7 @@ struct HistoryItemCell: View {
         .aspectRatio(2.0 / 3.0, contentMode: .fit)
         .frame(maxWidth: .infinity)
         .overlay {
-          CachedAsyncImage(url: URL(string: mediaItem.posters.medium)) { image in
+          CachedAsyncImage(url: historyItem.posterURL) { image in
             image
               .resizable()
               .renderingMode(.original)
@@ -224,7 +235,7 @@ struct HistoryItemCell: View {
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
       
       VStack(alignment: .center, spacing: 2) {
-        Text(mediaItem.localizedTitle)
+        Text(historyItem.localizedTitle)
           .lineLimit(1)
           .font(.system(size: 16.0, weight: .medium))
           .foregroundStyle(Color.KinoPub.text)
@@ -233,7 +244,7 @@ struct HistoryItemCell: View {
           if let subtitle = historyItem.episodeSubtitle {
             Text(subtitle)
           } else {
-            Text(mediaItem.originalTitle)
+            Text(historyItem.originalTitle)
           }
         }
         .lineLimit(1)

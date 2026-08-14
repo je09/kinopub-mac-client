@@ -48,6 +48,20 @@ public enum MediaKind: Equatable, Hashable, Sendable {
     }
   }
 
+  /// The provider wire value that produced this kind (stable for filters).
+  public var rawValue: String {
+    switch self {
+    case .movie: return "movie"
+    case .serial: return "serial"
+    case .threeD: return "3D"
+    case .concert: return "concert"
+    case .documovie: return "documovie"
+    case .docuserial: return "docuserial"
+    case .tvshow: return "tvshow"
+    case .unknown: return "unknown"
+    }
+  }
+
   /// Display title mirroring the transport's `MediaType` labels; empty for unknown kinds so
   /// callers can omit the type from metadata lines.
   public var title: String {

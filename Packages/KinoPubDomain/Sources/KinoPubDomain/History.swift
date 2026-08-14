@@ -11,6 +11,8 @@ public struct HistoryEntry: Equatable, Hashable, Sendable, Identifiable {
   public let lastSeen: Date?
   public let episodeSubtitle: String?
   public let mediaID: Int?
+  /// UI placeholder marker (loading skeletons), mirroring `MediaSummary.isSkeleton`.
+  public let isPlaceholder: Bool
 
   public var id: ContentID { contentID }
 
@@ -28,7 +30,8 @@ public struct HistoryEntry: Equatable, Hashable, Sendable, Identifiable {
     posterURL: URL? = nil,
     lastSeen: Date? = nil,
     episodeSubtitle: String? = nil,
-    mediaID: Int? = nil
+    mediaID: Int? = nil,
+    isPlaceholder: Bool = false
   ) {
     self.contentID = contentID
     self.kind = kind
@@ -38,6 +41,7 @@ public struct HistoryEntry: Equatable, Hashable, Sendable, Identifiable {
     self.lastSeen = lastSeen
     self.episodeSubtitle = episodeSubtitle
     self.mediaID = mediaID
+    self.isPlaceholder = isPlaceholder
   }
 }
 

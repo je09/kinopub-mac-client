@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import KinoPubBackend
+import KinoPubDomain
 import KinoPubUI
 import OSLog
 import KinoPubLogging
@@ -17,69 +17,71 @@ class HistoryModel: ObservableObject {
   
   private let authState: AuthState
   private let errorHandler: ErrorHandler
-  private let contentService: VideoContentService
-  private let actionsService: UserActionsService
+  private let repository: any HistoryRepository
   private let localProgressStore: LocalWatchProgressStore
   private var bag = Set<AnyCancellable>()
   private var loadGeneration = 0
   private var pagesInFlight = Set<String>()
   private var isSchedulingNextPage = false
   
-  @Published public var items: [MediaItem] = MediaItem.skeletonMock()
-  @Published public var historyItems: [HistoryItem] = []
-  @Published public var pagination: Pagination?
-  @Published public var selectedType: MediaType?
+  @Published public var entries: [HistoryEntry] = HistoryEntry.skeletons()
+  @Published public var pagination: HistoryPage?
+  @Published public var selectedKind: MediaKind?
   @Published public var toastMessage: ToastMessage?
   
   init(
-    itemsService: VideoContentService,
-    actionsService: UserActionsService,
+    repository: any HistoryRepository,
     localProgressStore: LocalWatchProgressStore,
     authState: AuthState,
     errorHandler: ErrorHandler
   ) {
-    self.contentService = itemsService
-    self.actionsService = actionsService
+    self.repository = repository
     self.localProgressStore = localProgressStore
     self.authState = authState
     self.errorHandler = errorHandler
     // Load on creation, not via the view's `.task` (unreliable in a compact split view / nested stack).
-    Task { await fetchItems() }
+    Task { await fetchEntries() }
   }
   
   // MARK: - Derived state (filtering + day grouping)
   
   /// Whether the screen is still showing the initial skeleton placeholders.
   var isLoadingSkeleton: Bool {
-    items.first(where: { $0.skeleton ?? false }) != nil
+    entries.contains(where: \.isContentPlaceholder)
   }
   
-  /// Media types present in the loaded history, in `MediaType.allCases` order. Used to build the filter pills.
-  var availableTypes: [MediaType] {
-    let present = Set(historyItems.compactMap { MediaType(rawValue: $0.item.type) })
-    return MediaType.allCases.filter { present.contains($0) }
+  /// Media kinds present in the loaded history, in display order. Used to build the filter pills.
+  var availableKinds: [MediaKind] {
+    var seen = Set<String>()
+    var kinds: [MediaKind] = []
+    for entry in entries where !entry.isContentPlaceholder {
+      if seen.insert(entry.kind.rawValue).inserted {
+        kinds.append(entry.kind)
+      }
+    }
+    return kinds
   }
   
-  /// History items after applying the selected type filter, preserving recency order.
-  private var filteredHistoryItems: [HistoryItem] {
-    guard let selectedType else { return historyItems }
-    return historyItems.filter { $0.item.type == selectedType.rawValue }
+  /// History entries after applying the selected kind filter, preserving recency order.
+  private var filteredEntries: [HistoryEntry] {
+    guard let selectedKind else { return entries }
+    return entries.filter { $0.kind == selectedKind }
   }
   
   /// Filtered history grouped by calendar day, newest day first, recency preserved within a day.
   var groupedSections: [HistorySection] {
     let calendar = Calendar.current
     var order: [Date] = []
-    var buckets: [Date: [HistoryItem]] = [:]
+    var buckets: [Date: [HistoryEntry]] = [:]
     
-    for historyItem in filteredHistoryItems {
-      let timestamp = historyItem.lastSeen ?? historyItem.time ?? 0
+    for entry in filteredEntries where !entry.isContentPlaceholder {
+      let timestamp = entry.lastSeen?.timeIntervalSince1970 ?? 0
       let day = calendar.startOfDay(for: Date(timeIntervalSince1970: timestamp))
       if buckets[day] == nil {
         buckets[day] = []
         order.append(day)
       }
-      buckets[day]?.append(historyItem)
+      buckets[day]?.append(entry)
     }
     
     return order
@@ -89,7 +91,7 @@ class HistoryModel: ObservableObject {
       }
   }
   
-  func fetchItems() async {
+  func fetchEntries() async {
     guard authState.userState == .authorized else {
       subscribeForAuth()
       return
@@ -102,9 +104,9 @@ class HistoryModel: ObservableObject {
     defer { pagesInFlight.remove(pageKey) }
     
     do {
-      let data = try await contentService.fetchHistory(page: page)
+      let page = try await repository.history(page: page)
       guard generation == loadGeneration else { return }
-      handleData(data)
+      handle(page)
     } catch {
       guard generation == loadGeneration, !error.isCancellationError else { return }
       Logger.app.debug("fetch history error: \(error)")
@@ -112,16 +114,13 @@ class HistoryModel: ObservableObject {
     }
   }
   
-  private func handleData(_ data: HistoryData) {
-    let newItems = data.history.map { $0.item }
+  private func handle(_ page: HistoryPage) {
     if isLoadingSkeleton {
-      items = newItems
-      historyItems = data.history
+      entries = page.entries
     } else {
-      items.append(contentsOf: newItems)
-      historyItems.append(contentsOf: data.history)
+      entries.append(contentsOf: page.entries)
     }
-    pagination = data.pagination
+    pagination = page
   }
 
   /// The model is cached across sidebar switches, so every visible entry must replace stale data
@@ -136,11 +135,10 @@ class HistoryModel: ObservableObject {
     pagesInFlight.removeAll()
     isSchedulingNextPage = false
     do {
-      let data = try await contentService.fetchHistory(page: 1)
+      let page = try await repository.history(page: 1)
       guard generation == loadGeneration else { return }
-      historyItems = data.history
-      items = data.history.map(\.item)
-      pagination = data.pagination
+      entries = page.entries
+      pagination = page
       errorHandler.reset()
     } catch {
       guard generation == loadGeneration, !error.isCancellationError else { return }
@@ -149,48 +147,35 @@ class HistoryModel: ObservableObject {
     }
   }
   
-  func loadMoreContent(after item: MediaItem) {
-    guard let pagination = pagination else {
-      return
-    }
+  func loadMoreContent(after entry: HistoryEntry) {
+    guard let pagination = pagination else { return }
     
-    if items.last == item, pagination.current < pagination.total, !isSchedulingNextPage {
+    if entries.last == entry, pagination.hasMore, !isSchedulingNextPage {
       isSchedulingNextPage = true
-      Logger.app.debug("load more history after item: \(item.id)")
+      Logger.app.debug("load more history after: \(entry.contentID.description)")
       Task {
-        await fetchItems()
+        await fetchEntries()
         isSchedulingNextPage = false
       }
     }
   }
   
-  /// Removes the exact history entry when the API provides its media id; older payloads fall back
-  /// to clearing the whole title. This keeps other watched episodes from disappearing unexpectedly.
-  func removeFromHistory(_ historyItem: HistoryItem) {
-    let previousHistory = historyItems
-    let previousItems = items
-    let itemId = historyItem.item.id
-    if historyItem.media?.id != nil {
-      historyItems.removeAll { $0.uniqueID == historyItem.uniqueID }
-      if !historyItems.contains(where: { $0.item.id == itemId }) {
-        items.removeAll { $0.id == itemId }
-      }
+  /// Removes the exact history entry when the API provides its media reference; otherwise falls
+  /// back to clearing the whole title. This keeps other watched episodes from disappearing.
+  func removeFromHistory(_ historyItem: HistoryEntry) {
+    let previous = entries
+    if historyItem.mediaID != nil {
+      entries.removeAll { $0.uniqueID == historyItem.uniqueID }
     } else {
-      historyItems.removeAll { $0.item.id == itemId }
-      items.removeAll { $0.id == itemId }
-      localProgressStore.clear(id: itemId)
+      entries.removeAll { $0.contentID == historyItem.contentID }
+      localProgressStore.clear(historyItem.contentID)
     }
     Task {
       do {
-        if let mediaId = historyItem.media?.id {
-          try await actionsService.clearHistory(forMedia: mediaId)
-        } else {
-          try await actionsService.clearHistory(forItem: itemId)
-        }
+        try await repository.clear(historyItem)
         toastMessage = .info("Removed from history".localized)
       } catch {
-        historyItems = previousHistory
-        items = previousItems
+        entries = previous
         Logger.app.debug("clear history error: \(error)")
         errorHandler.setError(error)
       }
@@ -202,12 +187,11 @@ class HistoryModel: ObservableObject {
     loadGeneration &+= 1
     pagesInFlight.removeAll()
     isSchedulingNextPage = false
-    items = MediaItem.skeletonMock()
-    historyItems = []
+    entries = HistoryEntry.skeletons()
     pagination = nil
     errorHandler.reset()
     Logger.app.debug("refetch history")
-    await fetchItems()
+    await fetchEntries()
   }
   
   private func subscribeForAuth() {
@@ -220,10 +204,29 @@ class HistoryModel: ObservableObject {
   
 }
 
+// MARK: - Placeholder skeletons
+
+extension HistoryEntry {
+  /// Transient loading placeholders shown while history is in flight.
+  static func skeletons() -> [HistoryEntry] {
+    (0..<12).compactMap { index in
+      guard let contentID = ProviderID(rawValue: "ui.history.placeholder").flatMap({
+        ContentID(provider: $0, rawValue: "skeleton-\(index)")
+      }) else { return nil }
+      return HistoryEntry(
+        contentID: contentID,
+        kind: MediaKind(rawType: "movie"),
+        localizedTitle: "",
+        originalTitle: "",
+        isPlaceholder: true)
+    }
+  }
+}
+
 /// A single day's worth of history entries, used to render a grouped section.
 struct HistorySection: Identifiable {
   let day: Date
-  let items: [HistoryItem]
+  let items: [HistoryEntry]
   
   var id: Date { day }
   

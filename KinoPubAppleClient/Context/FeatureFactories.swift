@@ -151,6 +151,7 @@ struct BrowseFeatureFactory {
 struct LibraryFeatureFactory {
   let contentService: VideoContentService
   let actionsService: UserActionsService
+  let historyRepository: any HistoryRepository
   let localProgressStore: LocalWatchProgressStore
   let libraryState: LibraryViewState
   let authState: AuthState
@@ -174,8 +175,7 @@ struct LibraryFeatureFactory {
 
   @MainActor func makeHistoryModel() -> HistoryModel {
     HistoryModel(
-      itemsService: contentService,
-      actionsService: actionsService,
+      repository: historyRepository,
       localProgressStore: localProgressStore,
       authState: authState,
       errorHandler: errorHandler)

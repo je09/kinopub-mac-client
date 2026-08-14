@@ -491,3 +491,12 @@ struct MediaDetailsRepositoryStub: MediaDetailsRepository {
     throw MediaError.notFound(contentID)
   }
 }
+
+/// Empty history repository for SwiftUI previews.
+struct HistoryRepositoryStub: HistoryRepository {
+  func history(page: Int?) async throws -> HistoryPage {
+    HistoryPage(entries: [], total: 0, current: 0, perPage: 0)
+  }
+
+  func clear(_ entry: HistoryEntry) async throws {}
+}
