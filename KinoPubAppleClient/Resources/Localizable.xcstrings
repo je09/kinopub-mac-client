@@ -5693,23 +5693,6 @@
         }
       }
     },
-    "Community fork maintained by je09. Not affiliated with kino.pub." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Community fork maintained by je09. Not affiliated with kino.pub."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Форк сообщества, поддерживаемый je09. Не связан с kino.pub."
-          }
-        }
-      }
-    },
     "Compact" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6035,6 +6018,40 @@
     },
     "Copy" : {
 
+    },
+    "Credits" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credits"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Авторы"
+          }
+        }
+      }
+    },
+    "Current maintainer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current maintainer"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Текущий мейнтейнер"
+          }
+        }
+      }
     },
     "Couldn't load comments" : {
       "extractionState" : "stale",
@@ -7751,6 +7768,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Qurilma sozlamalari"
+          }
+        }
+      }
+    },
+    "Developer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Developer"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разработчик"
           }
         }
       }
@@ -18962,6 +18996,23 @@
         }
       }
     },
+    "Not affiliated with kino.pub." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not affiliated with kino.pub."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не связан с kino.pub."
+          }
+        }
+      }
+    },
     "Nothing found" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -19848,6 +19899,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Original"
+          }
+        }
+      }
+    },
+    "Original author" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original author"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автор оригинала"
           }
         }
       }

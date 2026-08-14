@@ -204,6 +204,25 @@ struct SettingsView: View {
       }
 
       Section {
+        creditRow(
+          role: "Original author".localized,
+          name: "Kirill Kunst (leoru)",
+          url: "https://github.com/leoru/kinopub-apple-client")
+        creditRow(
+          role: "Developer".localized,
+          name: "Dungeon Master",
+          url: "https://github.com/dungeon-master-xx/kinopub-apple-client")
+        creditRow(
+          role: "Current maintainer".localized,
+          name: "je09",
+          url: "https://github.com/je09/kinopub-mac-client")
+      } header: {
+        Text("Credits".localized)
+      } footer: {
+        Text("Not affiliated with kino.pub.".localized)
+      }
+
+      Section {
         linkRow(
           "Source Code", systemImage: "chevron.left.forwardslash.chevron.right",
           url: "https://github.com/je09/kinopub-mac-client")
@@ -213,8 +232,6 @@ struct SettingsView: View {
         linkRow(
           "Install Guide & FAQ", systemImage: "book",
           url: "https://github.com/je09/kinopub-mac-client/wiki")
-      } footer: {
-        Text("Community fork maintained by je09. Not affiliated with kino.pub.".localized)
       }
     }
     .formStyle(.grouped)
@@ -223,6 +240,17 @@ struct SettingsView: View {
   private var appVersionDescription: String {
     let base = "\(Bundle.main.appVersionLong) (\(Bundle.main.appBuild))"
     return Bundle.main.gitRevision.map { "\(base) · \($0)" } ?? base
+  }
+
+  @ViewBuilder
+  private func creditRow(role: String, name: String, url: String) -> some View {
+    if let url = URL(string: url) {
+      Link(destination: url) {
+        LabeledContent(role) {
+          Label(name, systemImage: "person.circle")
+        }
+      }
+    }
   }
 
   @ViewBuilder
