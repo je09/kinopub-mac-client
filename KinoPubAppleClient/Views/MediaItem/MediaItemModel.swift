@@ -237,6 +237,40 @@ class MediaItemModel: ObservableObject {
     MediaHeroDisplay(details: details ?? MediaDisplayFallbacks.details(from: mediaItem))
   }
 
+  // MARK: - Description display (DTO-free section input)
+
+  func mediaDescriptionDisplay(
+    usesSidebar: Bool,
+    openSection: @escaping (MediaItemsFilter) -> Void
+  ) -> MediaDescriptionDisplay {
+    let genreFacets = mediaItem.genres.enumerated().compactMap {
+      (index: Int, genre) -> MediaDescriptionDisplay.Facet? in
+      let title = genre.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      guard !title.isEmpty else { return nil }
+      let action: (() -> Void)?
+      if usesSidebar {
+        let filter = self.genreFilter(id: genre.id)
+        action = { openSection(filter) }
+      } else {
+        action = nil
+      }
+      return MediaDescriptionDisplay.Facet(
+        id: index,
+        title: title,
+        route: usesSidebar ? nil : genreRoute(id: genre.id, title: title),
+        action: action)
+    }
+    return MediaDescriptionDisplay(
+      plot: mediaItem.plot,
+      genres: genreFacets)
+  }
+
+  /// Route to the trailer player, or nil when the item has no trailer.
+  func trailerRoute() -> (any Hashable)? {
+    guard let value = mediaItem.trailer?.url, !value.isEmpty else { return nil }
+    return linkProvider.trailerPlayer(for: mediaItem)
+  }
+
   func setPreferredThreeDMode(_ mode: ThreeDMode) {
     preferredThreeDMode = mode
     preferences.setThreeDMode(mode)

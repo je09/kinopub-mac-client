@@ -45,6 +45,14 @@ struct MediaItemView: View {
   
   private var mediaItem: MediaItem { itemModel.mediaItem }
   private var isSkeleton: Bool { !itemModel.itemLoaded }
+
+  /// Deep-links a filtered catalog into the sidebar Library category (shared by facet sections).
+  private var openCategorySection: (MediaItemsFilter) -> Void {
+    { filter in
+      navigationState.pendingCategoryFilter = filter
+      navigationState.sidebarSelection = .category(filter.contentType)
+    }
+  }
   
   /// The macOS sidebar lets facets deep-link into a catalog section.
   private var usesSidebarSections: Bool {
@@ -75,36 +83,8 @@ struct MediaItemView: View {
   var body: some View {
     ScrollView(.vertical) {
       VStack(alignment: .leading, spacing: 16) {
-        MediaHeroSection(
-          model: itemModel,
-          plotExpanded: $plotExpanded,
-          showCastCrew: $showCastCrew,
-          showCreateFolder: $showCreateFolder,
-          newFolderName: $newFolderName,
-          usesSidebar: usesSidebarSections,
-          videoMuted: $heroVideoMuted)
-          .background {
-            GeometryReader { proxy in
-              Color.clear.legacyWindowHeroOffset(
-                proxy.frame(in: .named("media-hero-scroll")).minY)
-            }
-          }
-        MediaEpisodesSection(model: itemModel)
-        MediaTrailersSection(model: itemModel)
-        MediaStillsSection(extras: itemModel.extras, itemLoaded: itemModel.itemLoaded, stillSelection: $stillSelection)
-        MediaDescriptionSection(model: itemModel, usesSidebar: usesSidebarSections)
-        MediaFactsSection(extras: itemModel.extras, itemLoaded: itemModel.itemLoaded, showFacts: $showFacts)
-        MediaReviewsSection(extras: itemModel.extras, itemLoaded: itemModel.itemLoaded, showReviews: $showReviews)
-        MediaRelatedSection(model: itemModel)
-        MediaPeopleShelvesSection(model: itemModel)
-        MediaMetadataSection(
-          display: itemModel.metadataDisplay(
-            usesSidebar: usesSidebarSections,
-            openSection: { filter in
-              navigationState.pendingCategoryFilter = filter
-              navigationState.sidebarSelection = .category(filter.contentType)
-            }))
-        MediaCommentsSection(showComments: $showComments, isSkeleton: isSkeleton)
+        hero
+        detailSections
       }
       .padding(.bottom, 32)
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -198,18 +178,67 @@ struct MediaItemView: View {
     .handleError(state: $errorHandler.state)
   }
 
-  private func updateHeroOffset(_ minY: CGFloat) {
-    let visible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
-    if usesNativeBackgroundExtension {
-      guard visible != heroIsVisible else { return }
-      setHeroVisibility(visible)
-      return
-    }
-    guard minY != windowHeroScrollBinding?.wrappedValue || visible != heroIsVisible else { return }
-    Task { @MainActor in
-      await Task.yield()
-      windowHeroScrollBinding?.wrappedValue = minY
-      setHeroVisibility(visible)
+  @ViewBuilder
+  private var hero: some View {
+    MediaHeroSection(
+      model: itemModel,
+      plotExpanded: $plotExpanded,
+      showCastCrew: $showCastCrew,
+      showCreateFolder: $showCreateFolder,
+      newFolderName: $newFolderName,
+      usesSidebar: usesSidebarSections,
+      videoMuted: $heroVideoMuted)
+      .background {
+        GeometryReader { proxy in
+          Color.clear.legacyWindowHeroOffset(
+            proxy.frame(in: .named("media-hero-scroll")).minY)
+        }
+      }
+  }
+
+  @ViewBuilder
+  private var detailSections: some View {
+    MediaEpisodesSection(model: itemModel)
+    MediaTrailersSection(model: itemModel)
+    MediaStillsSection(
+      extras: itemModel.extras,
+      itemLoaded: itemModel.itemLoaded,
+      stillSelection: $stillSelection)
+    MediaDescriptionSection(
+      display: itemModel.mediaDescriptionDisplay(
+        usesSidebar: usesSidebarSections,
+        openSection: openCategorySection))
+    MediaFactsSection(
+      extras: itemModel.extras,
+      itemLoaded: itemModel.itemLoaded,
+      showFacts: $showFacts)
+    MediaReviewsSection(
+      extras: itemModel.extras,
+      itemLoaded: itemModel.itemLoaded,
+      showReviews: $showReviews)
+    MediaRelatedSection(model: itemModel)
+    MediaPeopleShelvesSection(model: itemModel)
+    MediaMetadataSection(
+      display: itemModel.metadataDisplay(
+        usesSidebar: usesSidebarSections,
+        openSection: openCategorySection))
+    MediaCommentsSection(showComments: $showComments, isSkeleton: isSkeleton)
+  }
+
+  private var updateHeroOffset: (CGFloat) -> Void {
+    { minY in
+      let visible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
+      if usesNativeBackgroundExtension {
+        guard visible != heroIsVisible else { return }
+        setHeroVisibility(visible)
+        return
+      }
+      guard minY != windowHeroScrollBinding?.wrappedValue || visible != heroIsVisible else { return }
+      Task { @MainActor in
+        await Task.yield()
+        windowHeroScrollBinding?.wrappedValue = minY
+        setHeroVisibility(visible)
+      }
     }
   }
 

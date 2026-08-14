@@ -95,6 +95,9 @@
 		AB100000000000000000001C /* MediaMetadataDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB100000000000000000001B /* MediaMetadataDisplay.swift */; };
 		AB100000000000000000001E /* MediaHeroDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB100000000000000000001D /* MediaHeroDisplay.swift */; };
 		AB1000000000000000000020 /* MediaDisplayFallbacks.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB100000000000000000001F /* MediaDisplayFallbacks.swift */; };
+		AB1000000000000000000022 /* MediaDescriptionDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000021 /* MediaDescriptionDisplay.swift */; };
+		AB1000000000000000000024 /* MediaTrailersSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000023 /* MediaTrailersSection.swift */; };
+		AB1000000000000000000026 /* MediaDescriptionSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000025 /* MediaDescriptionSection.swift */; };
 		AB1000000000000000000005 /* MediaCardStatusBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000006 /* MediaCardStatusBadge.swift */; };
 		AB1000000000000000000007 /* DeviceCapabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000008 /* DeviceCapabilities.swift */; };
 		AB1000000000000000000009 /* DevicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB100000000000000000000A /* DevicesView.swift */; };
@@ -257,6 +260,9 @@
 		AB100000000000000000001B /* MediaMetadataDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaMetadataDisplay.swift; path = KinoPubAppleClient/Views/MediaItem/MediaMetadataDisplay.swift; sourceTree = SOURCE_ROOT; };
 		AB100000000000000000001D /* MediaHeroDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaHeroDisplay.swift; path = KinoPubAppleClient/Views/MediaItem/MediaHeroDisplay.swift; sourceTree = SOURCE_ROOT; };
 		AB100000000000000000001F /* MediaDisplayFallbacks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDisplayFallbacks.swift; path = KinoPubAppleClient/Services/MediaDisplayFallbacks.swift; sourceTree = SOURCE_ROOT; };
+		AB1000000000000000000021 /* MediaDescriptionDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDescriptionDisplay.swift; path = KinoPubAppleClient/Views/MediaItem/MediaDescriptionDisplay.swift; sourceTree = SOURCE_ROOT; };
+		AB1000000000000000000023 /* MediaTrailersSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaTrailersSection.swift; path = KinoPubAppleClient/Views/MediaItem/Sections/MediaTrailersSection.swift; sourceTree = SOURCE_ROOT; };
+		AB1000000000000000000025 /* MediaDescriptionSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDescriptionSection.swift; path = KinoPubAppleClient/Views/MediaItem/Sections/MediaDescriptionSection.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000006 /* MediaCardStatusBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaCardStatusBadge.swift; path = KinoPubAppleClient/Views/Components/MediaCardStatusBadge.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000008 /* DeviceCapabilities.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DeviceCapabilities.swift; sourceTree = "<group>"; };
 		AB100000000000000000000A /* DevicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DevicesView.swift; path = KinoPubAppleClient/Views/Profile/Device/DevicesView.swift; sourceTree = SOURCE_ROOT; };
@@ -474,6 +480,9 @@
 				AB100000000000000000001B /* MediaMetadataDisplay.swift */,
 				AB100000000000000000001D /* MediaHeroDisplay.swift */,
 				AB100000000000000000001F /* MediaDisplayFallbacks.swift */,
+				AB1000000000000000000021 /* MediaDescriptionDisplay.swift */,
+				AB1000000000000000000023 /* MediaTrailersSection.swift */,
+				AB1000000000000000000025 /* MediaDescriptionSection.swift */,
 				AB1000000000000000000006 /* MediaCardStatusBadge.swift */,
 				F02162D92FD24B56A6991CD2 /* SportModel.swift */,
 				9D0D55F0BBD71AFB2B0C1DAD /* ChannelEPGRow.swift */,
@@ -1217,6 +1226,9 @@
 				AB100000000000000000001C /* MediaMetadataDisplay.swift in Sources */,
 				AB100000000000000000001E /* MediaHeroDisplay.swift in Sources */,
 				AB1000000000000000000020 /* MediaDisplayFallbacks.swift in Sources */,
+				AB1000000000000000000022 /* MediaDescriptionDisplay.swift in Sources */,
+				AB1000000000000000000024 /* MediaTrailersSection.swift in Sources */,
+				AB1000000000000000000026 /* MediaDescriptionSection.swift in Sources */,
 				AB1000000000000000000005 /* MediaCardStatusBadge.swift in Sources */,
 				9322A36C27DD40CEA6FEB4C7 /* SportModel.swift in Sources */,
 				2CB504188B70457195E95F4C /* HomeView.swift in Sources */,

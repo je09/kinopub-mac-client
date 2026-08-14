@@ -36,3 +36,35 @@ final class MediaMetadataDisplayTests: XCTestCase {
     XCTAssertNil(display.countries.first?.action)
   }
 }
+
+@MainActor
+final class MediaDescriptionDisplayTests: XCTestCase {
+  private func makeModel() -> MediaItemModel {
+    AppDependencies.preview().featureFactories.media.makeMediaItemModel(id: MediaItem.mock().id)
+  }
+
+  func testBuildsPlotAndGenreFacets() {
+    let model = makeModel()
+    let display = model.mediaDescriptionDisplay(usesSidebar: false) { _ in }
+
+    XCTAssertFalse(display.plot.isEmpty)
+    XCTAssertEqual(display.genres.count, 4)  // mock genres: Comedy/Action/Fantastic/Adventure
+    XCTAssertNotNil(display.genres.first?.route)
+    XCTAssertNil(display.genres.first?.action)
+  }
+
+  func testSidebarGenresUseActionsInsteadOfRoutes() {
+    let model = makeModel()
+    let display = model.mediaDescriptionDisplay(usesSidebar: true) { _ in }
+
+    XCTAssertNil(display.genres.first?.route)
+    XCTAssertNotNil(display.genres.first?.action)
+  }
+
+  func testTrailerRouteFollowsTrailerPresence() {
+    let model = makeModel()
+    // Mock has no trailer.
+    XCTAssertNil(model.trailerRoute())
+    XCTAssertNil(model.heroDisplay.trailerURL)
+  }
+}
