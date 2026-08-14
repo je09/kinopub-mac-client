@@ -85,7 +85,7 @@
 		AB100000000000000000000E /* LibraryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB100000000000000000000D /* LibraryRepository.swift */; };
 		AB1000000000000000000010 /* LibraryViewState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB100000000000000000000F /* LibraryViewState.swift */; };
 		AB1000000000000000000012 /* LibraryViewState+KinoPubCompatibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000011 /* LibraryViewState+KinoPubCompatibility.swift */; };
-		AB1000000000000000000014 /* BookmarkFolderMembershipProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000013 /* BookmarkFolderMembershipProvider.swift */; };
+		AB1000000000000000000014 /* KinoPubLibraryAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000013 /* KinoPubLibraryAdapter.swift */; };
 		AB1000000000000000000016 /* LegacyMediaIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000015 /* LegacyMediaIdentity.swift */; };
 		AB1000000000000000000005 /* MediaCardStatusBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000006 /* MediaCardStatusBadge.swift */; };
 		AB1000000000000000000007 /* DeviceCapabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000008 /* DeviceCapabilities.swift */; };
@@ -240,7 +240,7 @@
 		AB100000000000000000000D /* LibraryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LibraryRepository.swift; path = KinoPubAppleClient/Services/Library/LibraryRepository.swift; sourceTree = SOURCE_ROOT; };
 		AB100000000000000000000F /* LibraryViewState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LibraryViewState.swift; path = KinoPubAppleClient/Services/Library/LibraryViewState.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000011 /* LibraryViewState+KinoPubCompatibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LibraryViewState+KinoPubCompatibility.swift"; path = "KinoPubAppleClient/Services/Library/LibraryViewState+KinoPubCompatibility.swift"; sourceTree = SOURCE_ROOT; };
-		AB1000000000000000000013 /* BookmarkFolderMembershipProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BookmarkFolderMembershipProvider.swift; path = KinoPubAppleClient/Services/Library/BookmarkFolderMembershipProvider.swift; sourceTree = SOURCE_ROOT; };
+		AB1000000000000000000013 /* KinoPubLibraryAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinoPubLibraryAdapter.swift; path = KinoPubAppleClient/Services/Library/KinoPubLibraryAdapter.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000015 /* LegacyMediaIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LegacyMediaIdentity.swift; path = KinoPubAppleClient/Services/Identity/LegacyMediaIdentity.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000006 /* MediaCardStatusBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaCardStatusBadge.swift; path = KinoPubAppleClient/Views/Components/MediaCardStatusBadge.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000008 /* DeviceCapabilities.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DeviceCapabilities.swift; sourceTree = "<group>"; };
@@ -453,7 +453,7 @@
 				AB100000000000000000000D /* LibraryRepository.swift */,
 				AB100000000000000000000F /* LibraryViewState.swift */,
 				AB1000000000000000000011 /* LibraryViewState+KinoPubCompatibility.swift */,
-				AB1000000000000000000013 /* BookmarkFolderMembershipProvider.swift */,
+				AB1000000000000000000013 /* KinoPubLibraryAdapter.swift */,
 				AB1000000000000000000015 /* LegacyMediaIdentity.swift */,
 				AB1000000000000000000006 /* MediaCardStatusBadge.swift */,
 				F02162D92FD24B56A6991CD2 /* SportModel.swift */,
@@ -1186,7 +1186,7 @@
 				AB100000000000000000000E /* LibraryRepository.swift in Sources */,
 				AB1000000000000000000010 /* LibraryViewState.swift in Sources */,
 				AB1000000000000000000012 /* LibraryViewState+KinoPubCompatibility.swift in Sources */,
-				AB1000000000000000000014 /* BookmarkFolderMembershipProvider.swift in Sources */,
+				AB1000000000000000000014 /* KinoPubLibraryAdapter.swift in Sources */,
 				AB1000000000000000000016 /* LegacyMediaIdentity.swift in Sources */,
 				AB1000000000000000000005 /* MediaCardStatusBadge.swift in Sources */,
 				9322A36C27DD40CEA6FEB4C7 /* SportModel.swift in Sources */,

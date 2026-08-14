@@ -100,11 +100,13 @@ struct AppDependencies {
 
     let localProgressStore = LocalWatchProgressStore(
       fileURL: documents.appendingPathComponent("local_watch_progress.json"))
+    let libraryAdapter = KinoPubLibraryAdapter(actionsService: actionsService)
     let libraryRepository = LibraryRepository(
-      actionsService: actionsService,
+      synchronizer: libraryAdapter,
       persistenceFileURL: documents.appendingPathComponent("media_library.json"))
     let libraryState = LibraryViewState(
       repository: libraryRepository,
+      folderSession: libraryAdapter,
       downloadManager: downloadManager,
       downloadedFilesDatabase: downloadedFilesDatabase,
       fileMetadata: fileMetadata)
@@ -247,11 +249,13 @@ struct AppDependencies {
     let userService = UserServiceMock()
     let authService = AuthorizationServiceMock()
     let localProgressStore = LocalWatchProgressStore(inMemoryWith: clock.now)
+    let libraryAdapter = KinoPubLibraryAdapter(actionsService: actionsService)
     let libraryRepository = LibraryRepository(
-      actionsService: actionsService,
+      synchronizer: libraryAdapter,
       persistenceFileURL: nil)
     let libraryState = LibraryViewState(
       repository: libraryRepository,
+      folderSession: libraryAdapter,
       downloadManager: downloadManager,
       downloadedFilesDatabase: downloadedFilesDatabase,
       fileMetadata: fileMetadata)

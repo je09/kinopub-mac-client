@@ -3,17 +3,15 @@
 //  KinoPubAppleClient
 //
 //  Authoritative owner of the user's "library" state (bookmark-folder membership, watchlist,
-//  watched overrides, audio/subtitle preferences, remembered votes) plus the bookmark-folder
-//  session cache. Every mutation — optimistic apply, remote send, rollback — goes through one
-//  typed command journal here, so no feature ever calls the bookmark/watch mutation endpoints
-//  directly and every screen observes the same state.
+//  watched overrides, audio/subtitle preferences, remembered votes). Every mutation — optimistic
+//  apply, synchronization, rollback — goes through one typed command journal here, so every screen
+//  observes the same state.
 //
 //  Responsibilities split from the old `MediaLibraryStore`:
-//   • LibraryRepository (this actor): authoritative state, persistence, remote synchronization,
-//     optimistic command journal, account partitioning.
-//   • LibraryViewState (@MainActor, observable): the UI projection/snapshot that screens read
-//     and send intents to. Download status and watch progress remain separate sources that the
-//     view state aggregates (façade), exactly as before.
+//   • LibraryRepository (this actor): authoritative local state, persistence, optimistic command
+//     journal, and account partitioning. Remote behavior is injected as `LibrarySynchronizing`.
+//   • LibraryViewState (@MainActor, observable): the UI projection plus bookmark-folder session,
+//     download, and watch-progress façades.
 //
 //  Design notes:
 //   • Commands carry an explicit target state; the repository snapshots the previous value itself
@@ -31,7 +29,6 @@
 
 import Foundation
 import OSLog
-@preconcurrency import KinoPubBackend
 import KinoPubDomain
 
 nonisolated private let libraryLog = Logger(subsystem: "app.kinopub.client", category: "library")
@@ -49,7 +46,6 @@ nonisolated struct LibrarySnapshot: Sendable {
   var audioPreferences: [ContentID: LibraryRepository.AudioPreference]
   var subtitlePreferences: [ContentID: LibraryRepository.SubtitlePreference]
   var userVotes: [ContentID: Bool]
-  var bookmarkFolders: [Bookmark]
 }
 
 // MARK: - Commands
@@ -84,13 +80,9 @@ nonisolated struct LibraryCommand: Identifiable, Sendable {
 
   enum Outcome: Sendable {
     case committed
-    case voteCommitted(VoteData)
+    case voteCommitted(ContentVoteResult)
     case failed(Error)
     case cancelled
-  }
-
-  enum SyncError: Error {
-    case unsupportedContentID(ContentID)
   }
 
   let id: UUID
@@ -112,7 +104,7 @@ nonisolated struct LibraryCommand: Identifiable, Sendable {
 
 // MARK: - Repository
 
-actor LibraryRepository {
+actor LibraryRepository: LibraryReading, LibraryMutating {
 
   /// Remembered audio-track selection, captured from the AVPlayer's own media-selection option.
   struct AudioPreference: Codable, Equatable, Sendable {
@@ -196,9 +188,6 @@ actor LibraryRepository {
   private var audioPreferences: [ContentID: AudioPreference] = [:]
   private var subtitlePreferences: [ContentID: SubtitlePreference] = [:]
   private var userVotes: [ContentID: Bool] = [:]
-  private var bookmarkFolders: [Bookmark] = []
-  private var bookmarkFoldersLoaded = false
-  private var bookmarkFoldersLoading = false
 
   /// Journal: serialized per (account generation, itemId, kind). A generation boundary prevents
   /// an old account's late completion from changing or persisting the newly active account.
@@ -209,14 +198,17 @@ actor LibraryRepository {
 
   // MARK: - Dependencies
 
-  private let actionsService: UserActionsService
+  private let synchronizer: any LibrarySynchronizing
   /// Base persistence URL; per-account partitions derive sibling filenames from it.
   private let baseFileURL: URL?
   private var activeAccount: String?
   private var onSnapshot: (@MainActor (LibrarySnapshot) -> Void)?
 
-  init(actionsService: UserActionsService, persistenceFileURL: URL?) {
-    self.actionsService = actionsService
+  init(
+    synchronizer: any LibrarySynchronizing,
+    persistenceFileURL: URL?
+  ) {
+    self.synchronizer = synchronizer
     self.baseFileURL = persistenceFileURL
   }
 
@@ -244,8 +236,7 @@ actor LibraryRepository {
       episodeWatched: episodeWatchedOverride,
       audioPreferences: audioPreferences,
       subtitlePreferences: subtitlePreferences,
-      userVotes: userVotes,
-      bookmarkFolders: bookmarkFolders)
+      userVotes: userVotes)
     guard let onSnapshot else { return }
     Task { @MainActor in
       onSnapshot(snapshot)
@@ -320,9 +311,6 @@ actor LibraryRepository {
     audioPreferences = [:]
     subtitlePreferences = [:]
     userVotes = [:]
-    bookmarkFolders = []
-    bookmarkFoldersLoaded = false
-    bookmarkFoldersLoading = false
   }
 
   private var fileURL: URL? {
@@ -379,6 +367,61 @@ actor LibraryRepository {
 
   func userVote(itemId: ContentID) -> Bool? {
     userVotes[itemId]
+  }
+
+  // MARK: - Provider-neutral Domain capabilities
+
+  func state(for contentID: ContentID) -> LibraryItemState {
+    let folderIDs = Set((records[contentID]?.bookmarkFolderIds ?? []).compactMap {
+      BookmarkFolderID(provider: contentID.provider, integerValue: $0)
+    })
+    return LibraryItemState(
+      contentID: contentID,
+      bookmarkFolderIDs: folderIDs,
+      inWatchlist: records[contentID]?.inWatchlist,
+      watched: movieWatchedOverride[contentID])
+  }
+
+  func apply(_ mutation: LibraryMutation, to contentID: ContentID) async throws {
+    let kind: LibraryCommand.Kind
+    let target: LibraryCommand.Target
+    switch mutation {
+    case .bookmark(let folderID, let isOn):
+      guard folderID.provider == contentID.provider, let numericID = folderID.integerValue else {
+        throw MutationMappingError.invalidFolderID(folderID.integerValue ?? 0)
+      }
+      kind = .bookmark(folderId: numericID)
+      target = .bookmark(isOn)
+    case .watchlist(let isOn):
+      kind = .watchlist
+      target = .watchlist(isOn)
+    case .movieWatched(let isWatched):
+      kind = .watched(.movie)
+      target = .watched(isWatched)
+    case .episodeWatched(let locator, let isWatched):
+      guard locator.id.provider == contentID.provider,
+            let video = locator.providerAssetID.flatMap(Int.init),
+            let season = locator.seasonNumber
+      else { throw MutationMappingError.invalidEpisode(locator) }
+      kind = .watched(.episode(video: video, season: season, episodeId: locator.id))
+      target = .watched(isWatched)
+    case .vote(let isPositive):
+      kind = .vote
+      target = .vote(isPositive)
+    }
+
+    switch await submit(LibraryCommand(
+      itemId: contentID,
+      kind: kind,
+      target: target,
+      before: nil)) {
+    case .committed, .voteCommitted:
+      return
+    case .failed(let error):
+      throw error
+    case .cancelled:
+      throw CancellationError()
+    }
   }
 
   // MARK: - Remote synchronization (authoritative seeds/reconciliation)
@@ -487,48 +530,15 @@ actor LibraryRepository {
     }
   }
 
-  // MARK: - Bookmark folders (session cache)
-
-  func loadBookmarkFoldersIfNeeded() async {
-    guard !bookmarkFoldersLoaded, !bookmarkFoldersLoading else { return }
-    await reloadBookmarkFolders()
-  }
-
-  /// Drop a folder from the cached list after it's deleted on its detail screen, so the Bookmarks
-  /// list (which observes this) removes it without a full refetch. Also clears item→folder records.
-  private func removeCachedBookmarkFolder(id: Int) {
+  /// Clear local membership after a folder adapter confirms deletion.
+  func removeBookmarkFolderMembership(id: Int) {
     ensureLoaded()
-    bookmarkFolders.removeAll { $0.id == id }
     for (itemId, var record) in records where record.bookmarkFolderIds.contains(id) {
       record.bookmarkFolderIds.removeAll { $0 == id }
       records[itemId] = record
     }
     persist()
     emitSnapshot()
-  }
-
-  func reloadBookmarkFolders() async {
-    guard !bookmarkFoldersLoading else { return }
-    bookmarkFoldersLoading = true
-    defer { bookmarkFoldersLoading = false }
-    do {
-      bookmarkFolders = try await actionsService.fetchBookmarks()
-      bookmarkFoldersLoaded = true
-      emitSnapshot()
-    } catch {
-      // Leave any previously cached folders in place; callers surface their own errors if needed.
-    }
-  }
-
-  func createBookmarkFolder(title: String) async throws -> Int {
-    let folderId = try await actionsService.createBookmarkFolder(title: title)
-    await reloadBookmarkFolders()
-    return folderId
-  }
-
-  func removeBookmarkFolder(id: Int) async throws {
-    try await actionsService.removeBookmarkFolder(id: id)
-    removeCachedBookmarkFolder(id: id)
   }
 
   // MARK: - Commands (the one mutation path)
@@ -661,36 +671,52 @@ actor LibraryRepository {
     guard let pipeline = pipelines[key], pipeline.inFlight == nil, !pipeline.queue.isEmpty else { return }
     let command = pipeline.queue.removeFirst()
     pipeline.inFlight = command
-    let service = actionsService
+    let synchronizer = synchronizer
     pipeline.task = Task {
-      let outcome = await Self.execute(command, service: service)
+      let outcome = await Self.execute(command, synchronizer: synchronizer)
       self.complete(command, key: key, outcome: outcome)
     }
   }
 
-  private nonisolated static func execute(_ command: LibraryCommand, service: UserActionsService) async -> LibraryCommand.Outcome {
-    guard command.itemId.provider == .kinoPub,
-          let numericItemID = command.itemId.integerValue
-    else { return .failed(LibraryCommand.SyncError.unsupportedContentID(command.itemId)) }
+  private enum MutationMappingError: Error {
+    case invalidFolderID(Int)
+    case invalidEpisode(LibraryEpisodeLocator)
+  }
+
+  private nonisolated static func execute(
+    _ command: LibraryCommand,
+    synchronizer: any LibrarySynchronizing
+  ) async -> LibraryCommand.Outcome {
     do {
+      let mutation: LibraryMutation
       switch command.kind {
       case .bookmark(let folderId):
-        try await service.setBookmark(
-          itemId: numericItemID,
-          folderId: folderId,
+        guard let qualifiedFolderID = BookmarkFolderID(
+          provider: command.itemId.provider,
+          integerValue: folderId)
+        else { throw MutationMappingError.invalidFolderID(folderId) }
+        mutation = .bookmark(
+          folderID: qualifiedFolderID,
           isOn: command.target.boolValue)
-        return .committed
       case .watchlist:
-        try await service.toggleWatchlist(id: numericItemID)
-        return .committed
+        mutation = .watchlist(isOn: command.target.boolValue)
       case .watched(.movie):
-        try await service.toggleWatching(id: numericItemID, video: nil, season: nil)
-        return .committed
-      case .watched(.episode(let video, let season, _)):
-        try await service.toggleWatching(id: numericItemID, video: video, season: season)
-        return .committed
+        mutation = .movieWatched(isWatched: command.target.boolValue)
+      case .watched(.episode(let video, let season, let episodeId)):
+        mutation = .episodeWatched(
+          locator: LibraryEpisodeLocator(
+            id: episodeId,
+            seasonNumber: season,
+            providerAssetID: String(video)),
+          isWatched: command.target.boolValue)
       case .vote:
-        let result = try await service.vote(id: numericItemID, like: command.target.boolValue ? 1 : 0)
+        mutation = .vote(isPositive: command.target.boolValue)
+      }
+
+      switch try await synchronizer.synchronize(mutation, for: command.itemId) {
+      case .committed:
+        return .committed
+      case .voteCommitted(let result):
         return .voteCommitted(result)
       }
     } catch is CancellationError {

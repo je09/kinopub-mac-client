@@ -184,7 +184,7 @@ struct LibraryFeatureFactory {
   @MainActor func makeBookmarkActionModel(item: MediaSummary) -> BookmarkActionModel {
     BookmarkActionModel(
       item: item,
-      membershipProvider: KinoPubBookmarkFolderMembershipProvider(actionsService: actionsService),
+      membershipProvider: KinoPubLibraryAdapter(actionsService: actionsService),
       libraryState: libraryState,
       errorHandler: errorHandler)
   }

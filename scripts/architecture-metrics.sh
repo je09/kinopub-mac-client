@@ -41,6 +41,7 @@ collections_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppC
 view_provider_branch_violations="$(count_matches '\.(kinoPub|anime365)' KinoPubAppleClient/Views -g '*.swift')"
 concrete_service_transport_dependencies="$(count_matches '(apiClient: APIClient|APIClient[),])' KinoPubAppleClient/Services -g '*ServiceImpl.swift')"
 library_mutation_bypasses="$(count_matches '(actionsService|userActionsService)\.(toggleBookmark|toggleWatchlist|toggleWatching|createBookmarkFolder|removeBookmarkFolder|vote)\(' KinoPubAppleClient/Views KinoPubAppleClient/States -g '*.swift')"
+library_repository_transport_violations="$(count_matches '(KinoPubBackend|UserActionsService|actionsService)' KinoPubAppleClient/Services/Library/LibraryRepository.swift)"
 service_locator_violations="$(count_matches '(@Environment\(\\\.dependencies\)|AppContext\.shared|SectionVisibilityStore\.shared)' KinoPubAppleClient -g '*.swift')"
 feature_ambient_dependency_violations="$(count_matches '(UserDefaults\.standard|FileManager\.default|NSWorkspace\.shared|NSPasteboard\.general|MPRemoteCommandCenter\.shared|URLSession\.shared|NotificationCenter\.default|ImageCache\.shared|KinopoiskExtrasService\(\))' KinoPubAppleClient/Views -g '*Model.swift' -g '*Catalog.swift' -g '*Store.swift' -g 'PlayerManager.swift')"
 view_platform_dependency_violations="$(count_matches '(UserDefaults\.standard|FileManager\.default|NSWorkspace\.shared|NSPasteboard\.general|MPRemoteCommandCenter\.shared|URLSession\.shared|NotificationCenter\.default|ImageCache\.shared)' KinoPubAppleClient/Views -g '*.swift')"
@@ -78,6 +79,7 @@ cat <<REPORT
 | Provider branches in Presentation (blocking) | $view_provider_branch_violations |
 | Service implementations tied to concrete APIClient (blocking) | $concrete_service_transport_dependencies |
 | Direct library mutation bypasses (blocking) | $library_mutation_bypasses |
+| Library repository transport dependencies (blocking) | $library_repository_transport_violations |
 | Service-locator/environment-bag violations (blocking) | $service_locator_violations |
 | Ambient feature-model dependencies (blocking) | $feature_ambient_dependency_violations |
 | Ambient view platform dependencies (blocking) | $view_platform_dependency_violations |
@@ -147,6 +149,11 @@ fi
 
 if [[ "$library_mutation_bypasses" != "0" ]]; then
   echo "Features must route bookmark/watch/watchlist/vote mutations through LibraryViewState" >&2
+  exit 1
+fi
+
+if [[ "$library_repository_transport_violations" != "0" ]]; then
+  echo "LibraryRepository must synchronize through Domain capabilities, not provider transport" >&2
   exit 1
 fi
 

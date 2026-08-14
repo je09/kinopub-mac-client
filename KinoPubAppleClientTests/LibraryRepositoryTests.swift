@@ -25,9 +25,13 @@ final class LibraryRepositoryTests: XCTestCase {
   ) -> (repository: LibraryRepository, viewState: LibraryViewState) {
     let manager = DownloadManager<DownloadMeta>(
       fileSaver: InMemoryFileSaver(), database: DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: []))
-    let repository = LibraryRepository(actionsService: actionsService, persistenceFileURL: fileURL)
+    let adapter = KinoPubLibraryAdapter(actionsService: actionsService)
+    let repository = LibraryRepository(
+      synchronizer: adapter,
+      persistenceFileURL: fileURL)
     let viewState = LibraryViewState(
       repository: repository,
+      folderSession: adapter,
       downloadManager: manager,
       downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: []),
       fileMetadata: InMemoryFileMetadataReader())
@@ -306,15 +310,34 @@ final class LibraryRepositoryTests: XCTestCase {
     XCTAssertEqual(serverState, true)
   }
 
+  func testDomainLibraryCapabilitiesReadAndMutateState() async throws {
+    let service = ScriptedUserActionsService()
+    let (repository, _) = makeState(actionsService: service)
+    let contentID = try XCTUnwrap(ContentID(provider: .kinoPub, integerValue: 42))
+    let folderID = try XCTUnwrap(BookmarkFolderID(provider: .kinoPub, integerValue: 7))
+    await repository.seedIfAbsent(itemId: contentID, folderIds: [7], inWatchlist: false)
+
+    let initial = await repository.state(for: contentID)
+    try await repository.apply(
+      .bookmark(folderID: folderID, isOn: false),
+      to: contentID)
+
+    let final = await repository.state(for: contentID)
+    let calls = await service.calls()
+    XCTAssertEqual(initial.bookmarkFolderIDs, [folderID])
+    XCTAssertFalse(final.bookmarkFolderIDs.contains(folderID))
+    XCTAssertEqual(calls, [.bookmark(itemId: 42, folderId: 7)])
+  }
+
   func testKinoPubMembershipAdapterRejectsOtherProviders() async throws {
     let service = ScriptedUserActionsService()
-    let adapter = KinoPubBookmarkFolderMembershipProvider(actionsService: service)
+    let adapter = KinoPubLibraryAdapter(actionsService: service)
     let contentID = try XCTUnwrap(ContentID(provider: .anime365, integerValue: 42))
 
     do {
       _ = try await adapter.membership(for: contentID)
       XCTFail("Expected unsupported provider error")
-    } catch is KinoPubBookmarkFolderMembershipProvider.AdapterError {
+    } catch is KinoPubLibraryAdapter.AdapterError {
       // Expected: provider dispatch belongs to composition, not Search presentation.
     }
   }

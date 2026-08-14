@@ -1,6 +1,5 @@
 import Combine
 import Foundation
-@preconcurrency import KinoPubBackend
 import KinoPubDomain
 
 /// Compatibility bridge for features that still expose kino.pub transport identifiers.
@@ -120,7 +119,7 @@ extension LibraryViewState {
       value: value)
   }
 
-  func vote(itemId: Int, up: Bool) async throws -> VoteData {
+  func vote(itemId: Int, up: Bool) async throws -> ContentVoteResult {
     guard let contentID = Self.kinoPubContentID(itemId) else {
       throw LibraryError.invalidContentID(itemId)
     }

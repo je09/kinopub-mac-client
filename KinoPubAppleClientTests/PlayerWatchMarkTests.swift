@@ -49,9 +49,13 @@ final class PlayerWatchMarkTests: XCTestCase {
   ) -> LibraryViewState {
     let manager = DownloadManager<DownloadMeta>(
       fileSaver: InMemoryFileSaver(), database: database)
-    let repository = LibraryRepository(actionsService: actionsService, persistenceFileURL: nil)
+    let adapter = KinoPubLibraryAdapter(actionsService: actionsService)
+    let repository = LibraryRepository(
+      synchronizer: adapter,
+      persistenceFileURL: nil)
     return LibraryViewState(
       repository: repository,
+      folderSession: adapter,
       downloadManager: manager,
       downloadedFilesDatabase: database,
       fileMetadata: InMemoryFileMetadataReader())

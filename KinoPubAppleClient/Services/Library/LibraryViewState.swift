@@ -29,6 +29,8 @@ final class LibraryViewState: ObservableObject {
   // MARK: - Mirrored authoritative state (from LibraryRepository snapshots)
 
   @Published private(set) var bookmarkFolders: [Bookmark] = []
+  private var bookmarkFoldersLoaded = false
+  private var bookmarkFoldersLoading = false
   @Published private var bookmarkFolderIdsByItem: [ContentID: [Int]] = [:]
   private var snapshotRevision = 0
   @Published private var inWatchlistByItem: [ContentID: Bool] = [:]
@@ -44,6 +46,7 @@ final class LibraryViewState: ObservableObject {
   // MARK: - Façade dependencies (not owned — queried live)
 
   private let repository: LibraryRepository
+  private let folderSession: any BookmarkFolderSessionProviding
   private let downloadManager: DownloadManager<DownloadMeta>
   private let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
   private let fileMetadata: any FileMetadataReading
@@ -55,11 +58,13 @@ final class LibraryViewState: ObservableObject {
 
   init(
     repository: LibraryRepository,
+    folderSession: any BookmarkFolderSessionProviding,
     downloadManager: DownloadManager<DownloadMeta>,
     downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
     fileMetadata: any FileMetadataReading
   ) {
     self.repository = repository
+    self.folderSession = folderSession
     self.downloadManager = downloadManager
     self.downloadedFilesDatabase = downloadedFilesDatabase
     self.fileMetadata = fileMetadata
@@ -73,7 +78,6 @@ final class LibraryViewState: ObservableObject {
       await repository.setSnapshotHandler { [weak self] snapshot in
         guard let self, snapshot.revision > self.snapshotRevision else { return }
         self.snapshotRevision = snapshot.revision
-        self.bookmarkFolders = snapshot.bookmarkFolders
         self.bookmarkFolderIdsByItem = snapshot.bookmarkFolderIdsByItem
         self.inWatchlistByItem = snapshot.inWatchlistByItem
         self.movieWatchedOverride = snapshot.movieWatched
@@ -205,7 +209,7 @@ final class LibraryViewState: ObservableObject {
 
   /// Cast a like (`up: true` → like=1) or dislike. kino.pub votes are one-time; returns the
   /// server's response so the caller can adjust optimistic counts if the vote didn't count.
-  func vote(itemId: ContentID, up: Bool) async throws -> VoteData {
+  func vote(itemId: ContentID, up: Bool) async throws -> ContentVoteResult {
     let outcome = await repository.submit(LibraryCommand(
       itemId: itemId, kind: .vote, target: .vote(up), before: nil))
     switch outcome {
@@ -243,11 +247,13 @@ final class LibraryViewState: ObservableObject {
   /// Switch the library to `key`'s persisted partition (nil = anonymous). Called by the
   /// composition root when the session becomes authorized.
   func activateAccount(key: String?) async {
+    resetBookmarkFolderCache()
     await repository.activate(accountKey: key)
   }
 
   /// Clear in-memory user state and switch to the anonymous partition. Called on logout.
   func resetForLogout() async {
+    resetBookmarkFolderCache()
     await repository.deactivate()
   }
 
@@ -277,19 +283,38 @@ final class LibraryViewState: ObservableObject {
   // MARK: - Bookmark folders (session cache)
 
   func loadBookmarkFoldersIfNeeded() async {
-    await repository.loadBookmarkFoldersIfNeeded()
+    guard !bookmarkFoldersLoaded, !bookmarkFoldersLoading else { return }
+    await reloadBookmarkFolders()
   }
 
   func reloadBookmarkFolders() async {
-    await repository.reloadBookmarkFolders()
+    guard !bookmarkFoldersLoading else { return }
+    bookmarkFoldersLoading = true
+    defer { bookmarkFoldersLoading = false }
+    do {
+      bookmarkFolders = try await folderSession.fetchFolders()
+      bookmarkFoldersLoaded = true
+    } catch {
+      // Preserve the last successful session snapshot; feature models surface explicit errors.
+    }
   }
 
   func createBookmarkFolder(title: String) async throws -> Int {
-    try await repository.createBookmarkFolder(title: title)
+    let folderID = try await folderSession.createFolder(title: title)
+    await reloadBookmarkFolders()
+    return folderID
   }
 
   func removeBookmarkFolder(id: Int) async throws {
-    try await repository.removeBookmarkFolder(id: id)
+    try await folderSession.removeFolder(id: id)
+    bookmarkFolders.removeAll { $0.id == id }
+    await repository.removeBookmarkFolderMembership(id: id)
+  }
+
+  private func resetBookmarkFolderCache() {
+    bookmarkFolders = []
+    bookmarkFoldersLoaded = false
+    bookmarkFoldersLoading = false
   }
 
   /// The API has no rename endpoint. Migrate without data loss: create the replacement, copy every

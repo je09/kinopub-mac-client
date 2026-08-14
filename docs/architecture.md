@@ -68,6 +68,8 @@ decrease from the CI baseline.
   cancelled on replacement or teardown.
 - View lifetime: focus, selection, sheet presentation, hover, and other rendering-only state.
 - Durable library mutations use one command path through `LibraryViewState`/`LibraryRepository`.
+- `LibraryRepository` owns local state and depends on `KinoPubDomain` library capabilities; provider
+  network behavior is supplied by adapters such as `KinoPubLibraryAdapter` at composition.
 - Transport DTOs are never an additional source of mutable UI truth.
 
 See [dependency-lifecycle.md](dependency-lifecycle.md) for construction and preview rules.
@@ -88,6 +90,7 @@ See [dependency-lifecycle.md](dependency-lifecycle.md) for construction and prev
 - Backend dependencies in KinoPubUI;
 - growth in transitional Backend imports under Views;
 - direct library mutation bypasses;
+- provider transport dependencies in `LibraryRepository`;
 - platform/filesystem/network work in migrated views;
 - force operations in production sources;
 - oversized SwiftUI screen files.
