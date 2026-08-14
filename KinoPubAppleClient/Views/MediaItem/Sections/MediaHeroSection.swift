@@ -24,13 +24,14 @@ struct MediaHeroSection: View {
 
   private var mediaItem: MediaItem { model.mediaItem }
   private var isSkeleton: Bool { !model.itemLoaded }
+  private var heroDisplay: MediaHeroDisplay { model.heroDisplay }
 
   private let heroHeight: CGFloat = 558
 
   var body: some View {
     HeroBackdrop(
-      imageURL: mediaItem.posters.wide ?? mediaItem.posters.big,
-      videoURL: mediaItem.trailer?.url,
+      imageURL: heroDisplay.posterURL,
+      videoURL: heroDisplay.trailerURL,
       height: heroHeight,
       leadingScrim: true,
       bottomScrim: false,
@@ -52,7 +53,7 @@ struct MediaHeroSection: View {
 
   private var heroMainColumn: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text(mediaItem.localizedTitle)
+      Text(heroDisplay.localizedTitle)
         .font(.system(size: 34, weight: .bold))
         .foregroundStyle(.white)
         .skeleton(enabled: isSkeleton, size: CGSize(width: 240, height: 36))
@@ -63,9 +64,9 @@ struct MediaHeroSection: View {
         .lineLimit(1)
         .skeleton(enabled: isSkeleton, size: CGSize(width: 180, height: 16))
 
-      if !mediaItem.plot.isEmpty {
+      if !heroDisplay.plot.isEmpty {
         HStack(alignment: .bottom, spacing: 8) {
-          Text(mediaItem.plot)
+          Text(heroDisplay.plot)
             .font(.system(size: 14))
             .foregroundStyle(.white.opacity(0.95))
             .lineLimit(plotExpanded ? nil : 2)
@@ -83,9 +84,9 @@ struct MediaHeroSection: View {
       HStack(spacing: 10) {
         MetadataRow(items: heroBadges, textColor: .white.opacity(0.82))
         ContentItemRatingView(
-          imdbScore: mediaItem.imdbRating,
-          kinopoiskScore: mediaItem.kinopoiskRating,
-          kinopubScore: mediaItem.ratingPercentage > 0 ? mediaItem.ratingPercentage / 10.0 : nil,
+          imdbScore: heroDisplay.imdbRating,
+          kinopoiskScore: heroDisplay.kinopoiskRating,
+          kinopubScore: heroDisplay.kinopubRating,
           showsBackground: false)
         voteControl
       }
@@ -124,46 +125,29 @@ struct MediaHeroSection: View {
   }
 
   private var genreLine: String {
-    let typeTitle = (MediaType(rawValue: mediaItem.type)?.title) ?? ""
-    var parts: [String] = []
-    if !typeTitle.isEmpty { parts.append(typeTitle) }
-    parts.append(contentsOf: mediaItem.genres.compactMap { $0.title })
-    return parts.joined(separator: " · ")
+    heroDisplay.genreLine
   }
 
   private var heroBadges: [MetadataRow.Item] {
     var items: [MetadataRow.Item] = []
-    if mediaItem.year > 0 {
-      items.append(.init(text: "\(mediaItem.year)", isBadge: false))
+    if let year = heroDisplay.year, year > 0 {
+      items.append(.init(text: "\(year)", isBadge: false))
     }
     // Year + country in the hero for both movies and series.
-    if let country = mediaItem.countries.first?.title, !country.isEmpty {
+    if let country = heroDisplay.country, !country.isEmpty {
       items.append(.init(text: country, isBadge: false))
     }
     // Movies also show their runtime in the hero; for series the durations live in the info block.
-    if !mediaItem.isSeries {
-      let duration = mediaItem.duration.totalFormatted
-      if !duration.isEmpty {
-        items.append(.init(text: duration, isBadge: false))
-      }
+    if !heroDisplay.isSeries, !heroDisplay.movieDurationText.isEmpty {
+      items.append(.init(text: heroDisplay.movieDurationText, isBadge: false))
     }
-    if let quality = qualityBadgeText {
+    if let quality = heroDisplay.qualityBadge {
       items.append(.init(text: quality, isBadge: true))
     }
-    if let ac3 = mediaItem.ac3, ac3 > 0 {
+    if heroDisplay.hasAC3 {
       items.append(.init(text: "AC3", isBadge: true))
     }
     return items
-  }
-
-  /// Best-effort quality badge. `quality` carries the max vertical resolution
-  /// (e.g. 2160, 1080). We only show a badge when the value is meaningful.
-  private var qualityBadgeText: String? {
-    switch mediaItem.quality {
-    case let q where q >= 2160: return "4K"
-    case let q where q >= 720: return "HD"
-    default: return nil
-    }
   }
 
   // MARK: - Hero actions
@@ -191,7 +175,7 @@ struct MediaHeroSection: View {
   @ViewBuilder
   private var secondaryActions: some View {
     // Watchlist ("Буду смотреть") is a serials-only feature on kino.pub; for movies use Bookmarks.
-    if mediaItem.isSeries {
+    if heroDisplay.isSeries {
       watchlistButton
     } else {
       // Whole-item "watched" applies to movies; series are marked per-episode (long-press).
@@ -199,7 +183,7 @@ struct MediaHeroSection: View {
     }
     bookmarkMenu
     downloadButton
-    if FeatureFlags.threeDEnabled, mediaItem.type.lowercased() == "3d" {
+    if FeatureFlags.threeDEnabled, heroDisplay.isThreeDimensional {
       threeDModeButton
     }
     // Trailer button removed from the hero — the Trailers shelf below already exposes it.
@@ -235,7 +219,7 @@ struct MediaHeroSection: View {
 
   private var watchlistButton: some View {
     // Optimistic client state first, server flag as the fallback.
-    let inWatchlist = libraryState.inWatchlist(itemId: mediaItem.id) ?? (mediaItem.inWatchlist == true)
+    let inWatchlist = libraryState.inWatchlist(itemId: mediaItem.id) ?? (heroDisplay.inWatchlist == true)
     return circleIconButton(
       inWatchlist ? "checkmark" : "plus",
       accessibility: inWatchlist ? "Remove from Watchlist" : "Add to Watchlist"
@@ -346,10 +330,10 @@ struct MediaHeroSection: View {
 
   @ViewBuilder
   private var playButton: some View {
-    let title = (hasResume ? "Continue" : (mediaItem.isSeries ? "Watch" : "Play")).localized
+    let title = (hasResume ? "Continue" : (heroDisplay.isSeries ? "Watch" : "Play")).localized
     // On a narrow screen the play button spans the full width on its own row.
     let fullWidth = !usesSidebar
-    if mediaItem.isSeries, let episode = seriesPlayEpisode {
+    if heroDisplay.isSeries, let episode = seriesPlayEpisode {
       NavigationLink(value: model.linkProvider.episodePlayer(for: episode, queue: episodeQueue)) {
         playLabel(title, subtitle: resumeSubtitle, fullWidth: fullWidth)
       }
@@ -370,9 +354,9 @@ struct MediaHeroSection: View {
 
   /// Whether the play button should read "Continue" rather than "Play"/"Watch".
   private var hasResume: Bool {
-    if mediaItem.isSeries { return continueTarget != nil }
-    let serverTime = mediaItem.videos?.first?.watching.time ?? 0
-    let localTime = model.localResumeSeconds(season: nil, episode: mediaItem.videos?.first?.number)
+    if heroDisplay.isSeries { return continueTarget != nil }
+    let serverTime = heroDisplay.firstVideoWatchingTime
+    let localTime = model.localResumeSeconds(season: nil, episode: heroDisplay.firstVideoNumber)
     return serverTime > 0 || localTime > 0
   }
 
@@ -391,7 +375,7 @@ struct MediaHeroSection: View {
   /// Resume detail shown under "Continue": "S{n} · E{n} · {time}" for series, just time for movies.
   private var resumeSubtitle: String? {
     guard hasResume else { return nil }
-    if mediaItem.isSeries, let target = continueTarget {
+    if heroDisplay.isSeries, let target = continueTarget {
       let base = "S\(target.season.number) · E\(target.episode.number)"
       let time = max(
         target.episode.watching.time,
@@ -399,8 +383,8 @@ struct MediaHeroSection: View {
       return time > 0 ? "\(base) · \(Self.resumeTime(time))" : base
     }
     let time = max(
-      mediaItem.videos?.first?.watching.time ?? 0,
-      model.localResumeSeconds(season: nil, episode: mediaItem.videos?.first?.number))
+      heroDisplay.firstVideoWatchingTime,
+      model.localResumeSeconds(season: nil, episode: heroDisplay.firstVideoNumber))
     return time > 0 ? Self.resumeTime(time) : nil
   }
 
@@ -423,8 +407,8 @@ struct MediaHeroSection: View {
 
   /// Download icon glyph for a movie's download button, reflecting the client library state.
   private var movieDownloadGlyph: String {
-    guard !mediaItem.isSeries else { return "arrow.down.to.line" }
-    switch libraryState.downloadStatus(itemId: mediaItem.id, video: mediaItem.videos?.first?.number, season: nil) {
+    guard !heroDisplay.isSeries else { return "arrow.down.to.line" }
+    switch libraryState.downloadStatus(itemId: mediaItem.id, video: heroDisplay.firstVideoNumber, season: nil) {
     case .downloaded: return "arrow.down.circle.fill"
     case .downloading: return "arrow.down.circle"
     case .none: return "arrow.down.to.line"

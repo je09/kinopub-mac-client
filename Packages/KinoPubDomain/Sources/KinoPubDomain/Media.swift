@@ -30,8 +30,18 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
   public let genres: [String]
   public let countries: [String]
   public let durationSeconds: TimeInterval?
+  /// Provider rating on its native scale (kino.pub: 0–10 derived from percentage).
   public let rating: Double?
   public let ratingVotes: Int?
+  /// Separate external scores kept for display parity (IMDb / Kinopoisk / kino.pub).
+  public let imdbRating: Double?
+  public let kinopoiskRating: Double?
+  public let kinopubRating: Double?
+  /// Best advertised vertical resolution (e.g. 2160, 1080); 0 when unknown.
+  public let quality: Int
+  public let hasAC3: Bool
+  /// Audio/translation label (e.g. "Русский. Дубляж…").
+  public let voice: String?
   public let externalIDs: ExternalMediaIDs
 
   public init(
@@ -44,6 +54,12 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
     durationSeconds: TimeInterval? = nil,
     rating: Double? = nil,
     ratingVotes: Int? = nil,
+    imdbRating: Double? = nil,
+    kinopoiskRating: Double? = nil,
+    kinopubRating: Double? = nil,
+    quality: Int = 0,
+    hasAC3: Bool = false,
+    voice: String? = nil,
     externalIDs: ExternalMediaIDs = ExternalMediaIDs()
   ) {
     self.year = year
@@ -55,6 +71,12 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
     self.durationSeconds = durationSeconds
     self.rating = rating
     self.ratingVotes = ratingVotes
+    self.imdbRating = imdbRating
+    self.kinopoiskRating = kinopoiskRating
+    self.kinopubRating = kinopubRating
+    self.quality = quality
+    self.hasAC3 = hasAC3
+    self.voice = voice
     self.externalIDs = externalIDs
   }
 }

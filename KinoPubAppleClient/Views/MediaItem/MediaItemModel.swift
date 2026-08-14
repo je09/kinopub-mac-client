@@ -7,6 +7,8 @@
 
 import Foundation
 import KinoPubBackend
+import KinoPubData
+import KinoPubDomain
 import OSLog
 import KinoPubLogging
 import KinoPubKit
@@ -30,6 +32,8 @@ class MediaItemModel: ObservableObject {
   public let mediaItemId: Int
   
   @Published public var mediaItem: MediaItem = MediaItem.mock()
+  /// Provider-neutral projection of the loaded item; drives DTO-free section inputs once available.
+  @Published public private(set) var details: MediaDetails?
   @Published public var itemLoaded: Bool = false
   @Published public private(set) var episodeRatings: [EpisodeRatingKey: Double] = [:]
   /// The user's like/dislike for this title this session. kino.pub voting is ONE-TIME (you can't
@@ -225,6 +229,14 @@ class MediaItemModel: ObservableObject {
     localProgressStore.cacheItem(mediaItem)
   }
 
+  // MARK: - Hero display (DTO-free read path)
+
+  /// Pure display reads for the hero. Uses the Domain projection when loaded; falls back to the
+  /// mapper over the current DTO (skeleton/preview) so the section never sees provider DTOs.
+  var heroDisplay: MediaHeroDisplay {
+    MediaHeroDisplay(details: details ?? MediaDisplayFallbacks.details(from: mediaItem))
+  }
+
   func setPreferredThreeDMode(_ mode: ThreeDMode) {
     preferredThreeDMode = mode
     preferences.setThreeDMode(mode)
@@ -329,6 +341,7 @@ class MediaItemModel: ObservableObject {
     Task {
       do {
         mediaItem = try await itemsService.fetchDetails(for: "\(mediaItemId)").item
+        details = KinoPubMediaMapper.mapDetails(mediaItem)
         let mediaId = mediaItem.id
         mediaItem.seasons = mediaItem.seasons?.map({
           $0.mediaId = mediaId; return $0

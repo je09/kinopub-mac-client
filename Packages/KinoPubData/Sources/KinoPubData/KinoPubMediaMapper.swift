@@ -4,8 +4,8 @@ import KinoPubDomain
 
 /// Maps kino.pub transport DTOs to provider-neutral domain values. Validation happens here, at the
 /// data boundary, so Presentation never sees malformed wire values.
-nonisolated enum KinoPubMediaMapper {
-  static func mapDetails(_ dto: MediaItem) -> MediaDetails? {
+public nonisolated enum KinoPubMediaMapper {
+  public static func mapDetails(_ dto: MediaItem) -> MediaDetails? {
     guard let contentID = ContentID(provider: .kinoPub, integerValue: dto.id) else { return nil }
     let kind = MediaKind(rawType: dto.type)
 
@@ -25,6 +25,12 @@ nonisolated enum KinoPubMediaMapper {
       durationSeconds: dto.duration.total > 0 ? dto.duration.total : nil,
       rating: dto.imdbRating ?? dto.kinopoiskRating,
       ratingVotes: dto.imdbVotes ?? dto.kinopoiskVotes,
+      imdbRating: dto.imdbRating,
+      kinopoiskRating: dto.kinopoiskRating,
+      kinopubRating: dto.ratingPercentage > 0 ? dto.ratingPercentage / 10.0 : nil,
+      quality: dto.quality,
+      hasAC3: (dto.ac3 ?? 0) > 0,
+      voice: dto.voice,
       externalIDs: ExternalMediaIDs(
         imdb: dto.imdb.map(String.init),
         kinopoisk: dto.kinopoisk))
