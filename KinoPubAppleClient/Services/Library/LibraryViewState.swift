@@ -53,9 +53,14 @@ final class LibraryViewState: ObservableObject {
   private let fileMetadata: any FileMetadataReading
   private var cancellables = Set<AnyCancellable>()
 
-  /// In-memory index of completed downloads ("id|video|season") so per-card status checks are O(1)
-  /// instead of reading plists on every render. Rebuilt whenever the download managers change.
-  private var downloadedKeys: Set<String> = []
+  private struct DownloadKey: Hashable {
+    let contentID: ContentID
+    let video: Int?
+    let season: Int?
+  }
+
+  /// Provider-qualified completed-download index so equal numeric IDs cannot collide.
+  private var downloadedKeys: Set<DownloadKey> = []
 
   init(
     repository: LibraryRepository,
@@ -373,7 +378,7 @@ final class LibraryViewState: ObservableObject {
 
   // MARK: - Downloads (façade over existing stores/managers)
 
-  func downloadStatus(itemId: Int, video: Int?, season: Int?) -> DownloadStatus {
+  func downloadStatus(itemId: ContentID, video: Int?, season: Int?) -> DownloadStatus {
     if isDownloaded(itemId: itemId, video: video, season: season) { return .downloaded }
     if let progress = activeDownloadProgress(itemId: itemId, video: video, season: season) {
       return .downloading(progress)
@@ -381,41 +386,45 @@ final class LibraryViewState: ObservableObject {
     return .none
   }
 
-  private func isDownloaded(itemId: Int, video: Int?, season: Int?) -> Bool {
-    downloadedKeys.contains(Self.downloadKey(itemId, video, season))
+  private func isDownloaded(itemId: ContentID, video: Int?, season: Int?) -> Bool {
+    downloadedKeys.contains(DownloadKey(contentID: itemId, video: video, season: season))
   }
 
   /// Whether the title has ANY completed download (any episode/video) — for poster cards in lists,
   /// where the specific video/season isn't known.
-  func isDownloadedAny(itemId: Int) -> Bool {
-    let prefix = "\(itemId)|"
-    return downloadedKeys.contains { $0.hasPrefix(prefix) }
+  func isDownloadedAny(itemId: ContentID) -> Bool {
+    downloadedKeys.contains { $0.contentID == itemId }
   }
 
   /// Whether the title has ANY in-flight download right now (any episode/video).
-  func isDownloadingAny(itemId: Int) -> Bool {
-    downloadManager.activeDownloads.values.contains(where: { $0.metadata.id == itemId })
-  }
-
-  private static func downloadKey(_ id: Int, _ video: Int?, _ season: Int?) -> String {
-    "\(id)|\(video.map(String.init) ?? "-")|\(season.map(String.init) ?? "-")"
+  func isDownloadingAny(itemId: ContentID) -> Bool {
+    downloadManager.activeDownloads.values.contains {
+      LegacyMediaIdentity.contentID(for: $0.metadata.id) == itemId
+    }
   }
 
   /// Rebuild the completed-download index from the downloaded files database.
   private func rebuildDownloadedIndex() {
-    var keys = Set<String>()
+    var keys = Set<DownloadKey>()
     for file in (downloadedFilesDatabase.readData() ?? []) {
       let localURL = downloadedFilesDatabase.localFileURL(for: file)
-      guard fileMetadata.fileExists(at: localURL) else { continue }
-      keys.insert(Self.downloadKey(file.metadata.id, file.metadata.metadata.video, file.metadata.metadata.season))
+      guard fileMetadata.fileExists(at: localURL),
+            let contentID = LegacyMediaIdentity.contentID(for: file.metadata.id)
+      else { continue }
+      keys.insert(DownloadKey(
+        contentID: contentID,
+        video: file.metadata.metadata.video,
+        season: file.metadata.metadata.season))
     }
     downloadedKeys = keys
   }
 
   /// Live progress [0,1] of an in-flight download for this item/episode, or nil if none.
-  private func activeDownloadProgress(itemId: Int, video: Int?, season: Int?) -> Double? {
+  private func activeDownloadProgress(itemId: ContentID, video: Int?, season: Int?) -> Double? {
     if let mp4 = downloadManager.activeDownloads.values.first(where: {
-      $0.metadata.id == itemId && $0.metadata.metadata.video == video && $0.metadata.metadata.season == season
+      LegacyMediaIdentity.contentID(for: $0.metadata.id) == itemId
+        && $0.metadata.metadata.video == video
+        && $0.metadata.metadata.season == season
     }) {
       return Double(mp4.progress)
     }

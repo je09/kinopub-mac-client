@@ -244,19 +244,17 @@ extension LibraryViewState {
     Self.kinoPubContentID(itemId).flatMap { userVote(itemId: $0) }
   }
 
-  func downloadStatus(itemId: ContentID, video: Int?, season: Int?) -> DownloadStatus {
-    guard itemId.provider == .kinoPub, let numericID = itemId.integerValue else { return .none }
-    return downloadStatus(itemId: numericID, video: video, season: season)
+  func downloadStatus(itemId: Int, video: Int?, season: Int?) -> DownloadStatus {
+    guard let contentID = Self.kinoPubContentID(itemId) else { return .none }
+    return downloadStatus(itemId: contentID, video: video, season: season)
   }
 
-  func isDownloadedAny(itemId: ContentID) -> Bool {
-    guard itemId.provider == .kinoPub, let numericID = itemId.integerValue else { return false }
-    return isDownloadedAny(itemId: numericID)
+  func isDownloadedAny(itemId: Int) -> Bool {
+    Self.kinoPubContentID(itemId).map { isDownloadedAny(itemId: $0) } ?? false
   }
 
-  func isDownloadingAny(itemId: ContentID) -> Bool {
-    guard itemId.provider == .kinoPub, let numericID = itemId.integerValue else { return false }
-    return isDownloadingAny(itemId: numericID)
+  func isDownloadingAny(itemId: Int) -> Bool {
+    Self.kinoPubContentID(itemId).map { isDownloadingAny(itemId: $0) } ?? false
   }
 }
 
