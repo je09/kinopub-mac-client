@@ -454,8 +454,9 @@ extension MediaSummary {
   /// Transient loading placeholders shown while a search is in flight. Replaced wholesale once the
   /// first page arrives, so placeholder ids never collide with real results.
   static func skeletonMock() -> [MediaSummary] {
-    (1...15).compactMap { id in
-      guard let contentID = ContentID(provider: .kinoPub, rawValue: "skeleton-\(id)") else { return nil }
+    guard let placeholderProvider = ProviderID(rawValue: "ui.search.placeholder") else { return [] }
+    return (1...15).compactMap { id in
+      guard let contentID = ContentID(provider: placeholderProvider, rawValue: "skeleton-\(id)") else { return nil }
       return MediaSummary(
         id: contentID,
         title: "Loading",

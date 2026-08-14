@@ -1,0 +1,16 @@
+import KinoPubBackend
+import KinoPubDomain
+
+/// Temporary mapping boundary for legacy kino.pub DTOs that still expose numeric identifiers.
+/// Provider-neutral presentation code consumes only the resulting `ContentID`.
+nonisolated enum LegacyMediaIdentity {
+  static func contentID(for numericID: Int) -> ContentID? {
+    ContentID(provider: .kinoPub, integerValue: numericID)
+  }
+}
+
+nonisolated extension MediaItem {
+  var contentID: ContentID? {
+    LegacyMediaIdentity.contentID(for: id)
+  }
+}

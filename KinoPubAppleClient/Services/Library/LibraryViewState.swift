@@ -14,6 +14,7 @@
 import Foundation
 import Combine
 @preconcurrency import KinoPubBackend
+import KinoPubDomain
 import KinoPubKit
 
 @MainActor
@@ -28,17 +29,17 @@ final class LibraryViewState: ObservableObject {
   // MARK: - Mirrored authoritative state (from LibraryRepository snapshots)
 
   @Published private(set) var bookmarkFolders: [Bookmark] = []
-  @Published private var bookmarkFolderIdsByItem: [Int: [Int]] = [:]
+  @Published private var bookmarkFolderIdsByItem: [ContentID: [Int]] = [:]
   private var snapshotRevision = 0
-  @Published private var inWatchlistByItem: [Int: Bool] = [:]
+  @Published private var inWatchlistByItem: [ContentID: Bool] = [:]
   /// Emitted after a watchlist mutation commits remotely so cached Watching/New Episodes screens
   /// refetch from the same authoritative subscribed feed.
   let watchlistDidChange = PassthroughSubject<Void, Never>()
-  @Published private var movieWatchedOverride: [Int: Bool] = [:]
-  @Published private var episodeWatchedOverride: [Int: Bool] = [:]
-  @Published private var audioPreferences: [Int: LibraryRepository.AudioPreference] = [:]
-  @Published private var subtitlePreferences: [Int: LibraryRepository.SubtitlePreference] = [:]
-  @Published private var userVotes: [Int: Bool] = [:]
+  @Published private var movieWatchedOverride: [ContentID: Bool] = [:]
+  @Published private var episodeWatchedOverride: [EpisodeID: Bool] = [:]
+  @Published private var audioPreferences: [ContentID: LibraryRepository.AudioPreference] = [:]
+  @Published private var subtitlePreferences: [ContentID: LibraryRepository.SubtitlePreference] = [:]
+  @Published private var userVotes: [ContentID: Bool] = [:]
 
   // MARK: - Façade dependencies (not owned — queried live)
 
@@ -101,19 +102,19 @@ final class LibraryViewState: ObservableObject {
 
   // MARK: - Bookmarks (folder membership) — reads
 
-  private func bookmarkFolderIds(itemId: Int) -> Set<Int> {
+  private func bookmarkFolderIds(itemId: ContentID) -> Set<Int> {
     Set(bookmarkFolderIdsByItem[itemId] ?? [])
   }
 
-  func isBookmarked(itemId: Int, folderId: Int) -> Bool {
+  func isBookmarked(itemId: ContentID, folderId: Int) -> Bool {
     bookmarkFolderIds(itemId: itemId).contains(folderId)
   }
 
-  func isInAnyBookmarkFolder(itemId: Int) -> Bool {
+  func isInAnyBookmarkFolder(itemId: ContentID) -> Bool {
     !(bookmarkFolderIdsByItem[itemId]?.isEmpty ?? true)
   }
 
-  func bookmarkFolderIdsPublisher(itemId: Int) -> AnyPublisher<Set<Int>, Never> {
+  func bookmarkFolderIdsPublisher(itemId: ContentID) -> AnyPublisher<Set<Int>, Never> {
     $bookmarkFolderIdsByItem
       .map { Set($0[itemId] ?? []) }
       .removeDuplicates()
@@ -123,19 +124,19 @@ final class LibraryViewState: ObservableObject {
   // MARK: - Watchlist — reads
 
   /// Optimistic watchlist membership, or nil if unknown (caller falls back to the server flag).
-  func inWatchlist(itemId: Int) -> Bool? {
+  func inWatchlist(itemId: ContentID) -> Bool? {
     inWatchlistByItem[itemId]
   }
 
   // MARK: - Watched (optimistic override over the server value) — reads
 
   /// Effective watched state for a movie: optimistic override if present, else the server's value.
-  func movieWatched(itemId: Int, serverWatched: Bool) -> Bool {
+  func movieWatched(itemId: ContentID, serverWatched: Bool) -> Bool {
     movieWatchedOverride[itemId] ?? serverWatched
   }
 
   /// Effective watched state for an episode: optimistic override if present, else the server's value.
-  func episodeWatched(episodeId: Int, serverWatched: Bool) -> Bool {
+  func episodeWatched(episodeId: EpisodeID, serverWatched: Bool) -> Bool {
     episodeWatchedOverride[episodeId] ?? serverWatched
   }
 
@@ -144,40 +145,40 @@ final class LibraryViewState: ObservableObject {
   /// Optimistically flip folder membership; returns the new state (true = now in folder).
   /// Throws after the remote call fails or is cancelled (optimistic state already rolled back).
   @discardableResult
-  func toggleBookmark(itemId: Int, folderId: Int) async throws -> Bool {
+  func toggleBookmark(itemId: ContentID, folderId: Int) async throws -> Bool {
     let target = !isBookmarked(itemId: itemId, folderId: folderId)
     try await setBookmark(itemId: itemId, folderId: folderId, isOn: target)
     return target
   }
 
   /// Force a membership value (used to revert after a failed server call).
-  func setBookmark(itemId: Int, folderId: Int, isOn: Bool) async throws {
+  func setBookmark(itemId: ContentID, folderId: Int, isOn: Bool) async throws {
     try await submit(LibraryCommand(itemId: itemId, kind: .bookmark(folderId: folderId),
                                     target: .bookmark(isOn), before: nil))
   }
 
   /// Optimistically flip watchlist membership; returns the new state.
   @discardableResult
-  func toggleWatchlist(itemId: Int) async throws -> Bool {
+  func toggleWatchlist(itemId: ContentID) async throws -> Bool {
     let target = !(inWatchlist(itemId: itemId) ?? false)
     try await setWatchlist(itemId: itemId, value: target)
     return target
   }
 
-  func setWatchlist(itemId: Int, value: Bool) async throws {
+  func setWatchlist(itemId: ContentID, value: Bool) async throws {
     try await submit(LibraryCommand(itemId: itemId, kind: .watchlist,
                                     target: .watchlist(value), before: nil))
     watchlistDidChange.send()
   }
 
-  func setMovieWatched(itemId: Int, value: Bool) async throws {
+  func setMovieWatched(itemId: ContentID, value: Bool) async throws {
     try await submit(LibraryCommand(itemId: itemId, kind: .watched(.movie),
                                     target: .watched(value), before: nil))
   }
 
   /// Reflect natural playback completion synchronously; persistence and server reconciliation stay
   /// behind the repository, while the episode card can redraw before the player route is popped.
-  func recordPlaybackFinished(itemId: Int, episodeId: Int?) {
+  func recordPlaybackFinished(itemId: ContentID, episodeId: EpisodeID?) {
     if let episodeId {
       episodeWatchedOverride[episodeId] = true
     } else {
@@ -188,13 +189,13 @@ final class LibraryViewState: ObservableObject {
 
   /// Optimistically flip episode watched state; returns the new state.
   @discardableResult
-  func toggleEpisodeWatched(itemId: Int, episodeId: Int, video: Int, season: Int) async throws -> Bool {
+  func toggleEpisodeWatched(itemId: ContentID, episodeId: EpisodeID, video: Int, season: Int) async throws -> Bool {
     let target = !(episodeWatchedOverride[episodeId] ?? false)
     try await setEpisodeWatched(itemId: itemId, episodeId: episodeId, video: video, season: season, value: target)
     return target
   }
 
-  func setEpisodeWatched(itemId: Int, episodeId: Int, video: Int, season: Int, value: Bool) async throws {
+  func setEpisodeWatched(itemId: ContentID, episodeId: EpisodeID, video: Int, season: Int, value: Bool) async throws {
     try await submit(LibraryCommand(
       itemId: itemId,
       kind: .watched(.episode(video: video, season: season, episodeId: episodeId)),
@@ -204,7 +205,7 @@ final class LibraryViewState: ObservableObject {
 
   /// Cast a like (`up: true` → like=1) or dislike. kino.pub votes are one-time; returns the
   /// server's response so the caller can adjust optimistic counts if the vote didn't count.
-  func vote(itemId: Int, up: Bool) async throws -> VoteData {
+  func vote(itemId: ContentID, up: Bool) async throws -> VoteData {
     let outcome = await repository.submit(LibraryCommand(
       itemId: itemId, kind: .vote, target: .vote(up), before: nil))
     switch outcome {
@@ -233,6 +234,8 @@ final class LibraryViewState: ObservableObject {
 
   enum LibraryError: Error {
     case unexpectedOutcome
+    case invalidContentID(Int)
+    case invalidEpisodeID(Int)
   }
 
   // MARK: - Account partitioning
@@ -251,20 +254,20 @@ final class LibraryViewState: ObservableObject {
   // MARK: - Remote synchronization
 
   /// Seed an item's library state from authoritative server data the first time we see it.
-  func seedIfAbsent(itemId: Int, folderIds: [Int], inWatchlist: Bool) async {
+  func seedIfAbsent(itemId: ContentID, folderIds: [Int], inWatchlist: Bool) async {
     await repository.seedIfAbsent(itemId: itemId, folderIds: folderIds, inWatchlist: inWatchlist)
   }
 
-  func reconcileBookmarkMembership(itemId: Int, folderIds: [Int]) async {
+  func reconcileBookmarkMembership(itemId: ContentID, folderIds: [Int]) async {
     await repository.reconcileBookmarkMembership(itemId: itemId, folderIds: folderIds)
   }
 
-  func reconcileBookmarkFolder(folderId: Int, itemIds: [Int]) async {
+  func reconcileBookmarkFolder(folderId: Int, itemIds: [ContentID]) async {
     await repository.reconcileBookmarkFolder(folderId: folderId, itemIds: itemIds)
   }
 
   /// Drop optimistic overrides that fresh server data now confirms.
-  func reconcileWatched(movieItemId: Int, serverMovieWatched: Bool?, episodes: [(id: Int, watched: Bool)]) async {
+  func reconcileWatched(movieItemId: ContentID, serverMovieWatched: Bool?, episodes: [(id: EpisodeID, watched: Bool)]) async {
     await repository.reconcileWatched(
       movieItemId: movieItemId,
       serverMovieWatched: serverMovieWatched,
@@ -291,7 +294,7 @@ final class LibraryViewState: ObservableObject {
 
   /// The API has no rename endpoint. Migrate without data loss: create the replacement, copy every
   /// item, then delete the original. A failed copy removes the replacement and preserves the source.
-  func renameBookmarkFolder(id: Int, title: String, itemIds: [Int]) async throws -> Int {
+  func renameBookmarkFolder(id: Int, title: String, itemIds: [ContentID]) async throws -> Int {
     let replacementID = try await createBookmarkFolder(title: title)
     do {
       for itemID in itemIds {
@@ -307,28 +310,28 @@ final class LibraryViewState: ObservableObject {
 
   // MARK: - Audio track preference (озвучка) per item/series id
 
-  func audioPreference(itemId: Int) -> LibraryRepository.AudioPreference? {
+  func audioPreference(itemId: ContentID) -> LibraryRepository.AudioPreference? {
     audioPreferences[itemId]
   }
 
-  func setAudioPreference(itemId: Int, _ preference: LibraryRepository.AudioPreference) async {
+  func setAudioPreference(itemId: ContentID, _ preference: LibraryRepository.AudioPreference) async {
     await repository.setAudioPreference(itemId: itemId, preference)
   }
 
   // MARK: - Subtitle preference per item/series id
 
-  func subtitlePreference(itemId: Int) -> LibraryRepository.SubtitlePreference? {
+  func subtitlePreference(itemId: ContentID) -> LibraryRepository.SubtitlePreference? {
     subtitlePreferences[itemId]
   }
 
-  func setSubtitlePreference(itemId: Int, _ preference: LibraryRepository.SubtitlePreference) async {
+  func setSubtitlePreference(itemId: ContentID, _ preference: LibraryRepository.SubtitlePreference) async {
     await repository.setSubtitlePreference(itemId: itemId, preference)
   }
 
   // MARK: - Like / dislike (one-time vote, remembered locally)
 
   /// The user's remembered vote for an item: `true` = liked, `false` = disliked, nil = not voted.
-  func userVote(itemId: Int) -> Bool? {
+  func userVote(itemId: ContentID) -> Bool? {
     userVotes[itemId]
   }
 

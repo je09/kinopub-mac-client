@@ -32,6 +32,7 @@
 import Foundation
 import OSLog
 @preconcurrency import KinoPubBackend
+import KinoPubDomain
 
 nonisolated private let libraryLog = Logger(subsystem: "app.kinopub.client", category: "library")
 
@@ -41,13 +42,13 @@ nonisolated private let libraryLog = Logger(subsystem: "app.kinopub.client", cat
 /// repository after every change so the @MainActor view state can keep its mirror current.
 nonisolated struct LibrarySnapshot: Sendable {
   var revision: Int
-  var bookmarkFolderIdsByItem: [Int: [Int]]
-  var inWatchlistByItem: [Int: Bool]
-  var movieWatched: [Int: Bool]
-  var episodeWatched: [Int: Bool]
-  var audioPreferences: [Int: LibraryRepository.AudioPreference]
-  var subtitlePreferences: [Int: LibraryRepository.SubtitlePreference]
-  var userVotes: [Int: Bool]
+  var bookmarkFolderIdsByItem: [ContentID: [Int]]
+  var inWatchlistByItem: [ContentID: Bool]
+  var movieWatched: [ContentID: Bool]
+  var episodeWatched: [EpisodeID: Bool]
+  var audioPreferences: [ContentID: LibraryRepository.AudioPreference]
+  var subtitlePreferences: [ContentID: LibraryRepository.SubtitlePreference]
+  var userVotes: [ContentID: Bool]
   var bookmarkFolders: [Bookmark]
 }
 
@@ -65,7 +66,7 @@ nonisolated struct LibraryCommand: Identifiable, Sendable {
 
   enum WatchedTarget: Hashable, Sendable {
     case movie
-    case episode(video: Int, season: Int, episodeId: Int)
+    case episode(video: Int, season: Int, episodeId: EpisodeID)
   }
 
   enum Target: Equatable, Sendable {
@@ -88,15 +89,19 @@ nonisolated struct LibraryCommand: Identifiable, Sendable {
     case cancelled
   }
 
+  enum SyncError: Error {
+    case unsupportedContentID(ContentID)
+  }
+
   let id: UUID
-  let itemId: Int
+  let itemId: ContentID
   let kind: Kind
   let target: Target
   /// Previous state before the optimistic apply; captured by the repository at submit time so
   /// rollback restores exactly what the user saw (nil = "no override / not present").
   var before: Target?
 
-  init(id: UUID = UUID(), itemId: Int, kind: Kind, target: Target, before: Target?) {
+  init(id: UUID = UUID(), itemId: ContentID, kind: Kind, target: Target, before: Target?) {
     self.id = id
     self.itemId = itemId
     self.kind = kind
@@ -134,18 +139,18 @@ actor LibraryRepository {
   /// keys so an older file never wipes the rest of the library state.
   private struct Persisted: Codable {
     var schemaVersion: Int
-    var records: [Int: Record]
-    var movieWatched: [Int: Bool]
-    var episodeWatched: [Int: Bool]
-    var audioPreferences: [Int: AudioPreference]
-    var subtitlePreferences: [Int: SubtitlePreference]?
-    var userVotes: [Int: Bool]?
+    var records: [ContentID: Record]
+    var movieWatched: [ContentID: Bool]
+    var episodeWatched: [EpisodeID: Bool]
+    var audioPreferences: [ContentID: AudioPreference]
+    var subtitlePreferences: [ContentID: SubtitlePreference]?
+    var userVotes: [ContentID: Bool]?
 
-    static let currentVersion = 2
+    static let currentVersion = 3
 
-    init(records: [Int: Record], movieWatched: [Int: Bool], episodeWatched: [Int: Bool],
-         audioPreferences: [Int: AudioPreference], subtitlePreferences: [Int: SubtitlePreference],
-         userVotes: [Int: Bool]) {
+    init(records: [ContentID: Record], movieWatched: [ContentID: Bool], episodeWatched: [EpisodeID: Bool],
+         audioPreferences: [ContentID: AudioPreference], subtitlePreferences: [ContentID: SubtitlePreference],
+         userVotes: [ContentID: Bool]) {
       self.schemaVersion = Self.currentVersion
       self.records = records
       self.movieWatched = movieWatched
@@ -156,9 +161,21 @@ actor LibraryRepository {
     }
   }
 
+  /// Persistence shape used through schema v2. Numeric keys are qualified as kino.pub during
+  /// decoding so existing account partitions survive the provider-aware migration.
+  private struct LegacyPersisted: Codable {
+    var schemaVersion: Int
+    var records: [Int: Record]
+    var movieWatched: [Int: Bool]
+    var episodeWatched: [Int: Bool]
+    var audioPreferences: [Int: AudioPreference]
+    var subtitlePreferences: [Int: SubtitlePreference]?
+    var userVotes: [Int: Bool]?
+  }
+
   private struct PipelineKey: Hashable {
     let generation: Int
-    let itemId: Int
+    let itemId: ContentID
     let kind: LibraryCommand.Kind
   }
 
@@ -173,12 +190,12 @@ actor LibraryRepository {
 
   // MARK: - Owned state
 
-  private var records: [Int: Record] = [:]
-  private var movieWatchedOverride: [Int: Bool] = [:]
-  private var episodeWatchedOverride: [Int: Bool] = [:]
-  private var audioPreferences: [Int: AudioPreference] = [:]
-  private var subtitlePreferences: [Int: SubtitlePreference] = [:]
-  private var userVotes: [Int: Bool] = [:]
+  private var records: [ContentID: Record] = [:]
+  private var movieWatchedOverride: [ContentID: Bool] = [:]
+  private var episodeWatchedOverride: [EpisodeID: Bool] = [:]
+  private var audioPreferences: [ContentID: AudioPreference] = [:]
+  private var subtitlePreferences: [ContentID: SubtitlePreference] = [:]
+  private var userVotes: [ContentID: Bool] = [:]
   private var bookmarkFolders: [Bookmark] = []
   private var bookmarkFoldersLoaded = false
   private var bookmarkFoldersLoading = false
@@ -328,39 +345,39 @@ actor LibraryRepository {
 
   // MARK: - Synchronous reads (authoritative)
 
-  func bookmarkFolderIds(itemId: Int) -> [Int] {
+  func bookmarkFolderIds(itemId: ContentID) -> [Int] {
     records[itemId]?.bookmarkFolderIds ?? []
   }
 
-  func isBookmarked(itemId: Int, folderId: Int) -> Bool {
+  func isBookmarked(itemId: ContentID, folderId: Int) -> Bool {
     records[itemId]?.bookmarkFolderIds.contains(folderId) ?? false
   }
 
-  func isInAnyBookmarkFolder(itemId: Int) -> Bool {
+  func isInAnyBookmarkFolder(itemId: ContentID) -> Bool {
     !(records[itemId]?.bookmarkFolderIds.isEmpty ?? true)
   }
 
-  func inWatchlist(itemId: Int) -> Bool? {
+  func inWatchlist(itemId: ContentID) -> Bool? {
     records[itemId]?.inWatchlist
   }
 
-  func movieWatched(itemId: Int) -> Bool? {
+  func movieWatched(itemId: ContentID) -> Bool? {
     movieWatchedOverride[itemId]
   }
 
-  func episodeWatched(episodeId: Int) -> Bool? {
+  func episodeWatched(episodeId: EpisodeID) -> Bool? {
     episodeWatchedOverride[episodeId]
   }
 
-  func audioPreference(itemId: Int) -> AudioPreference? {
+  func audioPreference(itemId: ContentID) -> AudioPreference? {
     audioPreferences[itemId]
   }
 
-  func subtitlePreference(itemId: Int) -> SubtitlePreference? {
+  func subtitlePreference(itemId: ContentID) -> SubtitlePreference? {
     subtitlePreferences[itemId]
   }
 
-  func userVote(itemId: Int) -> Bool? {
+  func userVote(itemId: ContentID) -> Bool? {
     userVotes[itemId]
   }
 
@@ -370,7 +387,7 @@ actor LibraryRepository {
   /// started before a user mutation and arrived after it completed, so treating every detail load
   /// as reconciliation would overwrite the newer command. Explicit membership/folder reconcile
   /// APIs below are used where the caller fetched authoritative state for that purpose.
-  func seedIfAbsent(itemId: Int, folderIds: [Int], inWatchlist: Bool) {
+  func seedIfAbsent(itemId: ContentID, folderIds: [Int], inWatchlist: Bool) {
     ensureLoaded()
     guard records[itemId] == nil else { return }
     records[itemId] = Record(bookmarkFolderIds: folderIds.sorted(), inWatchlist: inWatchlist)
@@ -380,12 +397,12 @@ actor LibraryRepository {
 
   /// Reconcile just bookmark-folder membership (used by Search, which fetches this endpoint
   /// independently). Existing optimistic commands remain the source of truth for their folders.
-  func reconcileBookmarkMembership(itemId: Int, folderIds: [Int]) {
+  func reconcileBookmarkMembership(itemId: ContentID, folderIds: [Int]) {
     ensureLoaded()
     reconcileBookmarkMembership(itemId: itemId, folderIds: folderIds, emit: true)
   }
 
-  private func reconcileBookmarkMembership(itemId: Int, folderIds: [Int], emit: Bool) {
+  private func reconcileBookmarkMembership(itemId: ContentID, folderIds: [Int], emit: Bool) {
     var record = records[itemId] ?? Record()
     var membership = Set(record.bookmarkFolderIds)
     let authoritative = Set(folderIds)
@@ -411,7 +428,7 @@ actor LibraryRepository {
 
   /// Reconcile the authoritative contents of one bookmark folder. This makes removal from a
   /// folder a known set-to-false operation and keeps poster/detail/search projections aligned.
-  func reconcileBookmarkFolder(folderId: Int, itemIds: [Int]) {
+  func reconcileBookmarkFolder(folderId: Int, itemIds: [ContentID]) {
     ensureLoaded()
     let authoritative = Set(itemIds)
     let candidates = authoritative.union(records.compactMap { itemId, record in
@@ -440,7 +457,7 @@ actor LibraryRepository {
   /// Project a completed playback immediately while the mark-time request converges remotely.
   /// This is not a watched-toggle command: normal playback completion is reported through
   /// `/watching/marktime`, and the next detail response clears this override once it agrees.
-  func recordPlaybackFinished(itemId: Int, episodeId: Int?) {
+  func recordPlaybackFinished(itemId: ContentID, episodeId: EpisodeID?) {
     ensureLoaded()
     if let episodeId {
       episodeWatchedOverride[episodeId] = true
@@ -453,7 +470,7 @@ actor LibraryRepository {
 
   /// Drop optimistic overrides that fresh server data now confirms; overrides that still differ
   /// (a toggle still in flight) are kept so the server drives again once it agrees.
-  func reconcileWatched(movieItemId: Int, serverMovieWatched: Bool?, episodes: [(id: Int, watched: Bool)]) {
+  func reconcileWatched(movieItemId: ContentID, serverMovieWatched: Bool?, episodes: [(id: EpisodeID, watched: Bool)]) {
     ensureLoaded()
     var changed = false
     if let server = serverMovieWatched, movieWatchedOverride[movieItemId] == server {
@@ -652,25 +669,28 @@ actor LibraryRepository {
   }
 
   private nonisolated static func execute(_ command: LibraryCommand, service: UserActionsService) async -> LibraryCommand.Outcome {
+    guard command.itemId.provider == .kinoPub,
+          let numericItemID = command.itemId.integerValue
+    else { return .failed(LibraryCommand.SyncError.unsupportedContentID(command.itemId)) }
     do {
       switch command.kind {
       case .bookmark(let folderId):
         try await service.setBookmark(
-          itemId: command.itemId,
+          itemId: numericItemID,
           folderId: folderId,
           isOn: command.target.boolValue)
         return .committed
       case .watchlist:
-        try await service.toggleWatchlist(id: command.itemId)
+        try await service.toggleWatchlist(id: numericItemID)
         return .committed
       case .watched(.movie):
-        try await service.toggleWatching(id: command.itemId, video: nil, season: nil)
+        try await service.toggleWatching(id: numericItemID, video: nil, season: nil)
         return .committed
       case .watched(.episode(let video, let season, _)):
-        try await service.toggleWatching(id: command.itemId, video: video, season: season)
+        try await service.toggleWatching(id: numericItemID, video: video, season: season)
         return .committed
       case .vote:
-        let result = try await service.vote(id: command.itemId, like: command.target.boolValue ? 1 : 0)
+        let result = try await service.vote(id: numericItemID, like: command.target.boolValue ? 1 : 0)
         return .voteCommitted(result)
       }
     } catch is CancellationError {
@@ -726,7 +746,7 @@ actor LibraryRepository {
 
   // MARK: - Preferences (non-command persistence)
 
-  func setAudioPreference(itemId: Int, _ preference: AudioPreference) {
+  func setAudioPreference(itemId: ContentID, _ preference: AudioPreference) {
     ensureLoaded()
     guard audioPreferences[itemId] != preference else { return }
     audioPreferences[itemId] = preference
@@ -734,7 +754,7 @@ actor LibraryRepository {
     emitSnapshot()
   }
 
-  func setSubtitlePreference(itemId: Int, _ preference: SubtitlePreference) {
+  func setSubtitlePreference(itemId: ContentID, _ preference: SubtitlePreference) {
     ensureLoaded()
     guard subtitlePreferences[itemId] != preference else { return }
     subtitlePreferences[itemId] = preference
@@ -800,9 +820,52 @@ actor LibraryRepository {
   }
 
   private nonisolated static func decodePersisted(_ data: Data) -> Persisted? {
-    guard let decoded = try? JSONDecoder().decode(Persisted.self, from: data),
-          decoded.schemaVersion <= Persisted.currentVersion else { return nil }
-    return decoded
+    if let decoded = try? JSONDecoder().decode(Persisted.self, from: data),
+       decoded.schemaVersion == Persisted.currentVersion {
+      return decoded
+    }
+    guard let legacy = try? JSONDecoder().decode(LegacyPersisted.self, from: data),
+          legacy.schemaVersion <= 2,
+          let records = qualifyKinoPubKeys(legacy.records),
+          let movieWatched = qualifyKinoPubKeys(legacy.movieWatched),
+          let episodeWatched = qualifyKinoPubEpisodeKeys(legacy.episodeWatched),
+          let audioPreferences = qualifyKinoPubKeys(legacy.audioPreferences),
+          let subtitlePreferences = qualifyKinoPubKeys(legacy.subtitlePreferences ?? [:]),
+          let userVotes = qualifyKinoPubKeys(legacy.userVotes ?? [:])
+    else { return nil }
+    return Persisted(
+      records: records,
+      movieWatched: movieWatched,
+      episodeWatched: episodeWatched,
+      audioPreferences: audioPreferences,
+      subtitlePreferences: subtitlePreferences,
+      userVotes: userVotes)
+  }
+
+  private nonisolated static func qualifyKinoPubEpisodeKeys<Value>(
+    _ values: [Int: Value]
+  ) -> [EpisodeID: Value]? {
+    var qualified: [EpisodeID: Value] = [:]
+    for (numericID, value) in values {
+      guard let episodeID = EpisodeID(provider: .kinoPub, integerValue: numericID) else {
+        return nil
+      }
+      qualified[episodeID] = value
+    }
+    return qualified
+  }
+
+  private nonisolated static func qualifyKinoPubKeys<Value>(
+    _ values: [Int: Value]
+  ) -> [ContentID: Value]? {
+    var qualified: [ContentID: Value] = [:]
+    for (numericID, value) in values {
+      guard let contentID = ContentID(provider: .kinoPub, integerValue: numericID) else {
+        return nil
+      }
+      qualified[contentID] = value
+    }
+    return qualified
   }
 
   private func currentPersistedState() -> Persisted {

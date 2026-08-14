@@ -80,9 +80,8 @@ class MediaItemModel: ObservableObject {
   /// The locally recorded resume point for THIS item, if any. The store keeps one entry per item
   /// (the most-recently-watched video/episode), keyed by `(season, episode)`.
   private var localEntry: LocalWatchEntry? {
-    localProgressStore.allEntries().first {
-      $0.id.provider == .kinoPub && $0.id.integerValue == mediaItemId
-    }
+    guard let contentID = LegacyMediaIdentity.contentID(for: mediaItemId) else { return nil }
+    return localProgressStore.allEntries().first { $0.id == contentID }
   }
   
   /// Locally recorded resume position (seconds) for a specific video/episode of this item, or 0.

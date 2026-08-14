@@ -1,6 +1,7 @@
 import XCTest
 import Combine
 import KinoPubBackend
+import KinoPubDomain
 import KinoPubKit
 @testable import KinoPub
 
@@ -123,14 +124,14 @@ final class LibraryRepositoryTests: XCTestCase {
   func testConcurrentIntentsAcrossItemsDoNotInterleave() async {
     let service = ScriptedUserActionsService()
     let (_, view) = makeState(actionsService: service)
-    for item in 0..<10 {
+    for item in 1...10 {
       await view.seedIfAbsent(itemId: item, folderIds: [], inWatchlist: false)
     }
-    await waitUntil("seeds reflected") { view.isBookmarked(itemId: 9, folderId: 1) == false }
+    await waitUntil("seeds reflected") { view.isBookmarked(itemId: 10, folderId: 1) == false }
 
     await service.setBehavior(.block)
     var tasks: [Task<Void, Never>] = []
-    for item in 0..<10 {
+    for item in 1...10 {
       tasks.append(Task { try? await view.setBookmark(itemId: item, folderId: 1, isOn: true) })
     }
     await service.waitForSubmissionCount(10)
@@ -139,7 +140,7 @@ final class LibraryRepositoryTests: XCTestCase {
 
     let calls = await service.calls()
     XCTAssertEqual(calls.count, 10)
-    for item in 0..<10 {
+    for item in 1...10 {
       let serverState = await service.serverBookmarkState(itemId: item, folderId: 1)
       XCTAssertEqual(serverState, true)
     }
@@ -305,16 +306,77 @@ final class LibraryRepositoryTests: XCTestCase {
     XCTAssertEqual(serverState, true)
   }
 
+  func testKinoPubMembershipAdapterRejectsOtherProviders() async throws {
+    let service = ScriptedUserActionsService()
+    let adapter = KinoPubBookmarkFolderMembershipProvider(actionsService: service)
+    let contentID = try XCTUnwrap(ContentID(provider: .anime365, integerValue: 42))
+
+    do {
+      _ = try await adapter.membership(for: contentID)
+      XCTFail("Expected unsupported provider error")
+    } catch is KinoPubBookmarkFolderMembershipProvider.AdapterError {
+      // Expected: provider dispatch belongs to composition, not Search presentation.
+    }
+  }
+
   // MARK: - Persistence: relaunch, corruption recovery, account partitioning
+
+  func testProviderQualifiedStateDoesNotCollide() async throws {
+    let service = ScriptedUserActionsService()
+    let (_, view) = makeState(actionsService: service)
+    let kinoPubID = try XCTUnwrap(ContentID(provider: .kinoPub, integerValue: 42))
+    let anime365ID = try XCTUnwrap(ContentID(provider: .anime365, integerValue: 42))
+
+    await view.seedIfAbsent(itemId: kinoPubID, folderIds: [7], inWatchlist: true)
+    await view.seedIfAbsent(itemId: anime365ID, folderIds: [8], inWatchlist: false)
+    await waitUntil("provider states reflected") {
+      view.isBookmarked(itemId: kinoPubID, folderId: 7)
+        && view.isBookmarked(itemId: anime365ID, folderId: 8)
+    }
+
+    XCTAssertEqual(view.inWatchlist(itemId: kinoPubID), true)
+    XCTAssertEqual(view.inWatchlist(itemId: anime365ID), false)
+    XCTAssertFalse(view.isBookmarked(itemId: kinoPubID, folderId: 8))
+    XCTAssertFalse(view.isBookmarked(itemId: anime365ID, folderId: 7))
+
+    let kinoPubEpisodeID = try XCTUnwrap(EpisodeID(provider: .kinoPub, integerValue: 9))
+    let anime365EpisodeID = try XCTUnwrap(EpisodeID(provider: .anime365, integerValue: 9))
+    view.recordPlaybackFinished(itemId: kinoPubID, episodeId: kinoPubEpisodeID)
+    XCTAssertTrue(view.episodeWatched(episodeId: kinoPubEpisodeID, serverWatched: false))
+    XCTAssertFalse(view.episodeWatched(episodeId: anime365EpisodeID, serverWatched: false))
+  }
+
+  func testLegacyPersistenceQualifiesNumericKeys() async throws {
+    let service = ScriptedUserActionsService()
+    let fileURL = directory.appendingPathComponent("legacy-library.json")
+    let legacy = Data(#"{"schemaVersion":2,"records":{"42":{"bookmarkFolderIds":[7],"inWatchlist":true}},"movieWatched":{"42":true},"episodeWatched":{"9":true},"audioPreferences":{},"subtitlePreferences":{},"userVotes":{}}"#.utf8)
+    try legacy.write(to: fileURL)
+    let (_, view) = makeState(actionsService: service, fileURL: fileURL)
+    let contentID = try XCTUnwrap(ContentID(provider: .kinoPub, integerValue: 42))
+
+    await waitUntil("legacy state loaded") {
+      view.isBookmarked(itemId: contentID, folderId: 7)
+    }
+
+    XCTAssertEqual(view.inWatchlist(itemId: contentID), true)
+    XCTAssertTrue(view.movieWatched(itemId: contentID, serverWatched: false))
+    let episodeID = try XCTUnwrap(EpisodeID(provider: .kinoPub, integerValue: 9))
+    XCTAssertTrue(view.episodeWatched(episodeId: episodeID, serverWatched: false))
+    await view.setAudioPreference(
+      itemId: contentID,
+      .init(displayName: "Original", languageTag: nil, index: 0))
+    let migrated = try JSONSerialization.jsonObject(with: Data(contentsOf: fileURL)) as? [String: Any]
+    XCTAssertEqual(migrated?["schemaVersion"] as? Int, 3)
+  }
 
   func testStatePersistsAcrossRepositoryInstances() async {
     let service = ScriptedUserActionsService()
     let fileURL = directory.appendingPathComponent("library.json")
-    let (repository, view) = makeState(actionsService: service, fileURL: fileURL)
+    let (_, view) = makeState(actionsService: service, fileURL: fileURL)
     await view.seedIfAbsent(itemId: 42, folderIds: [7], inWatchlist: true)
     try? await view.setMovieWatched(itemId: 42, value: true)
     try? await view.setBookmark(itemId: 43, folderId: 8, isOn: true)
-    await repository.setAudioPreference(itemId: 42, .init(displayName: "Original", languageTag: "ru", index: 0))
+    await view.setAudioPreference(itemId: 42, .init(displayName: "Original", languageTag: "ru", index: 0))
 
     // "Relaunch": a brand-new repository over the same file.
     let (_, reloaded) = makeState(actionsService: service, fileURL: fileURL)

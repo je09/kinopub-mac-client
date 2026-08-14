@@ -15,33 +15,35 @@ import KinoPubUI
 
 struct MediaCardStatusBadge: View {
   @Environment(\.libraryViewState) private var libraryState
-  private let itemID: Int?
+  private let contentID: ContentID?
   private let isSeries: Bool
   private let serverWatched: Bool
   /// Whether to show the "watched" check (hidden on Continue Watching, where it's redundant).
   var showsWatched: Bool
 
   init(item: MediaItem, showsWatched: Bool = true) {
-    itemID = item.id
+    contentID = item.contentID
     isSeries = item.isSeries
     serverWatched = item.videos?.first?.isWatched ?? false
     self.showsWatched = showsWatched
   }
 
   init(summary: MediaSummary, showsWatched: Bool = true) {
-    itemID = summary.id.provider == .kinoPub ? summary.id.integerValue : nil
+    contentID = summary.id
     isSeries = summary.isSeries
     serverWatched = false
     self.showsWatched = showsWatched
   }
 
   var body: some View {
-    let downloaded = itemID.map { libraryState?.isDownloadedAny(itemId: $0) ?? false } ?? false
+    let downloaded = contentID.map {
+      libraryState?.isDownloadedAny(itemId: $0) ?? false
+    } ?? false
     let downloading = !downloaded
-      && (itemID.map { libraryState?.isDownloadingAny(itemId: $0) ?? false } ?? false)
+      && (contentID.map { libraryState?.isDownloadingAny(itemId: $0) ?? false } ?? false)
     let watched = showsWatched
       && !isSeries
-      && (itemID.map {
+      && (contentID.map {
         libraryState?.movieWatched(itemId: $0, serverWatched: serverWatched) ?? false
       } ?? false)
 

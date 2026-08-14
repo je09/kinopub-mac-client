@@ -38,6 +38,7 @@ production_force_operations="$(count_force_operations KinoPubAppleClient Package
 comments_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Comments -g '*.swift')"
 search_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Search -g '*.swift')"
 collections_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Collections -g '*.swift')"
+view_provider_branch_violations="$(count_matches '\.(kinoPub|anime365)' KinoPubAppleClient/Views -g '*.swift')"
 concrete_service_transport_dependencies="$(count_matches '(apiClient: APIClient|APIClient[),])' KinoPubAppleClient/Services -g '*ServiceImpl.swift')"
 library_mutation_bypasses="$(count_matches '(actionsService|userActionsService)\.(toggleBookmark|toggleWatchlist|toggleWatching|createBookmarkFolder|removeBookmarkFolder|vote)\(' KinoPubAppleClient/Views KinoPubAppleClient/States -g '*.swift')"
 service_locator_violations="$(count_matches '(@Environment\(\\\.dependencies\)|AppContext\.shared|SectionVisibilityStore\.shared)' KinoPubAppleClient -g '*.swift')"
@@ -74,6 +75,7 @@ cat <<REPORT
 | Comments boundary violations (blocking) | $comments_boundary_violations |
 | Search boundary violations (blocking) | $search_boundary_violations |
 | Collections boundary violations (blocking) | $collections_boundary_violations |
+| Provider branches in Presentation (blocking) | $view_provider_branch_violations |
 | Service implementations tied to concrete APIClient (blocking) | $concrete_service_transport_dependencies |
 | Direct library mutation bypasses (blocking) | $library_mutation_bypasses |
 | Service-locator/environment-bag violations (blocking) | $service_locator_violations |
@@ -130,6 +132,11 @@ fi
 
 if [[ "$collections_boundary_violations" != "0" ]]; then
   echo "Collections must not import KinoPubBackend or access AppContext.shared" >&2
+  exit 1
+fi
+
+if [[ "$view_provider_branch_violations" != "0" ]]; then
+  echo "Presentation must dispatch through provider-neutral capabilities, not concrete providers" >&2
   exit 1
 fi
 
