@@ -10,11 +10,9 @@ import Foundation
 import KinoPubBackend
 import KinoPubDomain
 
-/// A locally persisted resume point and the temporary kino.pub display snapshot used by the
-/// current Continue Watching UI. Playback identity and timing stay provider-neutral.
+/// A locally persisted, provider-neutral resume point.
 public struct LocalWatchEntry: Codable, Identifiable {
   public let record: PlaybackRecord
-  public let item: MediaItem
   public let season: Int?
   public let episode: Int?
 
@@ -33,9 +31,8 @@ public struct LocalWatchEntry: Codable, Identifiable {
   public var progress: Double? { watch.fraction }
   public var finished: Bool { watch.isFinished }
 
-  init(record: PlaybackRecord, item: MediaItem, season: Int?, episode: Int?) {
+  init(record: PlaybackRecord, season: Int?, episode: Int?) {
     self.record = record
-    self.item = item
     self.season = season
     self.episode = episode
   }
@@ -54,18 +51,19 @@ public struct LocalWatchEntry: Codable, Identifiable {
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    let item = try container.decode(MediaItem.self, forKey: .item)
     let contentID: ContentID
     if let persistedID = try container.decodeIfPresent(ContentID.self, forKey: .contentID) {
       contentID = persistedID
-    } else if let legacyID = ContentID(provider: .kinoPub, integerValue: item.id) {
-      contentID = legacyID
     } else {
-      throw DecodingError.dataCorruptedError(
-        forKey: .contentID,
-        in: container,
-        debugDescription: "Legacy media identifier must be positive."
-      )
+      let legacyItem = try container.decode(MediaItem.self, forKey: .item)
+      guard let legacyID = ContentID(provider: .kinoPub, integerValue: legacyItem.id) else {
+        throw DecodingError.dataCorruptedError(
+          forKey: .contentID,
+          in: container,
+          debugDescription: "Legacy media identifier must be positive."
+        )
+      }
+      contentID = legacyID
     }
 
     let episodeID = try container.decodeIfPresent(EpisodeID.self, forKey: .episodeID)
@@ -89,14 +87,12 @@ public struct LocalWatchEntry: Codable, Identifiable {
     }
 
     self.record = record
-    self.item = item
     season = try container.decodeIfPresent(Int.self, forKey: .season)
     episode = try container.decodeIfPresent(Int.self, forKey: .episode)
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(item, forKey: .item)
     try container.encode(record.contentID, forKey: .contentID)
     try container.encodeIfPresent(record.episodeID, forKey: .episodeID)
     try container.encodeIfPresent(record.translationID, forKey: .translationID)
@@ -118,9 +114,8 @@ final class LocalWatchProgressStore {
   private let fileURL: URL?
   private let now: () -> Date
   private let lock = NSLock()
-  /// In-memory snapshots of items the user has opened this session (so episode playback,
-  /// whose `PlayableItem` is an `Episode`, can still resolve the parent series artwork).
-  private var snapshots: [ContentID: MediaItem] = [:]
+  /// Content opened this session; prevents recording unrelated player callbacks.
+  private var knownContentIDs: Set<ContentID> = []
   private var entries: [ContentID: LocalWatchEntry] = [:]
 
   init(fileURL: URL, now: @escaping () -> Date = Date.init) {
@@ -135,26 +130,24 @@ final class LocalWatchProgressStore {
     self.now = now
   }
 
-  /// Remember the artwork/title for a kino.pub item the user is browsing (cheap, in-memory only).
+  /// Transitional DTO boundary used by detail screens.
   func cacheItem(_ item: MediaItem) {
-    guard let contentID = ContentID(provider: .kinoPub, integerValue: item.id) else { return }
-    cacheItem(item, as: contentID)
+    guard let contentID = item.contentID else { return }
+    register(contentID)
   }
 
-  /// Provider-qualified snapshot boundary used while Continue Watching still renders `MediaItem`.
-  func cacheItem(_ item: MediaItem, as contentID: ContentID) {
+  func register(_ contentID: ContentID) {
     lock.lock(); defer { lock.unlock() }
-    snapshots[contentID] = item
+    knownContentIDs.insert(contentID)
   }
 
   /// Record a provider-neutral resume point after a display snapshot has been cached.
   func recordProgress(_ record: PlaybackRecord, season: Int?, episode: Int?) {
     guard record.position >= Self.minimumSeconds, record.position < record.duration else { return }
     lock.lock(); defer { lock.unlock() }
-    guard let snapshot = snapshots[record.contentID] ?? entries[record.contentID]?.item else { return }
+    guard knownContentIDs.contains(record.contentID) || entries[record.contentID] != nil else { return }
     entries[record.contentID] = LocalWatchEntry(
       record: record,
-      item: snapshot,
       season: season,
       episode: episode)
     persist()

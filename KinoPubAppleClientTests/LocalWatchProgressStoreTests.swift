@@ -80,8 +80,8 @@ final class LocalWatchProgressStoreTests: XCTestCase {
     let store = LocalWatchProgressStore(fileURL: fileURL)
     let kinoPubID = try XCTUnwrap(ContentID(provider: .kinoPub, integerValue: 12))
     let anime365ID = try XCTUnwrap(ContentID(provider: .anime365, integerValue: 12))
-    store.cacheItem(.mock(id: 12), as: kinoPubID)
-    store.cacheItem(.mock(id: 12), as: anime365ID)
+    store.register(kinoPubID)
+    store.register(anime365ID)
     let date = Date(timeIntervalSince1970: 100)
     let kinoPubRecord = try XCTUnwrap(PlaybackRecord(
       contentID: kinoPubID, position: 20, duration: 100, updatedAt: date))
