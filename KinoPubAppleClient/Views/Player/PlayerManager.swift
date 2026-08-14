@@ -56,6 +56,7 @@ final class PlayerManager: ObservableObject {
   private var playItem: any PlayableItem
   private let watchMode: WatchMode
   private let localProgressStore: LocalWatchProgressStore
+  private let libraryState: LibraryViewState
   private let mediaPreferences: MediaPreferenceStore
   private let playbackActivity: any PlaybackActivityCoordinating
   private let remoteCommands: any PlayerRemoteCommandManaging
@@ -91,6 +92,7 @@ final class PlayerManager: ObservableObject {
     self.playItem = playItem
     self.watchMode = watchMode
     self.localProgressStore = localProgressStore
+    self.libraryState = libraryState
     self.mediaPreferences = MediaPreferenceStore(preferences: preferences, libraryState: libraryState)
     self.playbackActivity = playbackActivity
     self.remoteCommands = remoteCommands
@@ -558,6 +560,9 @@ final class PlayerManager: ObservableObject {
     let duration = player.currentItem?.duration.seconds ?? 0
     guard duration.isFinite, duration > 0 else { return }
     localProgressStore.clear(id: playItem.metadata.id)
+    libraryState.recordPlaybackFinished(
+      itemId: playItem.metadata.id,
+      episodeId: (playItem as? Episode)?.id)
     submitWatchMark(time: Int(duration))
   }
 

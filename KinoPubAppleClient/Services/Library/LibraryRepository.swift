@@ -437,6 +437,20 @@ actor LibraryRepository {
     emitSnapshot()
   }
 
+  /// Project a completed playback immediately while the mark-time request converges remotely.
+  /// This is not a watched-toggle command: normal playback completion is reported through
+  /// `/watching/marktime`, and the next detail response clears this override once it agrees.
+  func recordPlaybackFinished(itemId: Int, episodeId: Int?) {
+    ensureLoaded()
+    if let episodeId {
+      episodeWatchedOverride[episodeId] = true
+    } else {
+      movieWatchedOverride[itemId] = true
+    }
+    persist()
+    emitSnapshot()
+  }
+
   /// Drop optimistic overrides that fresh server data now confirms; overrides that still differ
   /// (a toggle still in flight) are kept so the server drives again once it agrees.
   func reconcileWatched(movieItemId: Int, serverMovieWatched: Bool?, episodes: [(id: Int, watched: Bool)]) {

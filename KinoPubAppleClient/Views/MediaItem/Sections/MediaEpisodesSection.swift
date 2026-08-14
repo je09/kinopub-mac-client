@@ -45,7 +45,7 @@ struct MediaEpisodesSection: View {
                       episode: episode.number)]
                   )
                   .overlay(alignment: .topTrailing) {
-                    if model.isEpisodeWatched(episode) {
+                    if model.isEpisodeWatched(episode, season: season.number) {
                       // Neutral "watched" eye (not the loud accent checkmark).
                       Image(systemName: "eye.fill")
                         .font(.system(size: 15, weight: .semibold))
@@ -71,7 +71,7 @@ struct MediaEpisodesSection: View {
                   Button {
                     model.toggleEpisodeWatched(episode: episode, season: season.number)
                   } label: {
-                    let watched = model.isEpisodeWatched(episode)
+                    let watched = model.isEpisodeWatched(episode, season: season.number)
                     Label(
                       watched ? "Mark as Unwatched".localized : "Mark as Watched".localized,
                       systemImage: watched ? "eye.fill" : "eye")
@@ -184,7 +184,7 @@ struct MediaEpisodesSection: View {
   }
 
   private func episodeProgress(_ episode: Episode, in season: Season) -> Double? {
-    if model.isEpisodeWatched(episode) { return 1.0 }
+    if model.isEpisodeWatched(episode, season: season.number) { return 1.0 }
     let serverProgress = episode.watching.time > 0 ? episode.watchProgress.fraction : nil
     // Overlay the local resume point so a just-watched episode shows progress instantly.
     let localProgress = model.localProgressFraction(season: season.number, episode: episode.number)

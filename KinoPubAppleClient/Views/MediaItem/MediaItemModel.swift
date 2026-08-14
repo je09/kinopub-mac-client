@@ -49,8 +49,14 @@ class MediaItemModel: ObservableObject {
   public var primaryDirector: String? { directorNames.first }
   public var primaryActor: String? { castNames.first }
   /// Effective watched state for an episode (client optimistic override first, then server data).
-  public func isEpisodeWatched(_ episode: Episode) -> Bool {
-    libraryState.episodeWatched(episodeId: episode.id, serverWatched: episode.isWatched)
+  public func isEpisodeWatched(_ episode: Episode, season: Int? = nil) -> Bool {
+    let locallyFinished = localProgressStore.entry(
+      forId: mediaItemId,
+      season: season ?? episode.seasonNumber,
+      episode: episode.number)?.finished == true
+    return libraryState.episodeWatched(
+      episodeId: episode.id,
+      serverWatched: episode.isWatched || locallyFinished)
   }
   
   /// Effective watched state for a movie (client optimistic override first, then server data).

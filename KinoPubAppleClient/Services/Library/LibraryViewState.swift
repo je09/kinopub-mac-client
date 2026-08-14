@@ -175,6 +175,17 @@ final class LibraryViewState: ObservableObject {
                                     target: .watched(value), before: nil))
   }
 
+  /// Reflect natural playback completion synchronously; persistence and server reconciliation stay
+  /// behind the repository, while the episode card can redraw before the player route is popped.
+  func recordPlaybackFinished(itemId: Int, episodeId: Int?) {
+    if let episodeId {
+      episodeWatchedOverride[episodeId] = true
+    } else {
+      movieWatchedOverride[itemId] = true
+    }
+    Task { await repository.recordPlaybackFinished(itemId: itemId, episodeId: episodeId) }
+  }
+
   /// Optimistically flip episode watched state; returns the new state.
   @discardableResult
   func toggleEpisodeWatched(itemId: Int, episodeId: Int, video: Int, season: Int) async throws -> Bool {
