@@ -98,13 +98,12 @@ struct MediaItemView: View {
         MediaRelatedSection(model: itemModel)
         MediaPeopleShelvesSection(model: itemModel)
         MediaMetadataSection(
-          mediaItem: mediaItem,
-          model: itemModel,
-          usesSidebar: usesSidebarSections,
-          openSection: { filter in
-            navigationState.pendingCategoryFilter = filter
-            navigationState.sidebarSelection = .category(filter.contentType)
-          })
+          display: itemModel.metadataDisplay(
+            usesSidebar: usesSidebarSections,
+            openSection: { filter in
+              navigationState.pendingCategoryFilter = filter
+              navigationState.sidebarSelection = .category(filter.contentType)
+            }))
         MediaCommentsSection(showComments: $showComments, isSkeleton: isSkeleton)
       }
       .padding(.bottom, 32)

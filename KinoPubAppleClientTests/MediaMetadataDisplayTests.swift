@@ -1,0 +1,38 @@
+import XCTest
+import KinoPubBackend
+@testable import KinoPub
+
+@MainActor
+final class MediaMetadataDisplayTests: XCTestCase {
+  private func makeModel() -> MediaItemModel {
+    AppDependencies.preview().featureFactories.media.makeMediaItemModel(id: MediaItem.mock().id)
+  }
+
+  func testBuildsRatingsYearStatusAndVoice() {
+    let model = makeModel()
+    let display = model.metadataDisplay(usesSidebar: true) { _ in }
+
+    XCTAssertEqual(display.year, 2023)
+    XCTAssertEqual(display.ratings.imdbScore, 8.1)
+    XCTAssertNil(display.ratings.kinopubScore)  // mock has rating_percentage 0
+    XCTAssertEqual(display.ratings.kinopoiskScore ?? 0, 8.3, accuracy: 0.001)
+    XCTAssertEqual(display.ratings.kinopubVotes, 0)
+    XCTAssertTrue(display.isSeries == false)
+    XCTAssertNil(display.status)
+    XCTAssertTrue(display.voice?.isEmpty == false)
+    XCTAssertNil(display.yearFacet?.route)
+    XCTAssertNotNil(display.yearFacet?.action)
+    XCTAssertEqual(display.directors.first?.title, "Джеймс Ганн")
+  }
+
+  func testNonSidebarFacetsExposeRoutesInsteadOfActions() {
+    let model = makeModel()
+    let display = model.metadataDisplay(usesSidebar: false) { _ in }
+
+    XCTAssertNil(display.yearFacet?.action)
+    XCTAssertNotNil(display.yearFacet?.route)
+    XCTAssertFalse(display.countries.isEmpty)
+    XCTAssertNotNil(display.countries.first?.route)
+    XCTAssertNil(display.countries.first?.action)
+  }
+}

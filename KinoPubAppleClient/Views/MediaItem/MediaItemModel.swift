@@ -229,6 +229,101 @@ class MediaItemModel: ObservableObject {
     preferredThreeDMode = mode
     preferences.setThreeDMode(mode)
   }
+
+  // MARK: - Metadata display (DTO-free section input)
+
+  /// Builds the metadata section's display value. Facets either push a route (non-sidebar) or
+  /// deep-link into a sidebar category; the model decides using `usesSidebar`, keeping the section
+  /// free of provider DTO types.
+  func metadataDisplay(
+    usesSidebar: Bool,
+    openSection: @escaping (MediaItemsFilter) -> Void
+  ) -> MediaMetadataDisplay {
+    func facet(
+      id: Int,
+      title: String,
+      filter: MediaItemsFilter?,
+      route: (any Hashable)?
+    ) -> MediaMetadataDisplay.Facet? {
+      let action: (() -> Void)?
+      if usesSidebar, let filter {
+        action = { openSection(filter) }
+      } else {
+        action = nil
+      }
+      return MediaMetadataDisplay.Facet(
+        id: id,
+        title: title,
+        route: usesSidebar ? nil : route,
+        action: action)
+    }
+
+    let year = mediaItem.year > 0 ? mediaItem.year : nil
+    let yearFacet = year.flatMap {
+      facet(id: $0, title: "\($0)", filter: yearFilter($0), route: yearRoute($0))
+    }
+    let countryFacets = mediaItem.countries.enumerated().compactMap { index, country in
+      facet(
+        id: index,
+        title: country.title,
+        filter: countryFilter(id: country.id),
+        route: countryRoute(id: country.id, title: country.title))
+    }
+    let directorFacets = directorNames.enumerated().compactMap { index, name in
+      facet(id: index, title: name, filter: nil, route: directorRoute(name))
+    }
+
+    let totalText: String?
+    if mediaItem.isSeries, let seasons = mediaItem.seasons, !seasons.isEmpty {
+      let episodes = seasons.reduce(0) { $0 + $1.episodes.count }
+      totalText = "\(seasons.count) \("seasons".localized), \(episodes) \("episodes".localized)"
+    } else {
+      totalText = nil
+    }
+
+    return MediaMetadataDisplay(
+      year: year,
+      yearFacet: yearFacet,
+      countries: countryFacets,
+      directors: directorFacets,
+      ratings: MediaMetadataDisplay.Ratings(
+        kinopubScore: mediaItem.ratingPercentage > 0 ? mediaItem.ratingPercentage / 10.0 : nil,
+        kinopubVotes: mediaItem.ratingVotes,
+        imdbScore: mediaItem.imdbRating,
+        imdbVotes: mediaItem.imdbVotes,
+        kinopoiskScore: mediaItem.kinopoiskRating,
+        kinopoiskVotes: mediaItem.kinopoiskVotes),
+      isSeries: mediaItem.isSeries,
+      status: mediaItem.isSeries ? (mediaItem.finished ? "Finished".localized : "Ongoing".localized) : nil,
+      totalText: totalText,
+      durationText: Self.metadataDurationText(
+        average: mediaItem.duration.average,
+        total: mediaItem.duration.total),
+      voice: mediaItem.voice?.trimmingCharacters(in: .whitespacesAndNewlines))
+  }
+
+  private static func metadataDurationText(average: Double, total: Double) -> String {
+    var parts: [String] = []
+    if average > 0 {
+      let minutes = Int(average / 60)
+      let clock = Self.metadataClock(average)
+      parts.append("≈ \(clock) (\(minutes) \("min".localized))")
+    }
+    if total > 0 {
+      parts.append("\("total".localized): \(Self.metadataAbbreviated(total))")
+    }
+    return parts.joined(separator: ", ")
+  }
+
+  private static func metadataClock(_ seconds: Double) -> String {
+    Swift.Duration.seconds(seconds).formatted(
+      .time(pattern: .hourMinuteSecond(padHourToLength: 2)))
+  }
+
+  private static func metadataAbbreviated(_ seconds: Double) -> String {
+    Swift.Duration.seconds(seconds).formatted(
+      .units(allowed: [.days, .hours, .minutes], width: .abbreviated))
+  }
   
   func fetchData(includeSupplementary: Bool = true) {
     Task {

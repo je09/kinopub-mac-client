@@ -4,38 +4,16 @@
 //
 //  Apple TV-style "Information" + "Languages" block for the media detail page. Prefers a two-column
 //  layout and falls back to a stacked one when too narrow. Preserves the IMDB / Kinopoisk deep
-//  links (issue #44).
+//  links (issue #44). Renders a DTO-free `MediaMetadataDisplay`; provider/DTO knowledge stays in
+//  the model.
 //
 
 import SwiftUI
-import KinoPubBackend
 import KinoPubUI
 
 struct MediaMetadataSection: View {
 
-  let mediaItem: MediaItem
-  @ObservedObject var model: MediaItemModel
-  let usesSidebar: Bool
-  let openSection: (MediaItemsFilter) -> Void
-
-  /// A tappable facet that deep-links into a section (wide) or pushes a filtered catalog (compact).
-  @ViewBuilder
-  private func sectionFacet<Label: View>(
-    filter: MediaItemsFilter,
-    route: (any Hashable)?,
-    @ViewBuilder label: () -> Label
-  ) -> some View {
-    if usesSidebar {
-      Button {
-        openSection(filter)
-      } label: {
-        label()
-      }
-      .buttonStyle(.plain)
-    } else {
-      facetLink(route, label: label)
-    }
-  }
+  let display: MediaMetadataDisplay
 
   var body: some View {
     // Prefer a two-column layout, but fall back to a stacked layout when the
@@ -60,25 +38,22 @@ struct MediaMetadataSection: View {
     VStack(alignment: .leading, spacing: 12) {
       sectionTitle("Information".localized)
 
-      if mediaItem.year > 0 {
+      if let yearFacet = display.yearFacet {
         facetRow(
           label: "Premiere".localized,
-          value: "\(mediaItem.year)",
-          filter: model.yearFilter(mediaItem.year),
-          route: model.yearRoute(mediaItem.year))
+          value: "\(display.year ?? 0)",
+          route: yearFacet.route,
+          action: yearFacet.action)
       }
 
-      if !mediaItem.countries.isEmpty {
+      if !display.countries.isEmpty {
         VStack(alignment: .leading, spacing: 2) {
           Text("Country".localized.uppercased())
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(Color.KinoPub.subtitle)
           FlowLayout(spacing: 10, lineSpacing: 6) {
-            ForEach(Array(mediaItem.countries.enumerated()), id: \.offset) { _, country in
-              sectionFacet(
-                filter: model.countryFilter(id: country.id),
-                route: model.countryRoute(id: country.id, title: country.title)
-              ) {
+            ForEach(display.countries) { country in
+              facetControl(route: country.route, action: country.action) {
                 facetValueText(country.title, isLink: true)
               }
             }
@@ -86,88 +61,54 @@ struct MediaMetadataSection: View {
         }
       }
 
-      if !model.directorNames.isEmpty {
+      if !display.directors.isEmpty {
         VStack(alignment: .leading, spacing: 2) {
           Text("Director".localized.uppercased())
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(Color.KinoPub.subtitle)
           FlowLayout(spacing: 10, lineSpacing: 6) {
-            ForEach(Array(model.directorNames.enumerated()), id: \.offset) { _, name in
-              facetLink(model.directorRoute(name)) {
-                facetValueText(name, isLink: model.directorRoute(name) != nil)
+            ForEach(display.directors) { director in
+              facetControl(route: director.route, action: director.action) {
+                facetValueText(director.title, isLink: true)
               }
             }
           }
         }
       }
 
-      if (mediaItem.imdbRating ?? 0) > 0 || (mediaItem.kinopoiskRating ?? 0) > 0 || (kinopubScore ?? 0) > 0 {
+      let ratings = display.ratings
+      if (ratings.imdbScore ?? 0) > 0 || (ratings.kinopoiskScore ?? 0) > 0 || (ratings.kinopubScore ?? 0) > 0 {
         VStack(alignment: .leading, spacing: 4) {
           Text("Rating".localized.uppercased())
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(Color.KinoPub.subtitle)
           RatingsDetailRow(
-            kinopubScore: kinopubScore,
-            kinopubVotes: mediaItem.ratingVotes,
-            imdbScore: mediaItem.imdbRating,
-            imdbVotes: mediaItem.imdbVotes,
-            kinopoiskScore: mediaItem.kinopoiskRating,
-            kinopoiskVotes: mediaItem.kinopoiskVotes)
+            kinopubScore: ratings.kinopubScore,
+            kinopubVotes: ratings.kinopubVotes,
+            imdbScore: ratings.imdbScore,
+            imdbVotes: ratings.imdbVotes,
+            kinopoiskScore: ratings.kinopoiskScore,
+            kinopoiskVotes: ratings.kinopoiskVotes)
         }
       }
 
-      if mediaItem.isSeries {
-        infoRow(label: "Status".localized, value: statusValue)
-        if let total = totalValue {
+      if display.isSeries {
+        if let status = display.status {
+          infoRow(label: "Status".localized, value: status)
+        }
+        if let total = display.totalText {
           infoRow(label: "Total".localized, value: total)
         }
-        infoRow(label: "Duration".localized, value: durationValue)
+        infoRow(label: "Duration".localized, value: display.durationText)
       }
     }
-  }
-
-  // MARK: - Series info helpers
-
-  private var statusValue: String {
-    mediaItem.finished ? "Finished".localized : "Ongoing".localized
-  }
-
-  private var totalValue: String? {
-    guard let seasons = mediaItem.seasons, !seasons.isEmpty else { return nil }
-    let episodes = seasons.reduce(0) { $0 + $1.episodes.count }
-    return "\(seasons.count) \("seasons".localized), \(episodes) \("episodes".localized)"
-  }
-
-  private var durationValue: String {
-    let average = mediaItem.duration.average
-    let total = mediaItem.duration.total
-    var parts: [String] = []
-    if average > 0 {
-      let minutes = Int(average / 60)
-      parts.append("≈ \(Self.clock(average)) (\(minutes) \("min".localized))")
-    }
-    if total > 0 {
-      parts.append("\("total".localized): \(Self.abbreviated(total))")
-    }
-    return parts.joined(separator: ", ")
-  }
-
-  private static func clock(_ seconds: Double) -> String {
-    Swift.Duration.seconds(seconds).formatted(
-      .time(pattern: .hourMinuteSecond(padHourToLength: 2)))
-  }
-
-  private static func abbreviated(_ seconds: Double) -> String {
-    Swift.Duration.seconds(seconds).formatted(
-      .units(allowed: [.days, .hours, .minutes], width: .abbreviated))
   }
 
   // MARK: - Languages
 
   @ViewBuilder
   private var languages: some View {
-    let voice = mediaItem.voice?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    if !voice.isEmpty {
+    if let voice = display.voice, !voice.isEmpty {
       VStack(alignment: .leading, spacing: 12) {
         sectionTitle("Languages".localized)
         infoRow(label: "Audio", value: voice)
@@ -194,31 +135,36 @@ struct MediaMetadataSection: View {
     }
   }
 
-  /// An info row whose value is tappable (when a `route` exists) to open a
-  /// filtered catalog (e.g. year).
+  /// A tappable facet row whose value opens a filtered catalog / deep link.
   @ViewBuilder
   private func facetRow(
-    label: String, value: String, filter: MediaItemsFilter? = nil, route: (any Hashable)?
+    label: String,
+    value: String,
+    route: (any Hashable)?,
+    action: (() -> Void)?
   ) -> some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(label.uppercased())
         .font(.system(size: 11, weight: .semibold))
         .foregroundStyle(Color.KinoPub.subtitle)
-      if let filter {
-        sectionFacet(filter: filter, route: route) {
-          facetValueText(value, isLink: route != nil)
-        }
-      } else {
-        facetLink(route) {
-          facetValueText(value, isLink: route != nil)
-        }
+      facetControl(route: route, action: action) {
+        facetValueText(value, isLink: route != nil || action != nil)
       }
     }
   }
 
   @ViewBuilder
-  private func facetLink<Label: View>(_ route: (any Hashable)?, @ViewBuilder label: () -> Label) -> some View {
-    if let route {
+  private func facetControl<Label: View>(
+    route: (any Hashable)?,
+    action: (() -> Void)?,
+    @ViewBuilder label: () -> Label
+  ) -> some View {
+    if let action {
+      Button(action: action) {
+        label()
+      }
+      .buttonStyle(.plain)
+    } else if let route {
       NavigationLink(value: route) {
         label()
       }
@@ -232,22 +178,5 @@ struct MediaMetadataSection: View {
     Text(value)
       .font(.system(size: 14, weight: isLink ? .semibold : .regular))
       .foregroundStyle(isLink ? Color.accentColor : Color.KinoPub.text)
-  }
-
-  // MARK: - Deep links (issue #44)
-
-  /// kino.pub's own rating on a 0–10 scale (the API gives it as a 0–100 percentage). nil when unrated.
-  private var kinopubScore: Double? {
-    mediaItem.ratingPercentage > 0 ? mediaItem.ratingPercentage / 10.0 : nil
-  }
-
-  private var imdbURL: URL? {
-    guard let imdb = mediaItem.imdb, imdb > 0 else { return nil }
-    return URL(string: "https://www.imdb.com/title/tt\(String(format: "%07d", imdb))/")
-  }
-
-  private var kinopoiskURL: URL? {
-    guard let kinopoisk = mediaItem.kinopoisk, kinopoisk > 0 else { return nil }
-    return URL(string: "https://www.kinopoisk.ru/film/\(kinopoisk)/")
   }
 }
