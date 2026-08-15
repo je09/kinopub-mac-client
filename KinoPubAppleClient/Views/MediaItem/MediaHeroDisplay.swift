@@ -10,7 +10,7 @@ import Foundation
 import KinoPubDomain
 
 struct MediaHeroDisplay {
-  let localizedTitle: String
+  var localizedTitle: String
   let posterURL: String
   let trailerURL: String?
   let plot: String
@@ -59,6 +59,13 @@ struct MediaHeroDisplay {
     malRating = metadata.malRating
     firstVideoWatchingTime = Int(details.videos.first?.watching.position ?? 0)
     firstVideoNumber = details.videos.first?.number
+  }
+
+  /// A copy with an overridden title (the franchise view shows the base anime name).
+  func withTitle(_ title: String) -> MediaHeroDisplay {
+    var copy = self
+    copy.localizedTitle = title
+    return copy
   }
 
   private static func genreLine(kind: MediaKind, genres: [String]) -> String {

@@ -407,7 +407,31 @@ class MediaItemModel: ObservableObject {
   /// Pure display reads for the hero; the placeholder shell carries the skeleton state before load.
   var heroDisplay: MediaHeroDisplay {
     let base = details ?? MediaDetails.placeholder(contentID: contentID)
-    return MediaHeroDisplay(details: base.withTrailer(effectiveTrailerURL))
+    // The franchise view shows the anime name (base title) instead of the opened season's
+    // "… 3 сезон" suffix.
+    let display = base.withTrailer(effectiveTrailerURL)
+    guard let franchiseBaseTitle else { return MediaHeroDisplay(details: display) }
+    return MediaHeroDisplay(details: display).withTitle(franchiseBaseTitle)
+  }
+
+  /// The franchise base title ("Реинкарнация безработного") with the season/part markers stripped;
+  /// nil for standalone titles.
+  var franchiseBaseTitle: String? {
+    guard franchiseSeasons.count > 1, let title = details?.localizedTitle else { return nil }
+    var base = title.replacingOccurrences(
+      of: #"(?:сезон\s*(\d+)|(\d+)\s*сезон(?:а|ов)?)"#,
+      with: "",
+      options: .regularExpression)
+    base = base.replacingOccurrences(
+      of: #"\s(?:iv|ix|v?i{1,3}|x)(?=[:\s]|$)"#,
+      with: "",
+      options: .regularExpression)
+    base = base.replacingOccurrences(
+      of: #"\s(?:season|part)\s*(\d+)(?=[:\s]|$)"#,
+      with: "",
+      options: .regularExpression)
+    let trimmed = base.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? title : trimmed
   }
 
   /// Resolves everything IMDb-backed for an Anime365 title once its id is known: the trailer
