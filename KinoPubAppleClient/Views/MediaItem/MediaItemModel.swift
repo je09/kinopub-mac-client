@@ -504,6 +504,7 @@ class MediaItemModel: ObservableObject {
           let watchOrderLoader
     else { return }
     let entries = await watchOrderLoader(seriesID)
+    Logger.app.debug("franchise watch order for \(seriesID): \(entries.count) entries")
     guard !Task.isCancelled, !entries.isEmpty else { return }
     franchiseSeasons = entries
     guard let detailsLoader = franchiseDetailsLoader else { return }
