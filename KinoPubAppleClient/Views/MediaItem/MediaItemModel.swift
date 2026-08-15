@@ -34,7 +34,7 @@ class MediaItemModel: ObservableObject {
   private let trailerProvider: (any TrailerProviding)?
   private let imdbSearchProvider: (any IMDbSearchProviding)?
   private let imdbIDCache: (any IMDbIDCaching)?
-  private let watchOrderLoader: (@Sendable (Int) async -> [Anime365WatchOrderEntry])?
+  private let watchOrderLoader: (@Sendable (ContentID) async -> [Anime365WatchOrderEntry])?
   private let franchiseDetailsLoader: (@Sendable (Int) async throws -> MediaDetails)?
   private let franchiseSeasonRouteProvider: (@MainActor @Sendable (Int) -> (any Hashable)?)?
   /// Resolves a provider trailer episode's stream (Anime365 preview entries); nil for providers
@@ -343,7 +343,7 @@ class MediaItemModel: ObservableObject {
     imdbSearchProvider: (any IMDbSearchProviding)? = NoopIMDbSearchProvider(),
     trailerResolver: (@Sendable (ContentID, EpisodeID) async -> URL?)? = nil,
     imdbIDCache: (any IMDbIDCaching)? = nil,
-    watchOrderLoader: (@Sendable (Int) async -> [Anime365WatchOrderEntry])? = nil,
+    watchOrderLoader: (@Sendable (ContentID) async -> [Anime365WatchOrderEntry])? = nil,
     franchiseDetailsLoader: (@Sendable (Int) async throws -> MediaDetails)? = nil,
     franchiseSeasonRouteProvider: (@MainActor @Sendable (Int) -> (any Hashable)?)? = nil,
     recommendationsRepository: any RecommendationRepository,
@@ -512,13 +512,13 @@ class MediaItemModel: ObservableObject {
   }
 
   /// Fetches the franchise watch order + each sibling season's details (best-effort; the site may
-  /// omit the order for standalone titles).
+  /// omit the order for standalone titles). The loader closure (composition) gates the provider:
+  /// the anime365 watch order must never run for a kino.pub id, because the anime365 series ids
+  /// overlap the kino.pub id space.
   private func loadFranchiseSeasons(for details: MediaDetails) async {
-    guard let seriesID = details.contentID.integerValue,
-          let watchOrderLoader
-    else { return }
-    let entries = await watchOrderLoader(seriesID)
-    Logger.app.debug("franchise watch order for \(seriesID): \(entries.count) entries")
+    guard let watchOrderLoader else { return }
+    let entries = await watchOrderLoader(details.contentID)
+    Logger.app.debug("franchise watch order for \(details.contentID): \(entries.count) entries")
     guard !Task.isCancelled, !entries.isEmpty else { return }
     franchiseSeasons = entries
     guard let detailsLoader = franchiseDetailsLoader else { return }

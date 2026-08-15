@@ -320,8 +320,12 @@ struct MediaFeatureFactory {
         return try? await playback.playbackSource(
           for: contentID, episode: episodeID, translation: nil).url
       },
-      watchOrderLoader: { [secondaryWatching = anime365Watching] seriesID in
-        guard let secondaryWatching else { return [] }
+      watchOrderLoader: { [secondaryWatching = anime365Watching] contentID in
+        // Anime365-only: the anime365 series ids overlap the kino.pub id space, so a kino.pub id
+        // would resolve to an unrelated anime365 series.
+        guard contentID.provider == .anime365, let secondaryWatching,
+              let seriesID = contentID.integerValue
+        else { return [] }
         return (try? await secondaryWatching.watchOrder(seriesID: seriesID)) ?? []
       },
       franchiseDetailsLoader: { [catalog = anime365Catalog] seriesID in
