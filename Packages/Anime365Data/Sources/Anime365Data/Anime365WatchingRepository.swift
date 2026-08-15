@@ -2,15 +2,17 @@ import Foundation
 import Anime365Backend
 import KinoPubDomain
 
-/// One franchise season (the Shikimori-derived watch order): the anime365 series id + its number.
+/// One franchise season (the Shikimori-derived watch order): the season number + ALL of its
+/// anime365 series ids (the base entry and any "Part 2"/special continuations whose episodes
+/// belong to the same season).
 public struct Anime365WatchOrderEntry: Equatable, Sendable {
-  public let seriesID: Int
   public let seasonNumber: Int
+  public let seriesIDs: [Int]
   public let episodeCount: Int?
 
-  public init(seriesID: Int, seasonNumber: Int, episodeCount: Int?) {
-    self.seriesID = seriesID
+  public init(seasonNumber: Int, seriesIDs: [Int], episodeCount: Int?) {
     self.seasonNumber = seasonNumber
+    self.seriesIDs = seriesIDs
     self.episodeCount = episodeCount
   }
 }
@@ -98,33 +100,28 @@ public actor Anime365WatchingRepository: WatchingRepository {
     // the romaji/ru title gives the season; entries without a marker are season 1. Keep the
     // fullest series of each distinct season (the special before the real season has 1 episode),
     // ordered by the season number so the franchise shows Сезон 1..N.
-    var bestBySeason: [Int: (seriesID: Int, episodes: Int)] = [:]
-    var baseBySeason: [Int: Int] = [:]   // the part/special-free series of each season
+    // Group every chain entry into its season; the season keeps ALL its series ids (the base
+    // entry first, then the parts/specials) so the app can merge their episodes into one season.
+    var bySeason: [Int: (ids: [Int], totalEpisodes: Int)] = [:]
     for id in chain {
       guard let series = try? await self.series(malID: id) else { continue }
       let season = Self.seasonNumber(of: series)
-      let episodes = series.numberOfEpisodes ?? 0
-      let isBase = !Self.isPartOrSpecial(series)
-      if isBase && baseBySeason[season] == nil {
-        baseBySeason[season] = series.id
-      }
-      if let existing = bestBySeason[season] {
-        if episodes > existing.episodes {
-          bestBySeason[season] = (series.id, episodes)
-        }
+      var bucket = bySeason[season] ?? (ids: [], totalEpisodes: 0)
+      // The base (part/special-free) series comes first; the rest follow in chain order.
+      if Self.isPartOrSpecial(series) {
+        bucket.ids.append(series.id)
       } else {
-        bestBySeason[season] = (series.id, episodes)
+        bucket.ids.insert(series.id, at: 0)
       }
+      bucket.totalEpisodes += series.numberOfEpisodes ?? 0
+      bySeason[season] = bucket
     }
-    return bestBySeason.keys.sorted().compactMap { season in
-      guard let best = bestBySeason[season] else { return nil }
-      // The base series of the season wins; the fullest fallback covers seasons without one.
-      let winnerID = baseBySeason[season] ?? best.seriesID
-      let episodes = winnerID == best.seriesID ? best.episodes : (bestBySeason[season]?.episodes ?? 0)
+    return bySeason.keys.sorted().compactMap { season in
+      guard let bucket = bySeason[season], !bucket.ids.isEmpty else { return nil }
       return Anime365WatchOrderEntry(
-        seriesID: winnerID,
         seasonNumber: season,
-        episodeCount: episodes > 0 ? episodes : nil)
+        seriesIDs: bucket.ids,
+        episodeCount: bucket.totalEpisodes > 0 ? bucket.totalEpisodes : nil)
     }
   }
 

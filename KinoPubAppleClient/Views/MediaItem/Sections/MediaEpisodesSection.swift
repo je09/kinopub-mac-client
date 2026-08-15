@@ -24,7 +24,9 @@ struct MediaEpisodesSection: View {
       let season = currentSeason(in: seasons)
       VStack(alignment: .leading, spacing: 12) {
         franchisePicker
-        seasonPicker(seasons: seasons, current: season)
+        if model.franchiseSeasons.count <= 1 {
+          seasonPicker(seasons: seasons, current: season)
+        }
         ScrollViewReader { proxy in
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: 14) {
@@ -142,13 +144,15 @@ struct MediaEpisodesSection: View {
   private var franchisePicker: some View {
     let entries = model.franchiseSeasons
     if entries.count > 1 {
+      // The picker id is the season number; the current series' season is the default selection.
+      let currentSeason = model.currentFranchiseSeason
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 8) {
-          ForEach(entries, id: \.seriesID) { entry in
-            let selected = entry.seriesID == (model.selectedFranchiseID ?? model.contentID.integerValue)
+          ForEach(entries, id: \.seasonNumber) { entry in
+            let selected = entry.seasonNumber == (model.selectedFranchiseID ?? currentSeason)
             Button {
               withAnimation(.easeInOut(duration: 0.18)) {
-                model.selectedFranchiseID = entry.seriesID == model.contentID.integerValue ? nil : entry.seriesID
+                model.selectedFranchiseID = entry.seasonNumber == currentSeason ? nil : entry.seasonNumber
               }
             } label: {
               SeasonChip(title: "\(("Season".localized)) \(entry.seasonNumber)", selected: selected)

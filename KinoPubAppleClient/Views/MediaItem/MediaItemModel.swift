@@ -76,7 +76,7 @@ class MediaItemModel: ObservableObject {
   @Published private(set) var franchiseSeasons: [Anime365WatchOrderEntry] = []
   /// Sibling seasons' details (episodes), keyed by series id; the current series is `details`.
   @Published private(set) var franchiseDetails: [Int: MediaDetails] = [:]
-  /// The season selected in the merged franchise view (nil = the current series).
+  /// The season selected in the merged franchise view (nil = the current series' season).
   @Published public var selectedFranchiseID: Int?
   @Published public var itemLoaded: Bool = false
   @Published public private(set) var episodeRatings: [EpisodeRatingKey: Double] = [:]
@@ -165,21 +165,25 @@ class MediaItemModel: ObservableObject {
 
   // MARK: - Episodes shelf (domain render data)
 
-  /// The season selected in the merged franchise view; falls back to the current series.
+  /// The season number of the current (opened) series, used as the default franchise selection.
+  var currentFranchiseSeason: Int? {
+    franchiseSeasons.first(where: { $0.seriesIDs.contains(contentID.integerValue ?? -1) })?.seasonNumber
+  }
+
+  /// The selected franchise season's merged details; falls back to the current series.
   var activeDetails: MediaDetails? {
-    guard let selectedFranchiseID, let sibling = franchiseDetails[selectedFranchiseID] else {
-      return details
+    if franchiseSeasons.count > 1, let selectedFranchiseID {
+      return seasonDetails(season: selectedFranchiseID) ?? details
     }
-    return sibling
+    return details
   }
 
   /// Season chips for the shelf picker. The franchise view lists the sibling seasons; the single
   /// series lists its own seasons. Empty for movies / series without seasons.
   func episodesDisplay() -> [MediaSeasonDisplay] {
     if franchiseSeasons.count > 1 {
-      // The picker id is the series id of each franchise entry; the label is the season number.
       return franchiseSeasons.map {
-        MediaSeasonDisplay(number: $0.seriesID, title: "\(("Season".localized)) \($0.seasonNumber)")
+        MediaSeasonDisplay(number: $0.seasonNumber, title: "\(("Season".localized)) \($0.seasonNumber)")
       }
     }
     guard let details, details.kind.isSeries, !details.seasons.isEmpty else { return [] }
@@ -189,8 +193,8 @@ class MediaItemModel: ObservableObject {
   /// Episode cards for one season. The model builds the play route, watched toggle, and download
   /// menu so the section stays provider-type-free.
   func episodeDisplays(in seasonNumber: Int) -> [MediaEpisodeDisplay] {
-    // The franchise view passes a series id; the plain series passes its season number.
-    let sourceDetails = franchiseSeasons.count > 1 ? (franchiseDetails[seasonNumber] ?? details) : details
+    // The franchise view passes a season number; the plain series passes its season number.
+    let sourceDetails = franchiseSeasons.count > 1 ? (seasonDetails(season: seasonNumber) ?? details) : details
     guard let sourceDetails,
           let season = sourceDetails.seasons.first
     else { return [] }
@@ -204,7 +208,11 @@ class MediaItemModel: ObservableObject {
     }
     return season.episodes.map { episode in
       let watched = isEpisodeWatched(episode, season: season.number)
-      let imdb = episodeMetadata[episode.number]
+      // IMDb episode names/thumbnails only apply to the current series (its numbers map 1:1 to
+      // its IMDb positions); merged franchise seasons would collide numbers across parts.
+      let imdb = franchiseSeasons.count > 1 && season.number != currentFranchiseSeason
+        ? nil
+        : episodeMetadata[episode.number]
       let imdbTitle = imdb?.title?.isEmpty == false ? imdb?.title : nil
       let resolvedDuration = imdb?.durationSeconds ?? episode.durationSeconds
       return MediaEpisodeDisplay(
@@ -406,9 +414,8 @@ class MediaItemModel: ObservableObject {
 
   /// Pure display reads for the hero; the placeholder shell carries the skeleton state before load.
   var heroDisplay: MediaHeroDisplay {
-    let base = details ?? MediaDetails.placeholder(contentID: contentID)
-    // The franchise view shows the anime name (base title) instead of the opened season's
-    // "… 3 сезон" suffix.
+    // The franchise view shows the SELECTED season (its artwork) under the base anime name.
+    let base = activeDetails ?? details ?? MediaDetails.placeholder(contentID: contentID)
     let display = base.withTrailer(effectiveTrailerURL)
     guard let franchiseBaseTitle else { return MediaHeroDisplay(details: display) }
     return MediaHeroDisplay(details: display).withTitle(franchiseBaseTitle)
@@ -508,20 +515,55 @@ class MediaItemModel: ObservableObject {
     guard !Task.isCancelled, !entries.isEmpty else { return }
     franchiseSeasons = entries
     guard let detailsLoader = franchiseDetailsLoader else { return }
-    var siblingDetails: [Int: MediaDetails] = [:]
-    for entry in entries where entry.seriesID != seriesID {
-      if let sibling = try? await detailsLoader(entry.seriesID) {
-        siblingDetails[entry.seriesID] = sibling
+    var seasonDetails: [Int: MediaDetails] = [:]
+    for entry in entries {
+      for id in entry.seriesIDs {
+        if let details = try? await detailsLoader(id) {
+          seasonDetails[id] = details
+        }
+        if Task.isCancelled { return }
       }
-      if Task.isCancelled { return }
     }
-    franchiseDetails = siblingDetails
+    franchiseDetails = seasonDetails
+  }
+
+  /// The merged details of a franchise season: all its series' episodes combined, the base
+  /// series' identity/artwork.
+  func seasonDetails(season: Int) -> MediaDetails? {
+    guard let entry = franchiseSeasons.first(where: { $0.seasonNumber == season }) else { return nil }
+    let seriesDetails = entry.seriesIDs.compactMap { franchiseDetails[$0] }
+    guard let base = seriesDetails.first else { return nil }
+    let episodes = seriesDetails
+      .flatMap { $0.seasons.flatMap(\.episodes) }
+      .sorted { ($0.number, $0.title) < ($1.number, $1.title) }
+    let baseSeason = base.seasons.first
+    let mergedSeason = MediaSeason(
+      id: baseSeason?.id ?? 1,
+      number: season,
+      title: baseSeason?.title ?? "",
+      episodes: episodes)
+    return MediaDetails(
+      contentID: base.contentID,
+      kind: base.kind,
+      localizedTitle: base.localizedTitle,
+      originalTitle: base.originalTitle,
+      artwork: base.artwork,
+      metadata: base.metadata,
+      trailerURL: base.trailerURL,
+      trailerEpisodeID: base.trailerEpisodeID,
+      seasons: [mergedSeason],
+      videos: base.videos,
+      isInWatchlist: base.isInWatchlist,
+      isSubscribed: base.isSubscribed,
+      bookmarkFolderIDs: base.bookmarkFolderIDs)
   }
 
   /// Route to a sibling season's details page (composition provides the provider route).
   func franchiseSeasonRoute(for entry: Anime365WatchOrderEntry) -> (any Hashable)? {
-    guard entry.seriesID != contentID.integerValue else { return nil }
-    return franchiseSeasonRouteProvider?(entry.seriesID)
+    guard let firstID = entry.seriesIDs.first,
+          firstID != contentID.integerValue
+    else { return nil }
+    return franchiseSeasonRouteProvider?(firstID)
   }
 
   /// Effective trailer URL: the provider's own first, then the IMDb fallback.
