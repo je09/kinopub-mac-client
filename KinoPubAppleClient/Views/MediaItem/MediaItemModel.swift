@@ -37,6 +37,8 @@ class MediaItemModel: ObservableObject {
   private let episodeRatingsService: any EpisodeRatingsService
   public let linkProvider: NavigationLinkProvider
   public let mediaItemId: Int
+  /// The qualified content identity (provider dispatch stays in the composition).
+  private let contentID: ContentID
 
   /// Provider-neutral projection of the loaded item; drives every section input.
   @Published public private(set) var details: MediaDetails?
@@ -251,6 +253,7 @@ class MediaItemModel: ObservableObject {
 
   init(
     mediaItemId: Int,
+    contentID: ContentID? = nil,
     detailsLoader: @escaping @Sendable (ContentID) async throws -> MediaDetails,
     watchStateSyncer: (@Sendable (ContentID, Bool) async -> Void)? = nil,
     trailerProvider: (any TrailerProviding)? = nil,
@@ -270,6 +273,7 @@ class MediaItemModel: ObservableObject {
     self.trailerProvider = trailerProvider
     self.searchRepository = searchRepository
     self.mediaItemId = mediaItemId
+    self.contentID = contentID ?? LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId)
     self.linkProvider = linkProvider
     self.errorHandler = errorHandler
     self.downloadManager = downloadManager
@@ -434,7 +438,6 @@ class MediaItemModel: ObservableObject {
   func fetchData(includeSupplementary: Bool = true) {
     Task {
       do {
-        let contentID = LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId)
         let details = try await detailsLoader(contentID)
         self.details = details
         itemLoaded = true

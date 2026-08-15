@@ -268,6 +268,7 @@ struct MediaFeatureFactory {
     let catalog = anime365Catalog
     return MediaItemModel(
       mediaItemId: contentID.integerValue ?? 0,
+      contentID: contentID,
       detailsLoader: { contentID in
         guard let catalog else { throw MediaError.invalidContent(contentID) }
         return try await catalog.mediaDetails(contentID: contentID)
