@@ -4,18 +4,46 @@ import KinoPubDomain
 
 /// Anime365 watching feeds built from the site animelist (statuses + watched episode counts) and
 /// the catalog's airing flag. Local-first mirror of the kino.pub watching capability.
-public struct Anime365WatchingRepository: WatchingRepository {
+public actor Anime365WatchingRepository: WatchingRepository {
   private let client: any HTTPClient
   private let animelist: Anime365AnimelistRepository
+  /// Cached animelist rows + airing list; the watching tabs call this repeatedly.
+  private var cachedRows: [Int: Anime365AnimelistRepository.AnimelistRow]?
+  private var cachedAiring: [Series]?
+  private var cacheDate: Date?
+
+  private static let cacheTTL: TimeInterval = 300
 
   public init(client: any HTTPClient, animelist: Anime365AnimelistRepository) {
     self.client = client
     self.animelist = animelist
   }
 
+  private func rows() async throws -> [Int: Anime365AnimelistRepository.AnimelistRow] {
+    if let cachedRows, let cacheDate, Date().timeIntervalSince(cacheDate) < Self.cacheTTL {
+      return cachedRows
+    }
+    let fresh = try await animelist.fetchRows()
+    cachedRows = fresh
+    cacheDate = Date()
+    return fresh
+  }
+
+  private func airing() async throws -> [Series] {
+    if let cachedAiring, let cacheDate, Date().timeIntervalSince(cacheDate) < Self.cacheTTL {
+      return cachedAiring
+    }
+    let fresh = try await client.performRequest(
+      with: SeriesListRequest(isAiring: true),
+      decodingType: ListEnvelope<Series>.self).data
+    cachedAiring = fresh
+    cacheDate = Date()
+    return fresh
+  }
+
   /// The user's animelist (watching + planned) resolved into watching entries.
   public func serials() async throws -> [WatchingEntry] {
-    let rows = try await animelist.fetchRows()
+    let rows = try await rows()
     let wanted: Set<Anime365AnimelistStatus> = [.watching, .planned]
     var entries: [WatchingEntry] = []
     for (seriesID, row) in rows where wanted.contains(row.status) {
@@ -29,10 +57,8 @@ public struct Anime365WatchingRepository: WatchingRepository {
 
   /// Airing series with recent episodes (the "new episodes" feed analog).
   public func newEpisodes() async throws -> [WatchingEntry] {
-    let series = try await client.performRequest(
-      with: SeriesListRequest(isAiring: true),
-      decodingType: ListEnvelope<Series>.self).data
-    let rows = try? await animelist.fetchRows()
+    let series = try await airing()
+    let rows = try? await rows()
     return series.compactMap { item -> WatchingEntry? in
       let row = rows?[item.id]
       return WatchingEntry(
