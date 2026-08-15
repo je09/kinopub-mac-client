@@ -37,8 +37,6 @@ enum Route: Hashable {
   /// A single bookmark folder opened from the Bookmarks list or a Home shelf.
   case bookmarkFolder(LibraryFolder)
   case collection(CuratedCollection)
-  /// A "see all" grid of already-loaded transport items (Home shelves, Related): (items, title).
-  case mediaList([MediaItem], String)
   /// A "see all" grid of already-loaded search results (domain summaries): (items, title).
   case mediaSummaries([MediaSummary], String)
   /// A "see all" grid of people surfaced from a search (Cast & Crew): (people, title). Tapping a
@@ -79,8 +77,6 @@ enum Route: Hashable {
       hasher.combine(9); hasher.combine(folder)
     case .collection(let collection):
       hasher.combine(10); hasher.combine(collection)
-    case .mediaList(let items, let title):
-      hasher.combine(11); hasher.combine(items); hasher.combine(title)
     case .mediaSummaries(let items, let title):
       hasher.combine(14); hasher.combine(items); hasher.combine(title)
     case .castCrew(let people, let title):

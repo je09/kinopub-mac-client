@@ -104,8 +104,6 @@ struct RouteDestinationView: View {
       BookmarkView(model: features.library.makeBookmarkModel(folder))
     case .collection(let collection):
       CollectionDetailView(model: features.browse.makeCollectionDetailModel(collection))
-    case .mediaList(let items, let title):
-      MediaListGridView(items: items, title: title)
     case .mediaSummaries(let items, let title):
       SearchMediaGridView(items: items, title: title)
     case .castCrew(let people, let title):
