@@ -164,7 +164,12 @@ class MediaItemModel: ObservableObject {
   func episodeDisplays(in seasonNumber: Int) -> [MediaEpisodeDisplay] {
     guard let details, let season = details.seasons.first(where: { $0.number == seasonNumber }) else { return [] }
     let queue = heroPlayFacet.orderedEpisodes.compactMap { entry in
-      PlayableItemMapping.map(episode: entry.episode, seasonNumber: entry.season.number, details: details)
+      let imdbTitle = self.episodeMetadata[entry.episode.number]?.title
+      return PlayableItemMapping.map(
+        episode: entry.episode,
+        seasonNumber: entry.season.number,
+        details: details,
+        episodeTitle: imdbTitle)
     }
     return season.episodes.map { episode in
       let watched = isEpisodeWatched(episode, season: season.number)
@@ -182,7 +187,11 @@ class MediaItemModel: ObservableObject {
         downloadItemId: mediaItemId,
         downloadVideo: episode.number,
         downloadSeason: season.number,
-        playRoute: PlayableItemMapping.map(episode: episode, seasonNumber: season.number, details: details)
+        playRoute: PlayableItemMapping.map(
+          episode: episode,
+          seasonNumber: season.number,
+          details: details,
+          episodeTitle: imdbTitle)
           .map { linkProvider.episodePlayer(for: $0, queue: queue) },
         toggleWatched: { [weak self] in
           self?.toggleEpisodeWatched(episode: episode, season: season.number)

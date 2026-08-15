@@ -76,13 +76,16 @@ public extension PlayableItemMapping {
       isThreeDimensional: details.kind == .threeD)
   }
 
-  /// A series episode from the domain details.
+  /// A series episode from the domain details. `episodeTitle` overrides the episode label for the
+  /// player's subtitle line (Anime365 labels are generic "1 серия"; the real title comes from IMDb).
   static func map(
     episode: MediaEpisode,
     seasonNumber: Int,
-    details: MediaDetails
+    details: MediaDetails,
+    episodeTitle: String? = nil
   ) -> PlaybackItem? {
     guard let transportID = episode.id.integerValue else { return nil }
+    let displayTitle = episodeTitle ?? episode.title
     return PlaybackItem(
       contentID: details.contentID,
       transportID: transportID,
@@ -90,7 +93,7 @@ public extension PlayableItemMapping {
       episodeNumber: episode.number,
       seasonNumber: seasonNumber,
       title: details.localizedTitle,
-      subtitle: "S\(seasonNumber)E\(episode.number) · \(episode.title)",
+      subtitle: "S\(seasonNumber)E\(episode.number) · \(displayTitle)",
       files: episode.files,
       trailerURL: details.trailerURL?.absoluteString,
       isThreeDimensional: false)
