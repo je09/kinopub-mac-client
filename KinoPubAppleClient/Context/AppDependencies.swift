@@ -103,7 +103,13 @@ struct AppDependencies {
         kinoSearchAdapter,
         Anime365SearchRepository(catalog: anime365Provider.catalog),
       ],
-      ranking: providerPreferenceStore.ranking)
+      ranking: providerPreferenceStore.ranking,
+      franchise: Anime365FranchiseAdapter(
+        watching: Anime365WatchingRepository(
+          client: anime365Provider.client,
+          siteClient: anime365Provider.siteClient,
+          animelist: anime365Provider.animelist),
+        catalog: anime365Provider.catalog))
     let auxiliarySession = URLSession(configuration: .default)
     let epgService = EPGServiceImpl(session: auxiliarySession)
     let collectionsRepository = CollectionsRepositoryAdapter(client: apiClient)

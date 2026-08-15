@@ -202,9 +202,17 @@ public struct ProviderRanking: Equatable, Sendable {
 }
 
 /// Collapses provider results by `TitleIdentity`, keeping the highest-ranked provider's entry.
-/// Unranked providers keep their entries after ranked ones (never silently dropped).
+/// Unranked providers keep their entries after ranked ones (never silently dropped). Franchise
+/// seasons ("... 3 сезон", "Mushoku Tensei III") collapse into one result per provider so the
+/// search does not list every season separately; when a `FranchiseProviding` is available, the
+/// season-1 base entry (resolved from the provider's watch order, not title heuristics) becomes
+/// the franchise card — that is the entry the details page anchors the franchise view on.
 public enum TitleMerger {
-  public static func merge(_ items: [MediaSummary], ranking: ProviderRanking) -> [MediaSummary] {
+  public static func merge(
+    _ items: [MediaSummary],
+    ranking: ProviderRanking,
+    franchise: (any FranchiseProviding)? = nil
+  ) async -> [MediaSummary] {
     var winnerByKey: [TitleIdentity: MediaSummary] = [:]
     var order: [TitleIdentity] = []
     for item in items {
@@ -218,24 +226,34 @@ public enum TitleMerger {
         order.append(key)
       }
     }
-    // Franchise seasons ("... 3 сезон", "Mushoku Tensei III") collapse into one result so the
-    // search does not list every season separately. The key is provider-scoped: a kino.pub entry
-    // with a similar base title must not replace an Anime365 release.
-    var merged = order.compactMap { winnerByKey[$0] }
-    var franchiseWinners: [String: MediaSummary] = [:]
-    var franchiseOrder: [String] = []
-    for item in merged {
+    // Group by the provider-scoped franchise key: a kino.pub entry with a similar base title must
+    // not replace an Anime365 release.
+    var groups: [String: [MediaSummary]] = [:]
+    var groupOrder: [String] = []
+    for item in order.compactMap({ winnerByKey[$0] }) {
       let key = item.id.provider.rawValue + "|" + item.franchiseKey
-      if let existing = franchiseWinners[key] {
-        if Self.isHigherPriority(item, than: existing, ranking: ranking) {
-          franchiseWinners[key] = item
-        }
-      } else {
-        franchiseWinners[key] = item
-        franchiseOrder.append(key)
-      }
+      if groups[key] == nil { groupOrder.append(key) }
+      groups[key, default: []].append(item)
     }
-    merged = franchiseOrder.compactMap { franchiseWinners[$0] }
+    var merged: [MediaSummary] = []
+    for key in groupOrder {
+      let candidates = groups[key] ?? []
+      if candidates.count > 1, let franchise, let anchor = candidates.first {
+        // The provider's watch order knows the true base of season 1 (the first entry of the
+        // season's chain — "Part 2"/specials of the same season have their own ids).
+        let seasons = await franchise.franchise(for: anchor.id)
+        let base = seasons.first(where: { $0.number == 1 })?.contentID
+          ?? seasons.first?.contentID
+        if let base, let winner = candidates.first(where: { $0.id == base }) {
+          merged.append(winner)
+          continue
+        }
+      }
+      merged.append(
+        candidates.reduce(candidates[0]) {
+          Self.isHigherPriority($1, than: $0, ranking: ranking) ? $1 : $0
+        })
+    }
     return merged
   }
 

@@ -15,15 +15,24 @@ struct AggregatingSearchRepository: SearchRepository {
   private let providers: [any SearchRepository]
   /// Snapshot at composition; the Sources settings reorder applies on next launch.
   private let ranking: ProviderRanking
+  /// Resolves the true base entry of a franchise group for the collapse; nil keeps the
+  /// first-seen fallback (no network is added for providers without a franchise).
+  private let franchise: (any FranchiseProviding)?
 
-  init(providers: [any SearchRepository], ranking: ProviderRanking) {
+  init(
+    providers: [any SearchRepository],
+    ranking: ProviderRanking,
+    franchise: (any FranchiseProviding)? = nil
+  ) {
     self.providers = providers
     self.ranking = ranking
+    self.franchise = franchise
   }
 
   func search(query: String, field: SearchField, page: Int?) async throws -> Page<MediaSummary> {
     let pages = await Self.fanOut(providers) { try await $0.search(query: query, field: field, page: page) }
-    let items = TitleMerger.merge(pages.flatMap(\.items), ranking: ranking)
+    let items = await TitleMerger.merge(
+      pages.flatMap(\.items), ranking: ranking, franchise: franchise)
     return Page(
       items: items,
       total: items.count,

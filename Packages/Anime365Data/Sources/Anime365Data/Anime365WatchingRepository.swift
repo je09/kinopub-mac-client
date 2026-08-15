@@ -27,6 +27,10 @@ public actor Anime365WatchingRepository: WatchingRepository {
   private var cachedRows: [Int: Anime365AnimelistRepository.AnimelistRow]?
   private var cachedAiring: [Series]?
   private var cacheDate: Date?
+  /// The franchise watch order per series id + the chain series by MAL id (the search collapse
+  /// and the franchise view resolve the same chains repeatedly).
+  private var watchOrderCache: [Int: [Anime365WatchOrderEntry]] = [:]
+  private var seriesByMAL: [Int: Series] = [:]
 
   private static let cacheTTL: TimeInterval = 300
 
@@ -94,6 +98,7 @@ public actor Anime365WatchingRepository: WatchingRepository {
   /// Shikimori (same ids), whose `/related` exposes the prequel/sequel chain; each MAL id maps
   /// back to an anime365 series. The result is ordered from the first season to the latest.
   public func watchOrder(seriesID: Int) async throws -> [Anime365WatchOrderEntry] {
+    if let cached = watchOrderCache[seriesID] { return cached }
     guard let malID = try await self.myAnimeListID(seriesID: seriesID) else { return [] }
     let chain = try await Self.franchiseChain(malID: malID)
     // Collapse parts/specials into their season: the roman numeral (or "N сезон"/"Season N") in
@@ -114,13 +119,15 @@ public actor Anime365WatchingRepository: WatchingRepository {
       bucket.totalEpisodes += series.numberOfEpisodes ?? 0
       bySeason[season] = bucket
     }
-    return bySeason.keys.sorted().compactMap { season in
+    let entries = bySeason.keys.sorted().compactMap { season -> Anime365WatchOrderEntry? in
       guard let bucket = bySeason[season], !bucket.ids.isEmpty else { return nil }
       return Anime365WatchOrderEntry(
         seasonNumber: season,
         seriesIDs: bucket.ids,
         episodeCount: bucket.totalEpisodes > 0 ? bucket.totalEpisodes : nil)
     }
+    watchOrderCache[seriesID] = entries
+    return entries
   }
 
   /// Season number from the romaji roman numeral / RU "N сезон" / "Season N"; no marker = 1.
@@ -151,10 +158,13 @@ public actor Anime365WatchingRepository: WatchingRepository {
   }
 
   private func series(malID: Int) async throws -> Series? {
+    if let cached = seriesByMAL[malID] { return cached }
     let response = try await client.performRequest(
       with: SeriesListRequest(myAnimeListId: malID),
       decodingType: ListEnvelope<Series>.self).data
-    return response.first
+    guard let first = response.first else { return nil }
+    seriesByMAL[malID] = first
+    return first
   }
 
   /// Prequel/sequel chain via Shikimori's public API (the shikimori id equals the MAL id).

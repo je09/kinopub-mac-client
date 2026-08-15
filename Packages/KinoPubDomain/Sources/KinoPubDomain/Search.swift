@@ -148,6 +148,16 @@ public enum FranchiseKey {
       of: #"\s(?:season|part)\s*(\d+)(?=[:\s]|$)"#,
       with: "",
       options: .regularExpression)
+    // "... Часть 2" (Cyrillic) and a bare trailing season digit ("... мире 2. Часть 2") — the
+    // RU titles of parts carry the season marker without the word "сезон".
+    base = base.replacingOccurrences(
+      of: #"(?:\.\s*)?часть\s*(\d+)"#,
+      with: "",
+      options: .regularExpression)
+    base = base.replacingOccurrences(
+      of: #"\s\d+\.?\s*$"#,
+      with: "",
+      options: .regularExpression)
     return base.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 }
