@@ -27,6 +27,8 @@ class MediaItemModel: ObservableObject {
   /// Optional best-effort server-side watch-state mirror (e.g. Anime365 animelist status). The
   /// local library stays authoritative; a failed sync never fails the local toggle.
   private let watchStateSyncer: (@Sendable (ContentID, Bool) async -> Void)?
+  /// Optional IMDb trailer fallback for providers without their own trailers (Anime365).
+  private let trailerProvider: (any TrailerProviding)?
   private let searchRepository: any SearchRepository
   private let downloadManager: DownloadManager<DownloadMeta>
   private let errorHandler: ErrorHandler
@@ -38,6 +40,8 @@ class MediaItemModel: ObservableObject {
 
   /// Provider-neutral projection of the loaded item; drives every section input.
   @Published public private(set) var details: MediaDetails?
+  /// Trailer resolved from IMDb when the provider has none (e.g. Anime365). Signed URLs expire.
+  @Published public private(set) var imdbTrailerURL: URL?
   @Published public var itemLoaded: Bool = false
   @Published public private(set) var episodeRatings: [EpisodeRatingKey: Double] = [:]
   /// The user's like/dislike for this title this session. kino.pub voting is ONE-TIME (you can't
@@ -249,6 +253,7 @@ class MediaItemModel: ObservableObject {
     mediaItemId: Int,
     detailsLoader: @escaping @Sendable (ContentID) async throws -> MediaDetails,
     watchStateSyncer: (@Sendable (ContentID, Bool) async -> Void)? = nil,
+    trailerProvider: (any TrailerProviding)? = nil,
     searchRepository: any SearchRepository,
     downloadManager: DownloadManager<DownloadMeta>,
     linkProvider: NavigationLinkProvider,
@@ -262,6 +267,7 @@ class MediaItemModel: ObservableObject {
   ) {
     self.detailsLoader = detailsLoader
     self.watchStateSyncer = watchStateSyncer
+    self.trailerProvider = trailerProvider
     self.searchRepository = searchRepository
     self.mediaItemId = mediaItemId
     self.linkProvider = linkProvider
@@ -304,8 +310,28 @@ class MediaItemModel: ObservableObject {
 
   /// Pure display reads for the hero; the placeholder shell carries the skeleton state before load.
   var heroDisplay: MediaHeroDisplay {
-    MediaHeroDisplay(details: details ?? MediaDetails.placeholder(
-      contentID: LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId)))
+    let base = details ?? MediaDetails.placeholder(
+      contentID: LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId))
+    return MediaHeroDisplay(details: base.withTrailer(effectiveTrailerURL))
+  }
+
+  // MARK: - IMDb trailer fallback
+
+  /// Providers without their own trailer (Anime365) fall back to the IMDb video when the title has
+  /// an IMDb id. Best-effort: no id, no provider, or a failed fetch leaves the trailer absent.
+  private func resolveTrailerFallback(for details: MediaDetails) async {
+    guard details.trailerURL == nil,
+          let imdb = details.metadata.externalIDs.imdb,
+          let provider = trailerProvider
+    else { return }
+    if let url = await provider.trailerURL(imdbID: imdb) {
+      imdbTrailerURL = url
+    }
+  }
+
+  /// Effective trailer URL: the provider's own first, then the IMDb fallback.
+  var effectiveTrailerURL: URL? {
+    details?.trailerURL ?? imdbTrailerURL
   }
 
   // MARK: - Hero play facet
@@ -360,7 +386,7 @@ class MediaItemModel: ObservableObject {
 
   /// Route to the trailer player, or nil when the item has no trailer.
   func trailerRoute() -> (any Hashable)? {
-    guard let details, details.trailerURL != nil,
+    guard let details, effectiveTrailerURL != nil,
           let playable = PlayableItemMapping.map(details: details)
     else { return nil }
     return linkProvider.trailerPlayer(for: playable)
@@ -388,7 +414,7 @@ class MediaItemModel: ObservableObject {
         directors: [],
         ratings: MediaMetadataDisplay.Ratings(
           kinopubScore: nil, kinopubVotes: 0, imdbScore: nil, imdbVotes: nil,
-          kinopoiskScore: nil, kinopoiskVotes: nil),
+          kinopoiskScore: nil, kinopoiskVotes: nil, malScore: nil),
         isSeries: false,
         status: nil,
         totalText: nil,
@@ -412,6 +438,7 @@ class MediaItemModel: ObservableObject {
         let details = try await detailsLoader(contentID)
         self.details = details
         itemLoaded = true
+        await resolveTrailerFallback(for: details)
         seedVoteCounts()
         // Reconcile optimistic watched overrides against fresh server data: drop the ones the
         // server now confirms (keeps any still-in-flight toggle), so the server can drive again.

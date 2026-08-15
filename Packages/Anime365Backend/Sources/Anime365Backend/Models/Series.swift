@@ -17,6 +17,7 @@ public struct SeriesLink: Codable, Hashable, Sendable {
 /// and the scores are strings (e.g. "8.93"), so the DTO decodes them tolerantly.
 public struct Series: Codable, Identifiable, Hashable, Sendable {
   public let id: Int
+  public let imdbId: Int?
   public let myAnimeListId: Int?
   public let anilistId: Int?
   public let myAnimeListScore: Double?
@@ -38,6 +39,7 @@ public struct Series: Codable, Identifiable, Hashable, Sendable {
 
   private enum CodingKeys: String, CodingKey {
     case id
+    case imdbId = "imdbId"
     case myAnimeListId = "myAnimeListId"
     case anilistId = "anilistId"
     case myAnimeListScore = "myAnimeListScore"
@@ -54,6 +56,7 @@ public struct Series: Codable, Identifiable, Hashable, Sendable {
 
   public init(
     id: Int,
+    imdbId: Int? = nil,
     myAnimeListId: Int? = nil,
     anilistId: Int? = nil,
     myAnimeListScore: Double? = nil,
@@ -72,6 +75,7 @@ public struct Series: Codable, Identifiable, Hashable, Sendable {
     links: [SeriesLink]? = nil
   ) {
     self.id = id
+    self.imdbId = imdbId
     self.myAnimeListId = myAnimeListId
     self.anilistId = anilistId
     self.myAnimeListScore = myAnimeListScore
@@ -93,6 +97,7 @@ public struct Series: Codable, Identifiable, Hashable, Sendable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     id = try container.decode(Int.self, forKey: .id)
+    imdbId = try container.decodeIfPresent(Int.self, forKey: .imdbId)
     myAnimeListId = try container.decodeIfPresent(Int.self, forKey: .myAnimeListId)
     anilistId = try container.decodeIfPresent(Int.self, forKey: .anilistId)
     // Scores arrive as strings on the live API (e.g. "8.93"), tolerate numbers too.

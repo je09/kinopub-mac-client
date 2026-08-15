@@ -213,6 +213,8 @@ struct MediaFeatureFactory {
   let anime365Catalog: Anime365CatalogAdapter?
   /// Anime365 animelist status sync; nil for previews without the provider.
   let anime365Animelist: Anime365AnimelistRepository?
+  /// IMDb trailer fallback for Anime365 (no own trailers); nil for previews without it.
+  let imdbTrailerProvider: (any TrailerProviding)?
   let actionsService: UserActionsService
   let downloadManager: DownloadManager<DownloadMeta>
   let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>

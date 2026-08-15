@@ -52,7 +52,9 @@ public nonisolated enum Anime365Mapper {
         year: series.year,
         genres: series.typeTitle.map { [$0] } ?? [],
         rating: series.worldArtScore,
+        malRating: series.myAnimeListScore,
         externalIDs: ExternalMediaIDs(
+          imdb: series.imdbId.flatMap { $0 > 0 ? String($0) : nil },
           mal: series.myAnimeListId,
           anilist: series.anilistId)),
       seasons: season.episodes.isEmpty ? [] : [season],
@@ -67,6 +69,7 @@ public nonisolated enum Anime365Mapper {
     // The live API leaves episodeTitle empty and puts the label in episodeFull ("1 серия").
     let title = (episode.episodeTitle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     let label = (episode.episodeFull ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !title.isEmpty || !label.isEmpty else { return nil }
     return MediaEpisode(
       id: episodeID,
       number: Int(episode.episodeInt ?? 0),

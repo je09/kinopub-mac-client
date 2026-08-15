@@ -57,6 +57,8 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
   public let imdbRating: Double?
   public let kinopoiskRating: Double?
   public let kinopubRating: Double?
+  /// MyAnimeList score (anime titles; the live Anime365 API reports it as a string).
+  public let malRating: Double?
   /// Best advertised vertical resolution (e.g. 2160, 1080); 0 when unknown.
   public let quality: Int
   public let hasAC3: Bool
@@ -83,6 +85,7 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
     imdbRating: Double? = nil,
     kinopoiskRating: Double? = nil,
     kinopubRating: Double? = nil,
+    malRating: Double? = nil,
     quality: Int = 0,
     hasAC3: Bool = false,
     voice: String? = nil,
@@ -106,6 +109,7 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
     self.imdbRating = imdbRating
     self.kinopoiskRating = kinopoiskRating
     self.kinopubRating = kinopubRating
+    self.malRating = malRating
     self.quality = quality
     self.hasAC3 = hasAC3
     self.voice = voice
@@ -173,6 +177,23 @@ public struct MediaDetails: Equatable, Hashable, Sendable {
     self.isInWatchlist = isInWatchlist
     self.isSubscribed = isSubscribed
     self.bookmarkFolderIDs = bookmarkFolderIDs
+  }
+
+  /// A copy with the trailer URL replaced (used for provider trailer fallbacks).
+  public func withTrailer(_ trailerURL: URL?) -> MediaDetails {
+    MediaDetails(
+      contentID: contentID,
+      kind: kind,
+      localizedTitle: localizedTitle,
+      originalTitle: originalTitle,
+      artwork: artwork,
+      metadata: metadata,
+      trailerURL: trailerURL,
+      seasons: seasons,
+      videos: videos,
+      isInWatchlist: isInWatchlist,
+      isSubscribed: isSubscribed,
+      bookmarkFolderIDs: bookmarkFolderIDs)
   }
 
   /// Empty shell for the pre-load state (skeleton hero), identified by the content id.
