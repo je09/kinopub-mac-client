@@ -7,7 +7,6 @@
 
 import Foundation
 import SwiftUI
-import KinoPubBackend
 import KinoPubUI
 
 public enum DownloadRowState {
@@ -169,15 +168,4 @@ public struct DownloadedItemView: View {
       .foregroundStyle(Color.KinoPub.subtitle)
   }
   
-}
-
-#Preview {
-  DownloadedItemView(
-    mediaItem: DownloadMeta.make(
-      from: DownloadableMediaItem(
-        name: "", files: [], mediaItem: MediaItem.mock(),
-        watchingMetadata: WatchingMetadata(id: 0, video: nil, season: nil))), progress: nil
-  ) { _ in
-    
-  }
 }
