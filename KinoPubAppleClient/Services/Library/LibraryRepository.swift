@@ -704,9 +704,8 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
       let mutation: LibraryMutation
       switch command.kind {
       case .bookmark(let folderId):
-        guard folderId.provider == command.itemId.provider else {
-          throw MutationMappingError.invalidFolderID(folderId)
-        }
+        // The folder session may belong to a different provider than the item (Anime365 items are
+        // bookmarked into the kino.pub folder session); the local store keeps the pair as-is.
         mutation = .bookmark(
           folderID: folderId,
           isOn: command.target.boolValue)

@@ -329,17 +329,17 @@ final class LibraryRepositoryTests: XCTestCase {
     XCTAssertEqual(calls, [.bookmark(itemId: 42, folderId: 7)])
   }
 
-  func testKinoPubMembershipAdapterRejectsOtherProviders() async throws {
+  func testMembershipAdapterIsLocalFirstForOtherProviders() async throws {
     let service = ScriptedUserActionsService()
     let adapter = KinoPubLibraryAdapter(actionsService: service)
     let contentID = try XCTUnwrap(ContentID(provider: .anime365, integerValue: 42))
 
-    do {
-      _ = try await adapter.membership(for: contentID)
-      XCTFail("Expected unsupported provider error")
-    } catch is KinoPubLibraryAdapter.AdapterError {
-      // Expected: provider dispatch belongs to composition, not Search presentation.
-    }
+    // Local-first: unsupported providers yield an empty membership instead of failing the UI.
+    let membership = try await adapter.membership(for: contentID)
+    XCTAssertTrue(membership.folders.isEmpty)
+    XCTAssertTrue(membership.folderIDs.isEmpty)
+    let calls = await service.calls()
+    XCTAssertTrue(calls.isEmpty)
   }
 
   // MARK: - Persistence: relaunch, corruption recovery, account partitioning
