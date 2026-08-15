@@ -447,23 +447,36 @@ class MediaItemModel: ObservableObject {
 
   /// Resolves everything IMDb-backed for an Anime365 title once its id is known: the trailer
   /// video + thumbnail, the photo shelf, episode stills, principal cast/director and episode
-  /// ratings. All best-effort; runs before the screen publishes (see `fetchData`).
+  /// ratings. All best-effort; runs after the screen publishes (see `fetchData`). The fetches
+  /// fan out concurrently; the provider caches make the on-reappear refresh cheap.
   private func resolveIMDbEnrichment(imdbID: String) async {
     resolvedIMDbID = imdbID
     extras.loadIMDbStills(imdbID: imdbID)
-    await loadEpisodeThumbnails(imdbID: imdbID)
-    if let provider = trailerProvider, imdbTrailerURL == nil {
-      // Only the provider's own trailer (or nothing) so far — the IMDb video is the fallback.
-      if let url = await provider.trailerURL(imdbID: imdbID) {
-        imdbTrailerURL = url
-        if let thumb = await provider.trailerThumbnailURL(imdbID: imdbID) {
-          imdbTrailerThumbnailURL = thumb
-        }
+    async let thumbnails: Void = loadEpisodeThumbnails(imdbID: imdbID)
+    async let trailer: Void = loadIMDbTrailer(imdbID: imdbID)
+    async let credits: Void = loadIMDbCredits(imdbID: imdbID)
+    async let ratings: Void = loadIMDbRatings(imdbID: imdbID)
+    _ = await (thumbnails, trailer, credits, ratings)
+  }
+
+  private func loadIMDbTrailer(imdbID: String) async {
+    guard let provider = trailerProvider, imdbTrailerURL == nil else { return }
+    // Only the provider's own trailer (or nothing) so far — the IMDb video is the fallback.
+    if let url = await provider.trailerURL(imdbID: imdbID) {
+      imdbTrailerURL = url
+      if let thumb = await provider.trailerThumbnailURL(imdbID: imdbID) {
+        imdbTrailerThumbnailURL = thumb
       }
     }
+  }
+
+  private func loadIMDbCredits(imdbID: String) async {
     let credits = await creditsProvider.credits(imdbID: imdbID)
     imdbCastNames = credits.cast
     imdbDirectorNames = credits.directors
+  }
+
+  private func loadIMDbRatings(imdbID: String) async {
     // Per-episode IMDb ratings (the kino.pub flow keys off the native imdb id).
     if let numericID = Int(imdbID) {
       episodeRatings = (try? await episodeRatingsService.ratings(imdbID: numericID)) ?? [:]
@@ -672,10 +685,9 @@ class MediaItemModel: ObservableObject {
     Task {
       do {
         let details = try await detailsLoader(contentID)
-        // Resolve the IMDb trailer/thumbnails/credits/ratings before publishing, so the screen
-        // renders complete instead of popping sections in.
-        await resolveTrailerFallback(for: details)
-        await loadFranchiseSeasons(for: details)
+        // Publish the core screen (hero, episodes, metadata) immediately; the IMDb enrichment
+        // and the franchise chain stream in afterwards — their providers cache, so re-fetches
+        // and the on-reappear refresh are cheap.
         self.details = details
         itemLoaded = true
         seedVoteCounts()
@@ -703,6 +715,10 @@ class MediaItemModel: ObservableObject {
             filmId: details.metadata.externalIDs.kinopoisk ?? 0,
             anilistID: details.metadata.externalIDs.anilist)
         }
+        // Background enrichment: the IMDb-backed details and the franchise chain fill in as they
+        // resolve; the screen is already interactive.
+        await resolveTrailerFallback(for: details)
+        await loadFranchiseSeasons(for: details)
       } catch {
         errorHandler.setError(error)
       }

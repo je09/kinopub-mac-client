@@ -175,13 +175,32 @@ public actor Anime365WatchingRepository: WatchingRepository {
       var request = URLRequest(url: url)
       request.setValue("application/json", forHTTPHeaderField: "Accept")
       request.setValue("pTV (macOS)", forHTTPHeaderField: "User-Agent")
-      let (data, response) = try await session.data(for: request)
-      guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
-      let payload = try JSONDecoder().decode([RelatedItem].self, from: data)
-      return payload.compactMap { item -> (String, Int)? in
-        guard let anime = item.anime, let relation = item.relation else { return nil }
-        return (relation, anime.id)
+      // The relations are the only franchise link source: a transient failure (429/5xx) would
+      // truncate the chain and silently drop the later seasons. Retry with a short backoff.
+      for attempt in 0..<3 {
+        do {
+          let (data, response) = try await session.data(for: request)
+          guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            if attempt < 2 {
+              try await Task.sleep(nanoseconds: 400_000_000 * UInt64(attempt + 1))
+              continue
+            }
+            return []
+          }
+          let payload = try JSONDecoder().decode([RelatedItem].self, from: data)
+          return payload.compactMap { item -> (String, Int)? in
+            guard let anime = item.anime, let relation = item.relation else { return nil }
+            return (relation, anime.id)
+          }
+        } catch {
+          if attempt < 2 {
+            try await Task.sleep(nanoseconds: 400_000_000 * UInt64(attempt + 1))
+            continue
+          }
+          throw error
+        }
       }
+      return []
     }
     // Walk prequels from the current back to the first season.
     var chain: [Int] = []
