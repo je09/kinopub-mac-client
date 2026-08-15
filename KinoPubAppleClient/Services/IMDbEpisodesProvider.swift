@@ -54,7 +54,7 @@ actor IMDbEpisodesProvider: IMDbEpisodesProviding {
     request.httpBody = try? JSONEncoder().encode(RequestBody(
       operationName: "EpisodeStills",
       query: Self.query,
-      variables: ["id": imdbID]))
+      variables: ["id": "tt\(imdbID)"]))
 
     guard let (data, response) = try? await session.data(for: request),
           let http = response as? HTTPURLResponse, http.statusCode == 200,
