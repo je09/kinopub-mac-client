@@ -114,6 +114,7 @@ struct PlayerView: View {
         Spacer()
         if controlsVisible { centerControls }
         Spacer()
+        PlayerSubtitleOverlay(cue: playerManager.activeExternalSubtitleCue)
         if controlsVisible { bottomControls }
       }
       .padding(.horizontal, 40)
@@ -255,21 +256,34 @@ struct PlayerView: View {
         .help("Audio".localized)
       }
 
-      if !playerManager.subtitleOptions.isEmpty {
+      if !playerManager.subtitleOptions.isEmpty || playerManager.externalSubtitleAvailable {
         Menu {
           Button {
             playerManager.selectSubtitle(nil)
+            playerManager.setExternalSubtitlesEnabled(false)
           } label: {
-            if playerManager.selectedSubtitleID == nil {
+            if playerManager.selectedSubtitleID == nil && !playerManager.externalSubtitlesEnabled {
               Label("Off".localized, systemImage: "checkmark")
             } else {
               Text("Off".localized)
             }
           }
           Divider()
+          if playerManager.externalSubtitleAvailable {
+            Button {
+              playerManager.setExternalSubtitlesEnabled(true)
+            } label: {
+              if playerManager.externalSubtitlesEnabled {
+                Label("Subtitles".localized, systemImage: "checkmark")
+              } else {
+                Text("Subtitles".localized)
+              }
+            }
+          }
           ForEach(playerManager.subtitleOptions) { option in
             Button {
               playerManager.selectSubtitle(option.id)
+              playerManager.setExternalSubtitlesEnabled(false)
             } label: {
               if option.id == playerManager.selectedSubtitleID {
                 Label(option.title, systemImage: "checkmark")

@@ -250,6 +250,49 @@ final class ThreeDVideoCompositionTests: XCTestCase {
   }
 }
 
+final class SubtitleCueParserTests: XCTestCase {
+  func testParsesVttCuesWithOptionalHours() {
+    let vtt = Data("""
+    WEBVTT
+
+    00:14.550 --> 00:16.609
+    Пауэртрон!
+
+    01:02:03.000 --> 01:02:05.500
+    Специальная атака!
+    """.utf8)
+    let cues = SubtitleCueParser.parse(vtt)
+    XCTAssertEqual(cues.count, 2)
+    XCTAssertEqual(cues[0].start, 14.55, accuracy: 0.001)
+    XCTAssertEqual(cues[0].end, 16.609, accuracy: 0.001)
+    XCTAssertEqual(cues[0].text, "Пауэртрон!")
+    XCTAssertEqual(cues[1].start, 3723, accuracy: 0.001)
+    XCTAssertEqual(cues[1].text, "Специальная атака!")
+  }
+
+  func testRejectsHtmlLoginPage() {
+    let html = Data("<!DOCTYPE html>...".utf8)
+    XCTAssertTrue(SubtitleCueParser.parse(html).isEmpty)
+  }
+
+  func testIgnoresHeaderAndStyleLines() {
+    let vtt = Data("""
+    WEBVTT
+
+    STYLE
+    ::cue { color: red }
+
+    NOTE comment
+
+    00:01.000 --> 00:02.000
+    Hi
+    """.utf8)
+    let cues = SubtitleCueParser.parse(vtt)
+    XCTAssertEqual(cues.count, 1)
+    XCTAssertEqual(cues[0].text, "Hi")
+  }
+}
+
 final class SubtitleMaterializationTests: XCTestCase {
   func testSessionProtectedSubtitlesAreMaterializedLocally() async throws {
     let vtt = Data("WEBVTT\n\n00:01.000 --> 00:02.000\nHello\n".utf8)

@@ -36,10 +36,27 @@ final class PlayerManager: ObservableObject {
   @Published private(set) var subtitleOptions: [PlayerMediaOption] = []
   @Published private(set) var selectedAudioID: Int?
   @Published private(set) var selectedSubtitleID: Int?
+  /// Parsed external WebVTT cues (Anime365). Rendered by the player's own overlay.
+  @Published private(set) var externalSubtitleCues: [SubtitleCue] = []
+  @Published private(set) var externalSubtitlesEnabled = false
 
   var player: AVPlayer { playerController.player }
   var playerTitle: String { playItem.title }
   var playerSubtitle: String? { playItem.subtitle }
+
+  /// Whether an external (provider VTT) subtitle track is available for this item.
+  var externalSubtitleAvailable: Bool { !externalSubtitleCues.isEmpty }
+
+  /// The cue active at the current playback time, when external subtitles are enabled.
+  var activeExternalSubtitleCue: String? {
+    guard externalSubtitlesEnabled else { return nil }
+    return externalSubtitleCues.first { currentTime >= $0.start && currentTime < $0.end }?.text
+  }
+
+  func setExternalSubtitlesEnabled(_ enabled: Bool) {
+    externalSubtitlesEnabled = enabled
+    if enabled { selectedSubtitleID = nil }
+  }
   var is3D: Bool {
     FeatureFlags.threeDEnabled && playItem.isThreeDimensional
   }
@@ -343,7 +360,20 @@ final class PlayerManager: ObservableObject {
     }
   }
 
+  /// Reads the materialized local .vtt (if any) and parses its cues for the overlay.
+  private func loadExternalSubtitles(from url: URL?) {
+    externalSubtitleCues = []
+    externalSubtitlesEnabled = false
+    guard let url, url.isFileURL,
+          let data = try? Data(contentsOf: url)
+    else { return }
+    let cues = SubtitleCueParser.parse(data)
+    externalSubtitleCues = cues
+    externalSubtitlesEnabled = !cues.isEmpty
+  }
+
   private func install(source: ResolvedPlaybackSource) {
+    loadExternalSubtitles(from: source.subtitleURL)
     let composition: AVVideoComposition?
     if is3D, threeDMode != .off {
       let asset = AVURLAsset(url: source.url)
