@@ -70,3 +70,75 @@ public struct PlaybackRecord: Equatable, Codable, Sendable {
     self = value
   }
 }
+
+// MARK: - Player input
+
+/// One playable rendition with its concrete stream URLs.
+public struct PlaybackFile: Equatable, Hashable, Sendable {
+  public let quality: String
+  public let qualityID: Int
+  public let width: Int
+  public let height: Int
+  /// Stable server-side media path used to mint a fresh signed URL.
+  public let filePath: String?
+  public let httpURL: String
+  public let hls4URL: String?
+
+  public init(
+    quality: String,
+    qualityID: Int,
+    width: Int,
+    height: Int,
+    filePath: String?,
+    httpURL: String,
+    hls4URL: String?
+  ) {
+    self.quality = quality
+    self.qualityID = qualityID
+    self.width = width
+    self.height = height
+    self.filePath = filePath
+    self.httpURL = httpURL
+    self.hls4URL = hls4URL
+  }
+}
+
+/// Provider-neutral input for the player: one item (movie or episode) with its rendition list.
+/// The queue-adjacent episode navigation uses `episodeID`; movies leave it nil.
+public struct PlaybackItem: Equatable, Hashable, Sendable {
+  public let contentID: ContentID
+  /// Provider-scoped transport id used to refresh signed URLs (kino.pub: the numeric media id).
+  public let transportID: Int
+  /// The episode this item represents, when the playable is a series episode.
+  public let episodeID: EpisodeID?
+  public let title: String
+  public let subtitle: String?
+  public let files: [PlaybackFile]
+  public let trailerURL: String?
+  public let isThreeDimensional: Bool
+
+  public init(
+    contentID: ContentID,
+    transportID: Int,
+    episodeID: EpisodeID?,
+    title: String,
+    subtitle: String?,
+    files: [PlaybackFile],
+    trailerURL: String?,
+    isThreeDimensional: Bool
+  ) {
+    self.contentID = contentID
+    self.transportID = transportID
+    self.episodeID = episodeID
+    self.title = title
+    self.subtitle = subtitle
+    self.files = files
+    self.trailerURL = trailerURL
+    self.isThreeDimensional = isThreeDimensional
+  }
+
+  /// Identity for queue navigation: episode id when present, else the content id.
+  public var navigationID: String {
+    episodeID?.rawValue ?? contentID.rawValue
+  }
+}
