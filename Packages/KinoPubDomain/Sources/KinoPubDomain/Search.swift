@@ -129,6 +129,29 @@ public struct PosterSet: Equatable, Hashable, Sendable {
 
 /// A validated summary of a media title for list/catalog surfaces. Carries the fields the search
 /// presentation needs (title, kind, posters, credits) without the full transport payload.
+/// A franchise grouping key: the title with trailing season markers stripped
+/// ("... 3 сезон", "Mushoku Tensei III", "Season 2", "Part 2") so seasons collapse into one result.
+public enum FranchiseKey {
+  public static func make(from title: String) -> String {
+    var base = TitleIdentity.normalize(title: title)
+    // "... 3 сезон" / "... сезон 3"
+    base = base.replacingOccurrences(
+      of: #"(?:сезон\s*(\d+)|(\d+)\s*сезон(?:а|ов)?)"#,
+      with: "",
+      options: .regularExpression)
+    // "mushoku tensei iii" (roman numeral) — also mid-title before a ": subtitle"
+    base = base.replacingOccurrences(
+      of: #"\s(?:iv|ix|v?i{1,3}|x)(?=[:\s]|$)"#,
+      with: "",
+      options: .regularExpression)
+    base = base.replacingOccurrences(
+      of: #"\s(?:season|part)\s*(\d+)(?=[:\s]|$)"#,
+      with: "",
+      options: .regularExpression)
+    return base.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+}
+
 public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable {
   public let id: ContentID
   public let title: String

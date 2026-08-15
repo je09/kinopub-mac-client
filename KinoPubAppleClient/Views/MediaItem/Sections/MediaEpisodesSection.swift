@@ -132,8 +132,8 @@ struct MediaEpisodesSection: View {
     }
   }
 
-  /// The provider's franchise watch-order chips (sibling seasons) above the episodes; selecting a
-  /// sibling navigates to its details page.
+  /// The provider's franchise chips (sibling seasons) above the episodes; selecting one switches
+  /// the episode shelf in place (the details of each season are prefetched by the model).
   @ViewBuilder
   private var franchisePicker: some View {
     let entries = model.franchiseSeasons
@@ -141,15 +141,16 @@ struct MediaEpisodesSection: View {
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 8) {
           ForEach(entries, id: \.seriesID) { entry in
-            let selected = entry.seriesID == model.contentID.integerValue
-            if let route = model.franchiseSeasonRoute(for: entry), !selected {
-              NavigationLink(value: route) {
-                SeasonChip(title: entry.title, selected: false)
+            let selected = entry.seriesID == (model.selectedFranchiseID ?? model.contentID.integerValue)
+            Button {
+              withAnimation(.easeInOut(duration: 0.18)) {
+                model.selectedFranchiseID = entry.seriesID == model.contentID.integerValue ? nil : entry.seriesID
               }
-              .buttonStyle(.plain)
-            } else if selected {
-              SeasonChip(title: entry.title, selected: true)
+            } label: {
+              SeasonChip(title: entry.title, selected: selected)
             }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
           }
         }
         .padding(.horizontal, 20)

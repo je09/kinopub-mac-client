@@ -35,6 +35,7 @@ class MediaItemModel: ObservableObject {
   private let imdbSearchProvider: (any IMDbSearchProviding)?
   private let imdbIDCache: (any IMDbIDCaching)?
   private let watchOrderLoader: (@Sendable (Int) async -> [Anime365WatchOrderEntry])?
+  private let franchiseDetailsLoader: (@Sendable (Int) async throws -> MediaDetails)?
   private let franchiseSeasonRouteProvider: (@MainActor @Sendable (Int) -> (any Hashable)?)?
   /// Resolves a provider trailer episode's stream (Anime365 preview entries); nil for providers
   /// with a direct trailer URL.
@@ -73,6 +74,10 @@ class MediaItemModel: ObservableObject {
   @Published private var episodeMetadata: [Int: IMDbEpisodeInfo] = [:]
   /// The franchise watch order from the provider's site ("Порядок просмотра:" — sibling seasons).
   @Published private(set) var franchiseSeasons: [Anime365WatchOrderEntry] = []
+  /// Sibling seasons' details (episodes), keyed by series id; the current series is `details`.
+  @Published private(set) var franchiseDetails: [Int: MediaDetails] = [:]
+  /// The season selected in the merged franchise view (nil = the current series).
+  @Published public var selectedFranchiseID: Int?
   @Published public var itemLoaded: Bool = false
   @Published public private(set) var episodeRatings: [EpisodeRatingKey: Double] = [:]
   /// The user's like/dislike for this title this session. kino.pub voting is ONE-TIME (you can't
@@ -160,8 +165,23 @@ class MediaItemModel: ObservableObject {
 
   // MARK: - Episodes shelf (domain render data)
 
-  /// Season chips for the shelf picker. Empty for movies / series without seasons.
+  /// The season selected in the merged franchise view; falls back to the current series.
+  var activeDetails: MediaDetails? {
+    guard let selectedFranchiseID, let sibling = franchiseDetails[selectedFranchiseID] else {
+      return details
+    }
+    return sibling
+  }
+
+  /// Season chips for the shelf picker. The franchise view lists the sibling seasons; the single
+  /// series lists its own seasons. Empty for movies / series without seasons.
   func episodesDisplay() -> [MediaSeasonDisplay] {
+    if franchiseSeasons.count > 1 {
+      // The picker id is the series id of each franchise entry.
+      return franchiseSeasons.map {
+        MediaSeasonDisplay(number: $0.seriesID, title: $0.title)
+      }
+    }
     guard let details, details.kind.isSeries, !details.seasons.isEmpty else { return [] }
     return details.seasons.map { MediaSeasonDisplay(number: $0.number, title: $0.title) }
   }
@@ -169,13 +189,17 @@ class MediaItemModel: ObservableObject {
   /// Episode cards for one season. The model builds the play route, watched toggle, and download
   /// menu so the section stays provider-type-free.
   func episodeDisplays(in seasonNumber: Int) -> [MediaEpisodeDisplay] {
-    guard let details, let season = details.seasons.first(where: { $0.number == seasonNumber }) else { return [] }
+    // The franchise view passes a series id; the plain series passes its season number.
+    let sourceDetails = franchiseSeasons.count > 1 ? (franchiseDetails[seasonNumber] ?? details) : details
+    guard let sourceDetails,
+          let season = sourceDetails.seasons.first
+    else { return [] }
     let queue = heroPlayFacet.orderedEpisodes.compactMap { entry in
       let imdbTitle = self.episodeMetadata[entry.episode.number]?.title
       return PlayableItemMapping.map(
         episode: entry.episode,
         seasonNumber: entry.season.number,
-        details: details,
+        details: sourceDetails,
         episodeTitle: imdbTitle)
     }
     return season.episodes.map { episode in
@@ -186,7 +210,7 @@ class MediaItemModel: ObservableObject {
       return MediaEpisodeDisplay(
         id: episode.id,
         thumbnail: (imdb?.imageURL ?? episodeThumbnailURL(episode) ?? episode.thumbnailURL)?.absoluteString ?? "",
-        overline: "\(("Season".localized)) \(season.number) · \(("Episode".localized)) \(episode.number)",
+        overline: "\(("Season".localized)) \(sourceDetails.seasons.first?.number ?? season.number) · \(("Episode".localized)) \(episode.number)",
         title: imdbTitle ?? episode.title,
         duration: resolvedDuration,
         progress: episodeProgress(episode, in: season),
@@ -198,7 +222,7 @@ class MediaItemModel: ObservableObject {
         playRoute: PlayableItemMapping.map(
           episode: episode,
           seasonNumber: season.number,
-          details: details,
+          details: sourceDetails,
           episodeTitle: imdbTitle)
           .map { linkProvider.episodePlayer(for: $0, queue: queue) },
         toggleWatched: { [weak self] in
@@ -305,6 +329,7 @@ class MediaItemModel: ObservableObject {
     trailerResolver: (@Sendable (ContentID, EpisodeID) async -> URL?)? = nil,
     imdbIDCache: (any IMDbIDCaching)? = nil,
     watchOrderLoader: (@Sendable (Int) async -> [Anime365WatchOrderEntry])? = nil,
+    franchiseDetailsLoader: (@Sendable (Int) async throws -> MediaDetails)? = nil,
     franchiseSeasonRouteProvider: (@MainActor @Sendable (Int) -> (any Hashable)?)? = nil,
     recommendationsRepository: any RecommendationRepository,
     downloadManager: DownloadManager<DownloadMeta>,
@@ -327,6 +352,7 @@ class MediaItemModel: ObservableObject {
     self.imdbSearchProvider = imdbSearchProvider
     self.imdbIDCache = imdbIDCache
     self.watchOrderLoader = watchOrderLoader
+    self.franchiseDetailsLoader = franchiseDetailsLoader
     self.franchiseSeasonRouteProvider = franchiseSeasonRouteProvider
     self.trailerResolver = trailerResolver
     self.episodesProvider = episodesProvider
@@ -447,14 +473,24 @@ class MediaItemModel: ObservableObject {
     await resolveIMDbEnrichment(imdbID: imdb)
   }
 
-  /// Fetches the franchise watch order (best-effort; the site may omit it for standalone titles).
+  /// Fetches the franchise watch order + each sibling season's details (best-effort; the site may
+  /// omit the order for standalone titles).
   private func loadFranchiseSeasons(for details: MediaDetails) async {
     guard let seriesID = details.contentID.integerValue,
           let watchOrderLoader
     else { return }
     let entries = await watchOrderLoader(seriesID)
-    guard !Task.isCancelled else { return }
+    guard !Task.isCancelled, !entries.isEmpty else { return }
     franchiseSeasons = entries
+    guard let detailsLoader = franchiseDetailsLoader else { return }
+    var siblingDetails: [Int: MediaDetails] = [:]
+    for entry in entries where entry.seriesID != seriesID {
+      if let sibling = try? await detailsLoader(entry.seriesID) {
+        siblingDetails[entry.seriesID] = sibling
+      }
+      if Task.isCancelled { return }
+    }
+    franchiseDetails = siblingDetails
   }
 
   /// Route to a sibling season's details page (composition provides the provider route).

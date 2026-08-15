@@ -117,4 +117,17 @@ final class RecommendationRepositoryTests: XCTestCase {
     let people = try await repo.moreLike(item: item, director: nil, actor: nil)
     XCTAssertTrue(people.director.isEmpty)
   }
+
+  func testFranchiseKeyCollapsesSeasons() {
+    XCTAssertEqual(
+      FranchiseKey.make(from: "Реинкарнация безработного: История о приключениях в другом мире 3 сезон"),
+      FranchiseKey.make(from: "Реинкарнация безработного: История о приключениях в другом мире"))
+    XCTAssertEqual(
+      FranchiseKey.make(from: "Mushoku Tensei III: Isekai Ittara Honki Dasu"),
+      FranchiseKey.make(from: "Mushoku Tensei: Isekai Ittara Honki Dasu"))
+    XCTAssertEqual(
+      FranchiseKey.make(from: "Something Season 2"),
+      FranchiseKey.make(from: "Something"))
+  }
+
 }

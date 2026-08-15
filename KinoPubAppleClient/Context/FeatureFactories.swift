@@ -324,6 +324,12 @@ struct MediaFeatureFactory {
         guard let secondaryWatching else { return [] }
         return (try? await secondaryWatching.watchOrder(seriesID: seriesID)) ?? []
       },
+      franchiseDetailsLoader: { [catalog = anime365Catalog] seriesID in
+        guard let catalog,
+              let contentID = ContentID(provider: .anime365, integerValue: seriesID)
+        else { throw MediaError.invalidContent(ContentID(uncheckedProvider: .anime365, rawValue: String(seriesID))) }
+        return try await catalog.mediaDetails(contentID: contentID)
+      },
       franchiseSeasonRouteProvider: { seriesID in
         guard let contentID = ContentID(provider: .anime365, integerValue: seriesID) else { return nil }
         return Route.content(contentID) as any Hashable

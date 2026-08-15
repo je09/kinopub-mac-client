@@ -160,6 +160,9 @@ public extension MediaSummary {
       normalizedTitle: TitleIdentity.normalize(title: title),
       year: year > 0 ? year : nil)
   }
+
+  /// Franchise grouping key (season markers stripped); used to collapse seasons in merged results.
+  var franchiseKey: String { FranchiseKey.make(from: title) }
 }
 
 public extension MediaDetails {
@@ -215,7 +218,24 @@ public enum TitleMerger {
         order.append(key)
       }
     }
-    return order.compactMap { winnerByKey[$0] }
+    // Franchise seasons ("... 3 сезон", "Mushoku Tensei III") collapse into one result so the
+    // search does not list every season separately.
+    var merged = order.compactMap { winnerByKey[$0] }
+    var franchiseWinners: [String: MediaSummary] = [:]
+    var franchiseOrder: [String] = []
+    for item in merged {
+      let key = item.franchiseKey
+      if let existing = franchiseWinners[key] {
+        if Self.isHigherPriority(item, than: existing, ranking: ranking) {
+          franchiseWinners[key] = item
+        }
+      } else {
+        franchiseWinners[key] = item
+        franchiseOrder.append(key)
+      }
+    }
+    merged = franchiseOrder.compactMap { franchiseWinners[$0] }
+    return merged
   }
 
   private static func isHigherPriority(
