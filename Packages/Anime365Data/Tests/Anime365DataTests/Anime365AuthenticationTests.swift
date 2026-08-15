@@ -14,20 +14,18 @@ private final class ScriptedAuthClient: HTTPClient, @unchecked Sendable {
   }
 
   var behavior: Behavior = .ok(token: "tok-123", user: User(isLogined: true, id: 7, name: "User", isPremium: false))
-  /// The login page HTML served for `/users/login` raw requests.
-  var loginPage = Data(#"<form><input name="csrf" value="tok-abc"></form>"#.utf8)
   private(set) var paths: [String] = []
 
   func performRawRequest(with requestData: Endpoint) async throws -> Data {
     paths.append(requestData.path)
-    return loginPage
+    return Data()
   }
 
   func performRequest<T: Decodable>(with requestData: Endpoint, decodingType: T.Type) async throws -> T {
     paths.append(requestData.path)
     switch behavior {
     case .ok(let token, let user):
-      if requestData.path == "/accessToken" {
+      if requestData.path == "/login" || requestData.path == "/accessToken" {
         return AccessTokenResponse(data: .init(accessToken: token)) as! T
       }
       return Envelope(data: user) as! T
@@ -65,7 +63,6 @@ final class Anime365AuthenticationTests: XCTestCase {
   ) -> (Anime365AuthenticationAdapter, ScriptedAuthClient, ScriptedCredentials, TokenMemory) {
     (Anime365AuthenticationAdapter(
       client: client,
-      siteClient: client,
       appIDProvider: { "test-app" },
       credentials: credentials,
       tokens: tokens),
@@ -74,7 +71,6 @@ final class Anime365AuthenticationTests: XCTestCase {
 
   func testAuthorizeStoresTokenAndReturnsAuthorizedSession() async throws {
     let client = ScriptedAuthClient()
-    client.loginPage = Data(#"<form><input name="csrf" value="tok-abc"></form>"#.utf8)
     let credentials = ScriptedCredentials()
     await credentials.set("user@example.com", "hunter2")
     let (adapter, _, _, tokens) = adapter(client: client, credentials: credentials)

@@ -72,6 +72,7 @@ public struct Anime365CatalogAdapter: CatalogRepository {
     case .rateLimited: return .rateLimited(retryAfter: nil)
     case .cancelled: return .cancelled
     case .server: return .httpStatus(500)
+    case .backend(_, _): return .httpStatus(403)
     case .network, .decoding, .invalidURL, .unexpected: return .unknown
     }
   }

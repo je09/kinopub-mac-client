@@ -21,9 +21,6 @@ nonisolated enum Anime365Endpoint {
   /// API base: https://smotret-anime.com/api
   static let baseURL = URL(string: "https://smotret-anime.com/api")
     ?? URL(fileURLWithPath: "/")
-  /// Site root (no `/api` prefix) for the login form and embed pages.
-  static let siteBaseURL = URL(string: "https://smotret-anime.com")
-    ?? URL(fileURLWithPath: "/")
 }
 
 /// Feeds the transport client the stored provider token (never held by the client).
@@ -74,12 +71,6 @@ nonisolated struct Anime365Provider {
       baseURL: Anime365Endpoint.baseURL,
       session: session,
       tokenProvider: Anime365TokenProvider(store: tokenStore))
-    // The login form lives on the site root (no /api prefix); its session cookie is shared with
-    // the API client through the same URLSession cookie store.
-    let siteClient = Anime365APIClient(
-      baseURL: Anime365Endpoint.siteBaseURL,
-      session: session,
-      tokenProvider: nil)
     self.client = client
     self.catalog = Anime365CatalogAdapter(client: client)
     self.episodes = Anime365EpisodeAdapter(client: client)
@@ -89,7 +80,6 @@ nonisolated struct Anime365Provider {
     self.credentialsBox = credentialsBox
     self.authentication = Anime365AuthenticationAdapter(
       client: client,
-      siteClient: siteClient,
       appIDProvider: appIDProvider,
       credentials: credentialsBox,
       tokens: tokenStore)

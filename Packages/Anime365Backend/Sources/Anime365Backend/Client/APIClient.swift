@@ -49,6 +49,12 @@ public final class Anime365APIClient: HTTPClient, @unchecked Sendable {
     decodingType: T.Type
   ) async throws -> T {
     let data = try await performRawRequest(with: requestData)
+    // The API reports errors as `{"error": {...}}` even with HTTP 2xx; surface them before decoding.
+    if let envelope = try? JSONDecoder().decode(ErrorEnvelope.self, from: data),
+       let code = envelope.error?.code
+    {
+      throw APIError.backend(code: code, message: envelope.error?.message ?? "API error \(code)")
+    }
     do {
       return try JSONDecoder().decode(T.self, from: data)
     } catch {
@@ -151,6 +157,15 @@ public final class Anime365APIClient: HTTPClient, @unchecked Sendable {
     let query = parameterNames.isEmpty ? "" : " [params: \(parameterNames.joined(separator: ","))]"
     Logger.api.debug("Anime365 \(request.httpMethod ?? "GET", privacy: .public) \(url.path, privacy: .public)\(query, privacy: .public)")
   }
+}
+
+/// The documented error envelope (`{"error": {"code": ..., "message": ...}}`).
+private struct ErrorEnvelope: Decodable {
+  struct Error: Decodable {
+    let code: Int?
+    let message: String?
+  }
+  let error: Error?
 }
 
 extension Logger {

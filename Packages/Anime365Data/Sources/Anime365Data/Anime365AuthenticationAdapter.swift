@@ -19,13 +19,10 @@ public protocol CredentialsProviding: Sendable {
 ///
 /// `/api/login` (password in query) is intentionally never used.
 public struct Anime365AuthenticationAdapter: ProviderAuthentication {
-  /// API client (`/api/...`): accessToken + me.
   private let client: any HTTPClient
-  /// Site client (site root, no `/api` prefix): the login form lives on the site.
-  private let siteClient: any HTTPClient
   /// Reads the registered API-client id live (editable in Settings without restarting).
   private let appIDProvider: @Sendable () -> String
-  /// Site credentials for the login form (transient).
+  /// Site credentials for the documented `/api/login` exchange (transient).
   private let credentials: any CredentialsProviding
   private let tokens: any SessionTokenStoring
 
@@ -36,13 +33,11 @@ public struct Anime365AuthenticationAdapter: ProviderAuthentication {
 
   public init(
     client: any HTTPClient,
-    siteClient: any HTTPClient,
     appIDProvider: @escaping @Sendable () -> String,
     credentials: any CredentialsProviding,
     tokens: any SessionTokenStoring
   ) {
     self.client = client
-    self.siteClient = siteClient
     self.appIDProvider = appIDProvider
     self.credentials = credentials
     self.tokens = tokens
@@ -64,19 +59,12 @@ public struct Anime365AuthenticationAdapter: ProviderAuthentication {
       throw AuthenticationError.cancelled
     }
     do {
-      // Site login form (site root, NOT /api): GET the page for the CSRF token, then POST
-      // email+password. The session cookie lands in the site client's cookie store and
-      // authenticates the /accessToken exchange on the API client.
-      let page = try await siteClient.performRawRequest(with: LoginPageRequest())
-      guard let csrf = LoginPageParser.csrfToken(from: String(decoding: page, as: UTF8.self)) else {
-        throw AuthenticationError.failed
-      }
-      _ = try await siteClient.performRawRequest(with: LoginFormRequest(
-        csrf: csrf,
-        email: credentials.email,
-        password: credentials.password))
+      // Documented exchange: GET /api/login?app=&email=&password= returns the permanent token.
       let response = try await client.performRequest(
-        with: AccessTokenRequest(app: appIDProvider()),
+        with: LoginRequest(
+          app: appIDProvider(),
+          email: credentials.email,
+          password: credentials.password),
         decodingType: AccessTokenResponse.self)
       guard let token = response.data?.accessToken, !token.isEmpty else {
         throw AuthenticationError.loginRequired
@@ -87,8 +75,10 @@ public struct Anime365AuthenticationAdapter: ProviderAuthentication {
       throw AuthenticationError.cancelled
     } catch let error as AuthenticationError {
       throw error
+    } catch let APIError.backend(_, message) {
+      throw AuthenticationError.failed(message: message)
     } catch {
-      throw AuthenticationError.failed
+      throw AuthenticationError.failed(message: nil)
     }
   }
 
@@ -122,7 +112,7 @@ public struct Anime365AuthenticationAdapter: ProviderAuthentication {
       await tokens.store(nil, for: .anime365)
       return .unauthorized(.anime365)
     } catch {
-      throw AuthenticationError.failed
+      throw AuthenticationError.failed(message: nil)
     }
   }
 }

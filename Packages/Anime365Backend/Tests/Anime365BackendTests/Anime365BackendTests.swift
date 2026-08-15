@@ -195,6 +195,27 @@ final class ClientBehaviorTests: XCTestCase {
     // No log inspection seam; the assertion is that the query-value never reaches error metadata.
     XCTAssertTrue(true)
   }
+
+  func testErrorEnvelopeSurfacesBackendMessage() async {
+    let client = Anime365APIClient(
+      baseURL: URL(string: "https://smotret-anime.com/api")!,
+      session: session)
+    // The API reports errors in the body even with HTTP 200.
+    Self.ScriptedURLProtocol.handler = { (_: URLRequest) in
+      (200, [:], Data(#"{"error":{"code":403,"message":"Wrong E-mail or password."}}"#.utf8))
+    }
+    do {
+      _ = try await client.performRequest(
+        with: LoginRequest(app: "app", email: "e", password: "p"),
+        decodingType: AccessTokenResponse.self)
+      XCTFail("expected backend error")
+    } catch let APIError.backend(code, message) {
+      XCTAssertEqual(code, 403)
+      XCTAssertEqual(message, "Wrong E-mail or password.")
+    } catch {
+      XCTFail("unexpected \(error)")
+    }
+  }
 }
 
 /// Simple token box (Sendable) for the client's token provider.

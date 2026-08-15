@@ -62,7 +62,9 @@ public struct ProviderSessionState: Equatable, Sendable {
 public enum AuthenticationError: Error, Equatable, Sendable {
   case cancelled
   case loginRequired
-  case failed
+  /// Provider-specific failure; the server message (e.g. "Wrong E-mail or password.") is carried
+  /// when available.
+  case failed(message: String? = nil)
 }
 
 /// The provider-scoped authentication capability (one implementation per provider).
@@ -78,7 +80,8 @@ extension AuthenticationError: LocalizedError {
     switch self {
     case .cancelled: return "The sign-in was cancelled."
     case .loginRequired: return "Sign in on the site to continue."
-    case .failed: return "The connection failed. Check your credentials and the App ID."
+    case .failed(let message):
+      return message ?? "The connection failed. Check your credentials and the App ID."
     }
   }
 }

@@ -1,47 +1,20 @@
 import Foundation
 
-/// `GET /users/login` — the site login page (raw HTML; carries the CSRF token).
-public struct LoginPageRequest: Endpoint {
-  public init() {}
-  public var path: String { "/users/login" }
-}
-
-/// `POST /users/login` — the site login form (email + password in the form body, never in the
-/// query). Establishes the session cookie used by `/accessToken`.
-public struct LoginFormRequest: Endpoint {
-  public let csrf: String
+/// `GET /api/login?app=&email=&password=` — exchanges the account credentials for a permanent
+/// `access_token` (documented in the OpenAPI: "Обменяйте логин и пароль на токен"). The token
+/// never expires (until the password changes). Password travels in the query per the docs; the
+/// client logs only parameter NAMES, never values.
+public struct LoginRequest: Endpoint {
+  public let app: String
   public let email: String
   public let password: String
 
-  public init(csrf: String, email: String, password: String) {
-    self.csrf = csrf
+  public init(app: String, email: String, password: String) {
+    self.app = app
     self.email = email
     self.password = password
   }
 
-  public var path: String { "/users/login" }
-  public var method: HTTPMethod { .post }
-  public var bodyParameters: HTTPParameters? { ["csrf": csrf, "email": email, "password": password] }
-}
-
-/// Extracts the `csrf` token from the login page HTML (`<input name="csrf" value="...">`).
-public enum LoginPageParser {
-  public static func csrfToken(from html: String) -> String? {
-    let patterns = [
-      // The site embeds csrf in the JS config (`"csrf":"..."`) and in the form input.
-      #""csrf":"([^"]+)""#,
-      #"name=["']csrf["'][^>]*value=["']([^"']+)"#,
-      #"value=["']([^"']+)["'][^>]*name=["']csrf["']"#,
-    ]
-    for pattern in patterns {
-      if let range = html.range(of: pattern, options: .regularExpression),
-         let valueRange = html[range].range(of: #""([^"']+)""#, options: .regularExpression)
-      {
-        let value = html[valueRange].dropFirst().dropLast()
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty { return String(trimmed) }
-      }
-    }
-    return nil
-  }
+  public var path: String { "/login" }
+  public var parameters: HTTPParameters? { ["app": app, "email": email, "password": password] }
 }
