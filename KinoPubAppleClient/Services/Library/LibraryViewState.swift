@@ -413,8 +413,8 @@ final class LibraryViewState: ObservableObject {
       else { continue }
       keys.insert(DownloadKey(
         contentID: contentID,
-        video: file.metadata.metadata.video,
-        season: file.metadata.metadata.season))
+        video: file.metadata.video,
+        season: file.metadata.season))
     }
     downloadedKeys = keys
   }
@@ -423,8 +423,8 @@ final class LibraryViewState: ObservableObject {
   private func activeDownloadProgress(itemId: ContentID, video: Int?, season: Int?) -> Double? {
     if let mp4 = downloadManager.activeDownloads.values.first(where: {
       LegacyMediaIdentity.contentID(for: $0.metadata.id) == itemId
-        && $0.metadata.metadata.video == video
-        && $0.metadata.metadata.season == season
+        && $0.metadata.video == video
+        && $0.metadata.season == season
     }) {
       return Double(mp4.progress)
     }

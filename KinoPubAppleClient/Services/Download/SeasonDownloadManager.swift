@@ -9,6 +9,7 @@
 
 import Foundation
 import KinoPubBackend
+import KinoPubData
 import KinoPubKit
 import OSLog
 import KinoPubLogging
@@ -140,11 +141,13 @@ final class SeasonDownloadManager: ObservableObject {
     let name = "S\(season.number)E\(episode.number)"
     return DownloadMeta(
       id: episode.id,
-      files: episode.files,
+      files: episode.files.map(PlayableItemMapping.mapFile),
       originalTitle: name,
       localizedTitle: episode.fixedTitle,
       imageUrl: episode.thumbnail,
-      metadata: WatchingMetadata(id: mediaId, video: episode.number, season: season.number),
+      mediaID: mediaId,
+      video: episode.number,
+      season: season.number,
       quality: quality,
       episode: name)
   }

@@ -73,8 +73,10 @@ public struct PlaybackRecord: Equatable, Codable, Sendable {
 
 // MARK: - Player input
 
-/// One playable rendition with its concrete stream URLs.
-public struct PlaybackFile: Equatable, Hashable, Sendable {
+/// One playable rendition with its concrete stream URLs. Codable with the kino.pub transport
+/// shape (`w`/`h`/`quality`/`quality_id`/`file`/`url{http,hls,hls4,hls2}`) so persisted download
+/// records written by the old `FileInfo`-based model decode unchanged.
+public struct PlaybackFile: Equatable, Hashable, Codable, Sendable {
   public let quality: String
   public let qualityID: Int
   public let width: Int
@@ -100,6 +102,67 @@ public struct PlaybackFile: Equatable, Hashable, Sendable {
     self.filePath = filePath
     self.httpURL = httpURL
     self.hls4URL = hls4URL
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case quality
+    case qualityID = "quality_id"
+    case width = "w"
+    case height = "h"
+    case filePath = "file"
+    case httpURL = "http_url"
+    case hls4URL = "hls4_url"
+  }
+
+  public init(from decoder: any Decoder) throws {
+    // kino.pub transport shape: url is a nested {http,hls,hls4,hls2} object, w/h are the dimensions.
+    let container = try decoder.container(keyedBy: NestedCodingKeys.self)
+    quality = try container.decodeIfPresent(String.self, forKey: .quality) ?? ""
+    qualityID = try container.decodeIfPresent(Int.self, forKey: .qualityID) ?? 0
+    width = try container.decodeIfPresent(Int.self, forKey: .width) ?? 0
+    height = try container.decodeIfPresent(Int.self, forKey: .height) ?? 0
+    filePath = try container.decodeIfPresent(String.self, forKey: .filePath)
+    let url = try container.decodeIfPresent(URLContainer.self, forKey: .url) ?? URLContainer()
+    httpURL = url.http
+    hls4URL = url.hls4.isEmpty ? nil : url.hls4
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: NestedCodingKeys.self)
+    try container.encode(quality, forKey: .quality)
+    try container.encode(qualityID, forKey: .qualityID)
+    try container.encode(width, forKey: .width)
+    try container.encode(height, forKey: .height)
+    try container.encodeIfPresent(filePath, forKey: .filePath)
+    var url = container.nestedContainer(keyedBy: URLKeys.self, forKey: .url)
+    try url.encode(httpURL, forKey: .http)
+    try url.encode(hls4URL ?? "", forKey: .hls4)
+    try url.encode("", forKey: .hls)
+    try url.encode("", forKey: .hls2)
+  }
+
+  private enum NestedCodingKeys: String, CodingKey {
+    case quality
+    case qualityID = "quality_id"
+    case width = "w"
+    case height = "h"
+    case filePath = "file"
+    case url
+  }
+
+  private enum URLKeys: String, CodingKey {
+    case http, hls, hls4, hls2
+  }
+
+  private struct URLContainer: Decodable {
+    var http = ""
+    var hls4 = ""
+    init() {}
+    init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: URLKeys.self)
+      http = try container.decodeIfPresent(String.self, forKey: .http) ?? ""
+      hls4 = try container.decodeIfPresent(String.self, forKey: .hls4) ?? ""
+    }
   }
 }
 

@@ -566,7 +566,18 @@ class MediaItemModel: ObservableObject {
   }
 
   func startDownload(item: DownloadableMediaItem, file: FileInfo) {
-    let meta = DownloadMeta.make(from: item, quality: file.quality)
+    let meta = DownloadMeta.make(
+      id: item.mediaItem.id,
+      files: item.files.map(PlayableItemMapping.mapFile),
+      originalTitle: item.mediaItem.originalTitle,
+      localizedTitle: item.mediaItem.localizedTitle,
+      imageUrl: item.mediaItem.posters.small,
+      mediaID: item.watchingMetadata.id,
+      video: item.watchingMetadata.video,
+      season: item.watchingMetadata.season,
+      name: item.name,
+      isSeries: item.mediaItem.isSeries,
+      quality: file.quality)
     guard let url = URL(string: file.url.http) else {
       toastMessage = .error("Couldn't start download".localized)
       return

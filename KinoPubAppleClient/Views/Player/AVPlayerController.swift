@@ -1,32 +1,6 @@
 import AVFoundation
 import Foundation
 
-enum PlaybackFailureDiagnostics {
-  static func isForbidden(_ item: AVPlayerItem) -> Bool {
-    let error = item.error as NSError?
-    let event = item.errorLog()?.events.last
-    return event?.errorStatusCode == 403
-      || event?.errorComment?.localizedCaseInsensitiveContains("403") == true
-      || (error?.domain == NSURLErrorDomain && error?.code == NSURLErrorNoPermissionsToReadFile)
-  }
-
-  static func message(for item: AVPlayerItem) -> String {
-    var parts: [String] = []
-    if let error = item.error as NSError? {
-      parts.append("\(error.domain) \(error.code)")
-      parts.append(error.localizedDescription)
-      if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError {
-        parts.append("underlying \(underlying.domain) \(underlying.code)")
-      }
-    }
-    if let event = item.errorLog()?.events.last {
-      if let comment = event.errorComment, !comment.isEmpty { parts.append(comment) }
-      parts.append("status \(event.errorStatusCode)")
-    }
-    return parts.isEmpty ? "Unknown playback error" : parts.joined(separator: "\n")
-  }
-}
-
 @MainActor
 final class AVPlayerController {
   let player: AVPlayer
