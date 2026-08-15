@@ -234,27 +234,7 @@ struct PlayerView: View {
 
   private var auxiliaryControls: some View {
     HStack(spacing: 4) {
-      if !playerManager.audioOptions.isEmpty {
-        Menu {
-          ForEach(playerManager.audioOptions) { option in
-            Button {
-              playerManager.selectAudio(option.id)
-            } label: {
-              if option.id == playerManager.selectedAudioID {
-                Label(option.title, systemImage: "checkmark")
-              } else {
-                Text(option.title)
-              }
-            }
-          }
-        } label: {
-          PlayerAuxiliaryControlLabel(systemImage: "waveform", showsChevron: true)
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .playerAuxiliaryHover(width: 42)
-        .help("Audio".localized)
-      }
+      PlayerAudioMenu(manager: playerManager)
 
       if !playerManager.subtitleOptions.isEmpty || playerManager.externalSubtitleAvailable
         || playerManager.translationOptions.contains(where: \.isSubtitled) {
@@ -441,12 +421,15 @@ private extension View {
     modifier(PlayerHoverEffect())
   }
 
+}
+
+extension View {
   func playerAuxiliaryHover(width: CGFloat) -> some View {
     modifier(PlayerAuxiliaryHoverEffect(width: width))
   }
 }
 
-private struct PlayerAuxiliaryControlLabel: View {
+struct PlayerAuxiliaryControlLabel: View {
   let systemImage: String
   var showsChevron = false
 

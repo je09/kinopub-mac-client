@@ -387,6 +387,61 @@ final class PlayerManager: ObservableObject {
     return options.first?.id
   }
 
+  /// Distinct audio choices from the provider translations: the original (raw/sub renditions
+  /// share the original audio) plus one entry per dubbing type (voiceRu/voiceEn/voiceOther).
+  var audioTranslationChoices: [(id: TranslationID, type: String?, title: String)] {
+    var seen = Set<String>()
+    var choices: [(TranslationID, String?, String)] = []
+    for option in translationOptions {
+      let key: String
+      let title: String
+      if option.type == "raw" {
+        key = "raw"
+        title = Self.originalAudioTitle(language: option.typeLang)
+      } else if (option.type ?? "").hasPrefix("sub") {
+        continue // subtitled renditions keep the original audio; covered by "raw"
+      } else if (option.type ?? "").hasPrefix("voice") {
+        key = option.type ?? "voice"
+        title = Self.dubTitle(type: option.type, language: option.typeLang)
+      } else {
+        continue
+      }
+      guard !seen.contains(key) else { continue }
+      seen.insert(key)
+      choices.append((option.id, option.type, title))
+    }
+    return choices
+  }
+
+  /// Whether the playing rendition belongs to an audio choice (for the menu checkmark).
+  var selectedAudioTranslationID: TranslationID? {
+    guard let selected = selectedTranslationID,
+          let option = translationOptions.first(where: { $0.id == selected })
+    else { return nil }
+    if (option.type ?? "").hasPrefix("sub") {
+      // Subtitled renditions count as the original audio.
+      return translationOptions.first(where: { $0.type == "raw" })?.id ?? selected
+    }
+    return selected
+  }
+
+  private static func originalAudioTitle(language: String?) -> String {
+    switch (language ?? "").lowercased() {
+    case "ru": return "Оригинал (Русский)"
+    case "ja": return "Оригинал (Японский)"
+    default: return "Оригинал"
+    }
+  }
+
+  private static func dubTitle(type: String?, language: String?) -> String {
+    switch type {
+    case "voiceRu": return "Русская озвучка"
+    case "voiceEn": return "English dub"
+    case "voiceOther": return "Другая озвучка"
+    default: return "Озвучка" + (language.map { " (\($0))" } ?? "")
+    }
+  }
+
   /// Re-resolves the source with a chosen translation (new stream + its subtitles).
   func selectTranslation(_ id: TranslationID) {
     guard id != selectedTranslationID else { return }
