@@ -338,6 +338,16 @@ class MediaItemModel: ObservableObject {
     details?.trailerURL ?? imdbTrailerURL
   }
 
+  /// Whether the provider exposes HTTP files for offline download. Anime365 returns torrent
+  /// magnets, not streamable files, so its download actions are hidden.
+  var canDownload: Bool {
+    guard let details else { return false }
+    if details.kind.isSeries {
+      return details.seasons.contains { $0.episodes.contains { !$0.files.isEmpty } }
+    }
+    return details.videos.contains { !$0.files.isEmpty }
+  }
+
   // MARK: - Hero play facet
 
   /// Resume/continue semantics for the hero play button (route building stays here).

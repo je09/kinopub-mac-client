@@ -180,7 +180,9 @@ struct MediaHeroSection: View {
       watchedButton
     }
     bookmarkMenu
-    downloadButton
+    if model.canDownload {
+      downloadButton
+    }
     if FeatureFlags.threeDEnabled, heroDisplay.isThreeDimensional {
       threeDModeButton
     }
