@@ -190,7 +190,15 @@ struct AppDependencies {
       accountProfile: accountProfile,
       actionsService: actionsService,
       historyRepository: HistoryRepositoryAdapter(client: apiClient),
-      bookmarkItemsRepository: BookmarkItemsRepositoryAdapter(client: apiClient),
+      bookmarkItemsRepository: LocalFirstBookmarkItemsRepository(
+        provider: BookmarkItemsRepositoryAdapter(client: apiClient),
+        localItemIDs: { folderID in await libraryState.localItemIDs(in: folderID) },
+        resolveSummary: { [catalog = anime365Provider.catalog] contentID in
+          guard let details = try? await catalog.mediaDetails(contentID: contentID) else {
+            return nil
+          }
+          return MediaSummaryMapper.map(details: details)
+        }),
       watchingRepository: WatchingRepositoryAdapter(client: apiClient),
       homeFeedRepository: HomeFeedRepositoryAdapter(client: apiClient),
       searchRepository: aggregatingSearchRepository,

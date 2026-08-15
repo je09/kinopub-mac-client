@@ -124,6 +124,13 @@ final class LibraryViewState: ObservableObject {
     Set(bookmarkFolderIdsByItem[itemId] ?? [])
   }
 
+  /// Local-only memberships for a folder (providers without server folders, e.g. Anime365).
+  func localItemIDs(in folderId: BookmarkFolderID) -> [ContentID] {
+    bookmarkFolderIdsByItem
+      .filter { $0.value.contains(folderId) }
+      .map(\.key)
+  }
+
   func isBookmarked(itemId: ContentID, folderId: BookmarkFolderID) -> Bool {
     bookmarkFolderIds(itemId: itemId).contains(folderId)
   }
