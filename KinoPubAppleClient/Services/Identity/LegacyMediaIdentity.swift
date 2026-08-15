@@ -7,6 +7,11 @@ nonisolated enum LegacyMediaIdentity {
   static func contentID(for numericID: Int) -> ContentID? {
     ContentID(provider: .kinoPub, integerValue: numericID)
   }
+
+  static func episodeID(for numericID: Int) -> EpisodeID {
+    EpisodeID(provider: .kinoPub, integerValue: numericID)
+      ?? EpisodeID(uncheckedProvider: .kinoPub, rawValue: "\(numericID)")
+  }
 }
 
 nonisolated extension MediaItem {
