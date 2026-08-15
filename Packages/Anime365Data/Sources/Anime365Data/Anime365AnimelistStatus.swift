@@ -2,12 +2,14 @@ import Foundation
 
 /// The site's animelist statuses (MAL-style numeric codes) — the server-side analog of the app's
 /// watched state: "просмотрено" ↔ completed, "смотрю" ↔ watching, etc.
+/// The site's animelist status codes (verified from the edit form's select): 0 = planned,
+/// 1 = watching, 2 = completed, 3 = on hold, 4 = dropped; 99 removes the entry.
 public enum Anime365AnimelistStatus: Int, CaseIterable, Hashable, Sendable {
+  case planned = 0
   case watching = 1
   case completed = 2
   case onHold = 3
   case dropped = 4
-  case planned = 5
 
   public var title: String {
     switch self {
