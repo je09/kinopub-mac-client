@@ -119,7 +119,8 @@ final class PlayerManager: ObservableObject {
       downloadedFilesDatabase: downloadedFilesDatabase,
       remote: VideoContentPlaybackSourceRemote(contentService: contentService),
       fileMetadata: fileMetadata,
-      playbackRepository: playbackRepository)
+      playbackRepository: playbackRepository,
+      subtitleMaterializer: SystemSubtitleFileMaterializer())
     self.watchProgressSync = WatchProgressSync(actionsService: actionsService)
     self.playerController = AVPlayerController(notificationCenter: notificationCenter)
     self.streamQuality = preferences.streamQuality
