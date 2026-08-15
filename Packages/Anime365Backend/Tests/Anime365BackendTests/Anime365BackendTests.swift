@@ -96,7 +96,7 @@ final class ClientBehaviorTests: XCTestCase {
     super.tearDown()
   }
 
-  func testAddsUserAgentAndBearerToken() async throws {
+  func testAddsUserAgentAndTokenAsQueryParameter() async throws {
     let tokenActor = TokenBox(token: "secret-token-123")
     let client = Anime365APIClient(baseURL: URL(string: "https://smotret-anime.app/api")!, session: session, tokenProvider: tokenActor)
 
@@ -105,7 +105,12 @@ final class ClientBehaviorTests: XCTestCase {
 
     let request = try XCTUnwrap(Self.ScriptedURLProtocol.capturedRequests.first)
     XCTAssertTrue(request.value(forHTTPHeaderField: "User-Agent")?.contains("Anime365") == true)
-    XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer secret-token-123")
+    // The API takes the token as a query parameter (`access_token`), not a header.
+    XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+    let url = try XCTUnwrap(request.url)
+    XCTAssertEqual(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first {
+      $0.name == "access_token"
+    }?.value, "secret-token-123")
   }
 
   func testMapsStatusCodes() async {

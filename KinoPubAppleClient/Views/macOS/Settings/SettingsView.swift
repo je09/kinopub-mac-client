@@ -38,7 +38,8 @@ struct SettingsView: View {
 
       ProviderSettingsView(
         preferences: features.providerPreferenceStore,
-        accounts: features.providerAccounts)
+        accounts: features.providerAccounts,
+        animeConfig: features.animeConfig)
         .tabItem { Label("Sources".localized, systemImage: "globe") }
 
       storageSettings

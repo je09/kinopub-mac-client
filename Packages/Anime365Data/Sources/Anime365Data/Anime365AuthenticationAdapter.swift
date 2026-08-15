@@ -19,7 +19,8 @@ public protocol WebLoginOpening: Sendable {
 /// `/api/login` (password in query) is intentionally never used.
 public struct Anime365AuthenticationAdapter: ProviderAuthentication {
   private let client: any HTTPClient
-  private let appID: String
+  /// Reads the registered API-client id live (editable in Settings without restarting).
+  private let appIDProvider: @Sendable () -> String
   private let loginURL: URL
   private let webLogin: any WebLoginOpening
   private let tokens: any SessionTokenStoring
@@ -31,13 +32,13 @@ public struct Anime365AuthenticationAdapter: ProviderAuthentication {
 
   public init(
     client: any HTTPClient,
-    appID: String,
+    appIDProvider: @escaping @Sendable () -> String,
     loginURL: URL,
     webLogin: any WebLoginOpening,
     tokens: any SessionTokenStoring
   ) {
     self.client = client
-    self.appID = appID
+    self.appIDProvider = appIDProvider
     self.loginURL = loginURL
     self.webLogin = webLogin
     self.tokens = tokens
@@ -60,7 +61,7 @@ public struct Anime365AuthenticationAdapter: ProviderAuthentication {
     }
     do {
       let response = try await client.performRequest(
-        with: AccessTokenRequest(app: appID),
+        with: AccessTokenRequest(app: appIDProvider()),
         decodingType: AccessTokenResponse.self)
       guard let token = response.data?.accessToken, !token.isEmpty else {
         throw AuthenticationError.loginRequired

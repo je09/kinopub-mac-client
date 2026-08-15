@@ -2,10 +2,12 @@ import Foundation
 import Anime365Backend
 import KinoPubDomain
 
-/// Anime365 playback: `/videos/{id}` maps the rendition URL list to a remote `PlaybackSource`.
+/// Anime365 playback: resolves a remote `PlaybackSource` for an episode/translation.
 ///
-/// The translation-embed flow (`/translations/embed/{id}`) returns an opaque payload; resolution
-/// through a chosen translation is added once the payload shape is verified against the live API.
+/// - With a translation: `/translations/embed/{id}` (payload shape is generic — the adapter
+///   tolerantly extracts the rendition URL list from several common key paths).
+/// - Without a translation: `/videos/{id}`.
+/// - A 403 (no subscription) maps to the typed `.subscriptionRequired` state.
 public struct Anime365PlaybackAdapter: PlaybackRepository {
   private let client: any HTTPClient
 
@@ -22,20 +24,108 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
       throw MediaError.unavailable(contentID)
     }
     do {
-      let video = try await client.performRequest(
-        with: VideoDetailRequest(id: episodeID),
-        decodingType: Envelope<Video>.self).data
-      let files = Anime365Mapper.playbackFiles(from: video)
+      let files = try await resolveFiles(episodeID: episodeID, translation: translation)
       guard let first = files.first, let url = URL(string: first.httpURL) else {
         throw MediaError.unavailable(contentID)
       }
       return PlaybackSource(url: url, isRemote: true)
+    } catch let error as MediaError {
+      throw error
     } catch is CancellationError {
       throw MediaError.transport(.cancelled)
     } catch let error as APIError {
       throw MediaError.transport(Anime365CatalogAdapter.transportError(error))
     } catch {
       throw MediaError.transport(.unknown)
+    }
+  }
+
+  /// Resolves the rendition list, preferring the chosen translation's embed payload.
+  private func resolveFiles(episodeID: Int, translation: TranslationID?) async throws -> [PlaybackFile] {
+    if let translationID = translation?.integerValue {
+      let embed = try await client.performRequest(
+        with: TranslationEmbedRequest(id: translationID),
+        decodingType: Envelope<GenericData>.self).data
+      return Anime365PlaybackAdapter.files(from: embed)
+    }
+    let video = try await client.performRequest(
+      with: VideoDetailRequest(id: episodeID),
+      decodingType: Envelope<Video>.self).data
+    return Anime365Mapper.playbackFiles(from: video)
+  }
+
+  // MARK: - Tolerant embed decoding
+
+  /// The embed payload is an opaque object; extract URL lists from the common shapes:
+  /// `{ video: { urlList: [...] } }`, `{ urlList: [...] }`, `{ videos: [{ urlList: [...] }] }`.
+  static func files(from payload: GenericData) -> [PlaybackFile] {
+    let urlLists: [[String]] = payload.stringList(keyPaths: ["video.urlList", "urlList", "videos.urlList"])
+    let urls = urlLists.flatMap { $0 }
+    return urls.enumerated().map { index, url in
+      PlaybackFile(
+        quality: "video-\(index)",
+        qualityID: index,
+        width: 0,
+        height: 0,
+        filePath: nil,
+        httpURL: url,
+        hls4URL: nil)
+    }
+  }
+}
+
+/// Minimal tolerant JSON container for the generic embed response.
+public struct GenericData: Decodable, Sendable {
+  private let storage: [String: JSONValue]
+
+  public init(from decoder: any Decoder) throws {
+    storage = try decoder.singleValueContainer().decode([String: JSONValue].self)
+  }
+
+  /// Extracts string arrays along dotted key paths (e.g. "video.urlList").
+  func stringList(keyPaths: [String]) -> [[String]] {
+    keyPaths.compactMap { keyPath in
+      let keys = keyPath.split(separator: ".")
+      guard let node = keys.first, let value = storage[String(node)] else { return nil }
+      let rest = keys.dropFirst()
+      let final = rest.reduce(value) { partial, key in
+        guard case .object(let dict) = partial else { return partial }
+        return dict[String(key)] ?? partial
+      }
+      guard case .array(let items) = final else { return nil }
+      return items.compactMap { item in
+        guard case .string(let string) = item else { return nil }
+        return string
+      }
+    }
+  }
+}
+
+/// Flexible JSON value for tolerant decoding of provider payloads.
+public enum JSONValue: Decodable, Sendable {
+  case string(String)
+  case number(Double)
+  case bool(Bool)
+  case object([String: JSONValue])
+  case array([JSONValue])
+  case null
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.singleValueContainer()
+    if container.decodeNil() {
+      self = .null
+    } else if let string = try? container.decode(String.self) {
+      self = .string(string)
+    } else if let number = try? container.decode(Double.self) {
+      self = .number(number)
+    } else if let bool = try? container.decode(Bool.self) {
+      self = .bool(bool)
+    } else if let array = try? container.decode([JSONValue].self) {
+      self = .array(array)
+    } else if let object = try? container.decode([String: JSONValue].self) {
+      self = .object(object)
+    } else {
+      throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unsupported JSON value")
     }
   }
 }

@@ -57,7 +57,7 @@ final class Anime365AuthenticationTests: XCTestCase {
   ) -> (Anime365AuthenticationAdapter, ScriptedAuthClient, ScriptedWebLogin, TokenMemory) {
     (Anime365AuthenticationAdapter(
       client: client,
-      appID: "test-app",
+      appIDProvider: { "test-app" },
       loginURL: URL(string: "https://smotret-anime.app/users/login")!,
       webLogin: login,
       tokens: tokens),

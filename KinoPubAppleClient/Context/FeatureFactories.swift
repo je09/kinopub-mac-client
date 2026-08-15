@@ -37,6 +37,7 @@ struct FeatureFactories {
   let anime365Provider: Anime365Provider
   let providerSessionStore: ProviderSessionStore
   let providerAccounts: ProviderAccounts
+  let animeConfig: Anime365Config
   let auth: AuthFeatureFactory
   let browse: BrowseFeatureFactory
   let library: LibraryFeatureFactory

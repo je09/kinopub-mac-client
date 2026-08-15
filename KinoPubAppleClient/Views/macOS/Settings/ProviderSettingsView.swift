@@ -13,12 +13,19 @@ import KinoPubDomain
 struct ProviderSettingsView: View {
   @ObservedObject private var preferences: ProviderPreferenceStore
   @ObservedObject private var accounts: ProviderAccounts
+  private let animeConfig: Anime365Config
+  @State private var anime365AppID: String = ""
   @State private var connectError: String?
   @State private var isConnecting = false
 
-  init(preferences: ProviderPreferenceStore, accounts: ProviderAccounts) {
+  init(
+    preferences: ProviderPreferenceStore,
+    accounts: ProviderAccounts,
+    animeConfig: Anime365Config
+  ) {
     self.preferences = preferences
     self.accounts = accounts
+    self.animeConfig = animeConfig
   }
 
   var body: some View {
@@ -33,6 +40,16 @@ struct ProviderSettingsView: View {
         }
         Text("Titles from higher-priority providers show first in search and shelves."
           .localized)
+          .font(.caption)
+          .foregroundStyle(Color.KinoPub.subtitle)
+      }
+
+      Section("Anime365 API".localized) {
+        TextField("App ID".localized, text: $anime365AppID)
+          .textFieldStyle(.roundedBorder)
+          .onAppear { anime365AppID = animeConfig.appID() }
+          .onSubmit { animeConfig.setAppID(anime365AppID) }
+        Text("The registered API-client id from smotret-anime.app/api/clients. Needed to connect an Anime365 account.".localized)
           .font(.caption)
           .foregroundStyle(Color.KinoPub.subtitle)
       }

@@ -53,7 +53,7 @@ nonisolated struct Anime365Provider {
     session: URLSession,
     storage: KeychainStorage,
     openURL: @escaping @Sendable (URL) -> Void,
-    appID: String
+    appIDProvider: @escaping @Sendable () -> String
   ) {
     let tokenStore = SessionTokenStore(storage: storage)
     let client = Anime365APIClient(
@@ -66,7 +66,7 @@ nonisolated struct Anime365Provider {
     self.playback = Anime365PlaybackAdapter(client: client)
     self.authentication = Anime365AuthenticationAdapter(
       client: client,
-      appID: appID,
+      appIDProvider: appIDProvider,
       loginURL: Anime365Endpoint.loginURL,
       webLogin: WebLoginOpener(openURL: openURL),
       tokens: tokenStore)

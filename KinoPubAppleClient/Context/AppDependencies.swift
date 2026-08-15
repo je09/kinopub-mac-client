@@ -51,11 +51,12 @@ struct AppDependencies {
     let defaults = UserDefaults.standard
     let keychainStorage = KeychainStorageImpl(defaults: defaults)
     let accessTokenService = AccessTokenServiceImpl(storage: keychainStorage)
+    let animeConfig = Anime365Config(defaults: defaults)
     let anime365Provider = Anime365Provider(
       session: URLSession.shared,
       storage: keychainStorage,
       openURL: { NSWorkspace.shared.open($0) },
-      appID: "kino_pub")
+      appIDProvider: { animeConfig.appID() })
     let providerSessionStore = ProviderSessionStore(
       authenticators: [.anime365: anime365Provider.authentication])
     let preferences = UserDefaultsPreferences(defaults: defaults)
@@ -207,6 +208,7 @@ struct AppDependencies {
       anime365Provider: anime365Provider,
       providerSessionStore: providerSessionStore,
       providerAccounts: providerAccounts,
+      animeConfig: animeConfig,
       homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
       fileReveal: .live,
@@ -247,11 +249,13 @@ struct AppDependencies {
   static func preview() -> AppDependencies {
     let accessTokenService = AccessTokenServiceMock()
     let preferences = InMemoryUserPreferences()
+    let animeConfig = Anime365Config(
+      defaults: UserDefaults(suiteName: "KinoPubPreview") ?? .standard)
     let anime365Provider = Anime365Provider(
       session: URLSession(configuration: .ephemeral),
       storage: KeychainStorageImpl(defaults: UserDefaults(suiteName: "KinoPubPreview") ?? .standard),
       openURL: { _ in },
-      appID: "preview")
+      appIDProvider: { animeConfig.appID() })
     let providerSessionStore = ProviderSessionStore(
       authenticators: [.anime365: anime365Provider.authentication])
     let providerPreferenceStore = ProviderPreferenceStore(
@@ -345,6 +349,7 @@ struct AppDependencies {
       anime365Provider: anime365Provider,
       providerSessionStore: providerSessionStore,
       providerAccounts: providerAccounts,
+      animeConfig: animeConfig,
       homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
       fileReveal: .disabled,
@@ -429,6 +434,7 @@ struct AppDependencies {
     anime365Provider: Anime365Provider,
     providerSessionStore: ProviderSessionStore,
     providerAccounts: ProviderAccounts,
+    animeConfig: Anime365Config,
     homeBrowseSettings: HomeBrowseSettings,
     fileMetadata: any FileMetadataReading,
     fileReveal: FileRevealAction,
@@ -449,6 +455,7 @@ struct AppDependencies {
       anime365Provider: anime365Provider,
       providerSessionStore: providerSessionStore,
       providerAccounts: providerAccounts,
+      animeConfig: animeConfig,
       auth: AuthFeatureFactory(
         authService: authService,
         authState: authState,

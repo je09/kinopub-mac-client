@@ -59,10 +59,17 @@ public final class Anime365APIClient: HTTPClient, @unchecked Sendable {
     request.httpMethod = requestData.method.rawValue
     request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
     requestData.headers?.forEach { request.setValue($1, forHTTPHeaderField: $0) }
-    if let token = try await tokenProvider?.accessToken(), !token.isEmpty {
-      request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-    }
     request.timeoutInterval = 60
+    if let token = try await tokenProvider?.accessToken(), !token.isEmpty,
+       let url = request.url {
+      // The API takes the token as a query parameter (`access_token`), not a header (per the
+      // OpenAPI docs: "Данные пользователя и ссылки на видео (embed) требуют параметр access_token").
+      var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+      var items = components?.queryItems ?? []
+      items.append(URLQueryItem(name: "access_token", value: token))
+      components?.queryItems = items
+      request.url = components?.url
+    }
 
     Self.log(request: request)
 
