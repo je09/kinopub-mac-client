@@ -342,6 +342,29 @@ final class LibraryRepositoryTests: XCTestCase {
     XCTAssertTrue(calls.isEmpty)
   }
 
+  func testLocalOnlyFolderMembershipPersistsAndSurvivesRelaunch() async throws {
+    // Anime365 items bookmarked into the shared (kino.pub) folder session must commit locally
+    // (the sync no-ops) and survive a relaunch via the persisted file.
+    let service = ScriptedUserActionsService()
+    let fileURL = directory.appendingPathComponent("local-first-bookmark.json")
+    let first = makeState(actionsService: service, fileURL: fileURL)
+    let anime365ID = try XCTUnwrap(ContentID(provider: .anime365, integerValue: 1226))
+    let folderID = try XCTUnwrap(BookmarkFolderID(provider: .kinoPub, integerValue: 2816983))
+
+    try await first.viewState.setBookmark(itemId: anime365ID, folderId: folderID, isOn: true)
+    XCTAssertTrue(first.viewState.isBookmarked(itemId: anime365ID, folderId: folderID))
+    try await first.viewState.reloadBookmarkFolders()
+    XCTAssertTrue(first.viewState.isBookmarked(itemId: anime365ID, folderId: folderID), "survives the reload")
+
+    // Relaunch: a fresh repository reads the same file; the snapshot mirror arrives async.
+    let second = makeState(actionsService: ScriptedUserActionsService(), fileURL: fileURL)
+    await second.viewState.reloadBookmarkFolders()
+    await waitUntil("bookmark survives relaunch") {
+      second.viewState.isBookmarked(itemId: anime365ID, folderId: folderID)
+    }
+    XCTAssertEqual(second.viewState.localItemIDs(in: folderID), [anime365ID])
+  }
+
   // MARK: - Persistence: relaunch, corruption recovery, account partitioning
 
   func testProviderQualifiedStateDoesNotCollide() async throws {

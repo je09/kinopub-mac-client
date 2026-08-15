@@ -47,10 +47,11 @@ public struct Anime365AuthenticationAdapter: ProviderAuthentication {
     guard let token = await tokens.token(for: .anime365), !token.isEmpty else {
       return .unauthorized(.anime365)
     }
-    // Token presence without a verified profile is a stale/expired session.
+    // The access token is permanent (until the password changes); presence means the session is
+    // usable. A failed API call at use time surfaces as an error rather than a false "expired".
     return ProviderSessionState(
       providerID: .anime365,
-      status: .expired,
+      status: .authorized,
       capabilities: Self.capabilities)
   }
 

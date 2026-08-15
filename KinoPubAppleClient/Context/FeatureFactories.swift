@@ -289,6 +289,22 @@ struct MediaFeatureFactory {
         guard let catalog else { throw MediaError.invalidContent(contentID) }
         return try await catalog.mediaDetails(contentID: contentID)
       },
+      watchStateSyncer: { [animelist = anime365Animelist] contentID, watched, episodesWatched, total in
+        guard contentID.provider == .anime365,
+              let seriesID = contentID.integerValue,
+              let animelist
+        else { return }
+        let status: Anime365AnimelistStatus?
+        if let episodesWatched {
+          // Series: the site tracks "N / total"; all watched implies completed.
+          let total = total ?? 0
+          status = total > 0 && episodesWatched >= total ? .completed : .watching
+        } else {
+          status = watched ? .completed : nil
+        }
+        try? await animelist.setStatus(
+          seriesID: seriesID, status: status, episodesWatched: episodesWatched)
+      },
       trailerProvider: imdbTrailerProvider,
       imdbSearchProvider: imdbSearchProvider,
       trailerResolver: { contentID, episodeID in

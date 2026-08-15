@@ -4,7 +4,7 @@ import KinoPubDomain
 
 /// Reads/writes the site animelist status (a watched-state analog) through the site's HTML form
 /// (`/animelist/edit/{id}`), which requires the session cookie established by `/api/login`.
-public struct Anime365AnimelistRepository {
+public struct Anime365AnimelistRepository: Sendable {
   private let siteClient: any HTTPClient
 
   public init(siteClient: any HTTPClient) {
@@ -55,8 +55,13 @@ public struct Anime365AnimelistRepository {
   }
 
 
-  /// Sets a series' animelist status (or removes it when `status` is nil).
-  public func setStatus(seriesID: Int, status: Anime365AnimelistStatus?) async throws {
+  /// Sets a series' animelist status (or removes it when `status` is nil), optionally with the
+  /// watched-episode count (`UsersRates[episodes]` — the site tracks "N / total" per series).
+  public func setStatus(
+    seriesID: Int,
+    status: Anime365AnimelistStatus?,
+    episodesWatched: Int? = nil
+  ) async throws {
     // Any site page carries the global csrf token; the animelist edit form needs it plus the
     // session cookie (both live in the site client's cookie store).
     let page = try await siteClient.performRawRequest(with: SitePageRequest())
@@ -66,7 +71,8 @@ public struct Anime365AnimelistRepository {
     _ = try await siteClient.performRawRequest(with: AnimelistEditRequest(
       csrf: csrf,
       seriesID: seriesID,
-      status: status))
+      status: status,
+      episodesWatched: episodesWatched))
   }
 }
 
@@ -87,11 +93,18 @@ public struct AnimelistEditRequest: Endpoint {
   public let csrf: String
   public let seriesID: Int
   public let status: Anime365AnimelistStatus?
+  public let episodesWatched: Int?
 
-  public init(csrf: String, seriesID: Int, status: Anime365AnimelistStatus?) {
+  public init(
+    csrf: String,
+    seriesID: Int,
+    status: Anime365AnimelistStatus?,
+    episodesWatched: Int? = nil
+  ) {
     self.csrf = csrf
     self.seriesID = seriesID
     self.status = status
+    self.episodesWatched = episodesWatched
   }
 
   public var path: String { "/animelist/edit/\(seriesID)" }
@@ -102,6 +115,9 @@ public struct AnimelistEditRequest: Endpoint {
       params["status"] = status.rawValue
     } else {
       params["status"] = 99 // the site's "remove from list" value
+    }
+    if let episodesWatched {
+      params["UsersRates[episodes]"] = episodesWatched
     }
     return params
   }

@@ -26,7 +26,9 @@ class MediaItemModel: ObservableObject {
   private let detailsLoader: @Sendable (ContentID) async throws -> MediaDetails
   /// Optional best-effort server-side watch-state mirror (e.g. Anime365 animelist status). The
   /// local library stays authoritative; a failed sync never fails the local toggle.
-  private let watchStateSyncer: (@Sendable (ContentID, Bool) async -> Void)?
+  /// Best-effort mirror of the watched state to the provider's site (Anime365 animelist: status +
+  /// the watched-episode count). Local state is authoritative; a failed sync never fails the toggle.
+  private let watchStateSyncer: (@Sendable (ContentID, Bool, Int?, Int?) async -> Void)?
   /// Optional IMDb trailer fallback for providers without their own trailers (Anime365).
   private let trailerProvider: (any TrailerProviding)?
   private let imdbSearchProvider: (any IMDbSearchProviding)?
@@ -292,7 +294,7 @@ class MediaItemModel: ObservableObject {
     mediaItemId: Int,
     contentID: ContentID? = nil,
     detailsLoader: @escaping @Sendable (ContentID) async throws -> MediaDetails,
-    watchStateSyncer: (@Sendable (ContentID, Bool) async -> Void)? = nil,
+    watchStateSyncer: (@Sendable (ContentID, Bool, Int?, Int?) async -> Void)? = nil,
     trailerProvider: (any TrailerProviding)? = nil,
     imdbSearchProvider: (any IMDbSearchProviding)? = NoopIMDbSearchProvider(),
     trailerResolver: (@Sendable (ContentID, EpisodeID) async -> URL?)? = nil,
@@ -650,7 +652,7 @@ class MediaItemModel: ObservableObject {
         toastMessage = newState ? .success("Marked as watched".localized) : .info("Marked as unwatched".localized)
         // Mirror the local state to the provider's server-side status (best-effort).
         if let syncer = watchStateSyncer, let contentID = details?.contentID {
-          await syncer(contentID, newState)
+          await syncer(contentID, newState, nil, nil)
         }
       } catch is CancellationError {
         // Optimistic state already rolled back by the repository; nothing to do.
@@ -671,6 +673,14 @@ class MediaItemModel: ObservableObject {
           season: season,
           value: newState)
         toastMessage = newState ? .success("Marked as watched".localized) : .info("Marked as unwatched".localized)
+        // Mirror the episode count to the provider's animelist (Anime365 tracks "N / total").
+        if let syncer = watchStateSyncer {
+          let seasonEpisodes = details?.seasons.flatMap { season in
+            season.episodes.map { (season, $0) }
+          } ?? []
+          let watchedCount = seasonEpisodes.filter { isEpisodeWatched($0.1, season: $0.0.number) }.count
+          await syncer(contentID, watchedCount > 0, watchedCount, seasonEpisodes.count)
+        }
       } catch is CancellationError {
         // Optimistic state already rolled back by the repository; nothing to do.
       } catch {
