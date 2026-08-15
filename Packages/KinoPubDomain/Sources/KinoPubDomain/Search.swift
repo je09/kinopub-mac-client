@@ -39,6 +39,8 @@ public enum MediaKind: Equatable, Hashable, Sendable {
   case documovie
   case docuserial
   case tvshow
+  /// Anime series (Anime365's primary type).
+  case anime
   case unknown
 
   public init(rawType: String) {
@@ -50,13 +52,14 @@ public enum MediaKind: Equatable, Hashable, Sendable {
     case "documovie": self = .documovie
     case "docuserial": self = .docuserial
     case "tvshow": self = .tvshow
+    case "anime": self = .anime
     default: self = .unknown
     }
   }
 
   public var isSeries: Bool {
     switch self {
-    case .serial, .docuserial, .tvshow: return true
+    case .serial, .docuserial, .tvshow, .anime: return true
     default: return false
     }
   }
@@ -71,6 +74,7 @@ public enum MediaKind: Equatable, Hashable, Sendable {
     case .documovie: return "documovie"
     case .docuserial: return "docuserial"
     case .tvshow: return "tvshow"
+    case .anime: return "anime"
     case .unknown: return "movie"
     }
   }
@@ -85,6 +89,7 @@ public enum MediaKind: Equatable, Hashable, Sendable {
     case .documovie: return "documovie"
     case .docuserial: return "docuserial"
     case .tvshow: return "tvshow"
+    case .anime: return "anime"
     case .unknown: return "unknown"
     }
   }
@@ -100,6 +105,7 @@ public enum MediaKind: Equatable, Hashable, Sendable {
     case .documovie: return "Documental"
     case .docuserial: return "Documental Series"
     case .tvshow: return "TV Show"
+    case .anime: return "Anime"
     case .unknown: return ""
     }
   }

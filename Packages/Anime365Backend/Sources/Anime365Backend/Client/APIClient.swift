@@ -30,7 +30,7 @@ public final class Anime365APIClient: HTTPClient, @unchecked Sendable {
 
   public init(
     baseURL: URL = URL(string: "https://smotret-anime.app/api")!,
-    userAgent: String = "KinoPubClient/1.0 (macOS; Anime365)",
+    userAgent: String = "pTV 2.0 (macOS; Anime365)",
     session: URLSession = .shared,
     tokenProvider: (any AccessTokenProviding)? = nil
   ) {

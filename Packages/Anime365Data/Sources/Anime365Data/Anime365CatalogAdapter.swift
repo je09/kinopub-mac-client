@@ -1,0 +1,78 @@
+import Foundation
+import Anime365Backend
+import KinoPubDomain
+
+/// Anime365 catalog browsing: `/series` list + search.
+///
+/// Pagination note: the API uses an `afterId` cursor, while the domain contract is offset-based.
+/// The adapter serves pages by locally slicing the provider's list (`afterId` support is added once
+/// the cursor can ride the domain query).
+public struct Anime365CatalogAdapter: CatalogRepository {
+  private let client: any HTTPClient
+  /// Page size for local offset slicing.
+  public var pageSize: Int
+
+  public init(client: any HTTPClient, pageSize: Int = 50) {
+    self.client = client
+    self.pageSize = pageSize
+  }
+
+  public func mediaSummaries(
+    query: MediaQuery,
+    forceRefresh: Bool
+  ) async throws -> CatalogPage<MediaSummary> {
+    let request = SeriesListRequest(
+      query: query.query,
+      order: query.sort,
+      year: query.year.flatMap(Int.init))
+    let envelope = try await client.performRequest(
+      with: request,
+      decodingType: ListEnvelope<Series>.self)
+    let all = envelope.data.compactMap(Anime365Mapper.summary)
+    let pageItems = Array(all.dropFirst(query.offset).prefix(pageSize))
+    let hasMore = query.offset + pageItems.count < all.count
+    return CatalogPage(
+      items: pageItems,
+      offset: query.offset,
+      total: all.count,
+      hasMore: hasMore)
+  }
+
+  public func mediaDetails(contentID: ContentID) async throws -> MediaDetails {
+    guard contentID.provider == .anime365, let id = contentID.integerValue else {
+      throw MediaError.invalidContent(contentID)
+    }
+    do {
+      let series = try await client.performRequest(
+        with: SeriesDetailRequest(id: id),
+        decodingType: Envelope<Series>.self).data
+      let episodes = try await client.performRequest(
+        with: EpisodesListRequest(seriesId: id, isActive: true),
+        decodingType: ListEnvelope<Episode>.self).data
+      guard let details = Anime365Mapper.details(from: series, episodes: episodes) else {
+        throw MediaError.invalidContent(contentID)
+      }
+      return details
+    } catch let error as MediaError {
+      throw error
+    } catch is CancellationError {
+      throw MediaError.transport(.cancelled)
+    } catch let error as APIError {
+      throw MediaError.transport(Self.transportError(error))
+    } catch {
+      throw MediaError.transport(.unknown)
+    }
+  }
+
+  static func transportError(_ error: APIError) -> ProviderError {
+    switch error {
+    case .unauthorized: return .unauthorized
+    case .forbidden: return .unauthorized
+    case .notFound: return .httpStatus(404)
+    case .rateLimited: return .rateLimited(retryAfter: nil)
+    case .cancelled: return .cancelled
+    case .server: return .httpStatus(500)
+    case .network, .decoding, .invalidURL, .unexpected: return .unknown
+    }
+  }
+}

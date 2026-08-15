@@ -10,12 +10,17 @@ final class MediaDomainTests: XCTestCase {
     XCTAssertEqual(artwork.cardURL, medium)
   }
 
+  func testKindClassifiesAnimeAsKnownKind() {
+    XCTAssertEqual(MediaKind(rawType: "anime"), .anime)
+    XCTAssertTrue(MediaKind(rawType: "anime").isSeries)
+    XCTAssertEqual(MediaKind(rawType: "anime").rawValue, "anime")
+  }
+
   func testKindClassifiesSeries() {
     XCTAssertTrue(MediaKind(rawType: "serial").isSeries)
     XCTAssertTrue(MediaKind(rawType: "tvshow").isSeries)
     XCTAssertFalse(MediaKind(rawType: "movie").isSeries)
     XCTAssertFalse(MediaKind(rawType: "concert").isSeries)
-    XCTAssertEqual(MediaKind(rawType: "anime"), .unknown)
   }
 
   func testWatchProgressFractionAndFinished() {

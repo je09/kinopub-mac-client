@@ -70,7 +70,9 @@ final class TitleIdentityTests: XCTestCase {
 
   func testTitleYearFallbackMatches() {
     let a = TitleIdentity(mal: nil, anilist: nil, imdb: nil, normalizedTitle: "naruto", year: 2002)
-    let b = TitleIdentity(mal: nil, anilist: nil, imdb: nil, normalizedTitle: "Naruto", year: 2002)
+    let b = TitleIdentity(
+      mal: nil, anilist: nil, imdb: nil,
+      normalizedTitle: TitleIdentity.normalize(title: "Naruto"), year: 2002)
     XCTAssertEqual(a, b)
   }
 

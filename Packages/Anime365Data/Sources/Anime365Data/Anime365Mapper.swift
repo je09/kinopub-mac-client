@@ -1,0 +1,114 @@
+import Foundation
+import Anime365Backend
+import KinoPubDomain
+
+/// Maps Anime365 transport DTOs to provider-neutral domain values (ADR-0003: ids are `.anime365`,
+/// `myAnimeListId` is kept as the external reference; malformed values become nil or a default).
+public nonisolated enum Anime365Mapper {
+  // MARK: - Series → MediaSummary
+
+  public static func summary(from series: Series) -> MediaSummary? {
+    guard let contentID = ContentID(provider: .anime365, integerValue: series.id),
+          let title = Self.title(of: series)
+    else { return nil }
+    return MediaSummary(
+      id: contentID,
+      title: title,
+      year: series.year ?? 0,
+      type: "anime",
+      cast: "",
+      director: "",
+      genres: series.typeTitle.map { [Genre(id: 0, title: $0)].compactMap { $0 } } ?? [],
+      posters: PosterSet(
+        small: series.posterUrlSmall ?? "",
+        medium: series.posterUrl ?? "",
+        wide: nil),
+      kinopoiskRating: nil,
+      imdbRating: nil)
+  }
+
+  // MARK: - Series → MediaDetails
+
+  public static func details(from series: Series, episodes: [Episode]) -> MediaDetails? {
+    guard let contentID = ContentID(provider: .anime365, integerValue: series.id),
+          let title = Self.title(of: series)
+    else { return nil }
+    let season = MediaSeason(
+      id: 1,
+      number: 1,
+      title: title,
+      episodes: episodes.compactMap { episode(from: $0) })
+    return MediaDetails(
+      contentID: contentID,
+      kind: .anime,
+      localizedTitle: title,
+      originalTitle: series.titles?["original"] ?? title,
+      artwork: MediaArtwork(
+        small: Self.url(series.posterUrlSmall),
+        medium: Self.url(series.posterUrl),
+        large: nil,
+        wide: nil),
+      metadata: MediaMetadata(
+        year: series.year,
+        genres: series.typeTitle.map { [$0] } ?? [],
+        rating: series.worldArtScore,
+        externalIDs: ExternalMediaIDs(mal: series.myAnimeListId)),
+      seasons: season.episodes.isEmpty ? [] : [season],
+      isInWatchlist: nil,
+      isSubscribed: (series.isActive ?? 0) > 0 ? true : nil)
+  }
+
+  // MARK: - Episode → MediaEpisode
+
+  public static func episode(from episode: Episode) -> MediaEpisode? {
+    guard let episodeID = EpisodeID(provider: .anime365, integerValue: episode.id) else { return nil }
+    let title = episode.episodeTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let title, !title.isEmpty else { return nil }
+    return MediaEpisode(
+      id: episodeID,
+      number: Int(episode.episodeInt ?? 0),
+      title: title,
+      durationSeconds: 0,
+      thumbnailURL: nil,
+      watched: false,
+      watching: MediaWatchProgress(position: 0, duration: 0),
+      files: [])
+  }
+
+  // MARK: - Video → PlaybackFile
+
+  public static func playbackFiles(from video: Video) -> [PlaybackFile] {
+    (video.urlList ?? []).enumerated().compactMap { index, url in
+      PlaybackFile(
+        quality: video.filename ?? "video-\(index)",
+        qualityID: index,
+        width: 0,
+        height: 0,
+        filePath: nil,
+        httpURL: url,
+        hls4URL: nil)
+    }
+  }
+
+  // MARK: - Helpers
+
+  /// Prefers the Russian title, then the original, then any other language, then the type title.
+  private static func title(of series: Series) -> String? {
+    let candidate =
+      series.titles?["ru"]
+      ?? series.titles?["original"]
+      ?? series.titles?.values.first
+      ?? series.typeTitle
+    let trimmed = (candidate ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? nil : trimmed
+  }
+
+  private static func url(_ string: String?) -> URL? {
+    guard let string = string?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !string.isEmpty,
+          let url = URL(string: string),
+          url.scheme == "https" || url.scheme == "http"
+    else { return nil }
+    return url
+  }
+}
