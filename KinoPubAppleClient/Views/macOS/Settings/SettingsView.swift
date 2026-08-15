@@ -11,6 +11,7 @@ struct SettingsView: View {
   @EnvironmentObject private var windowSettings: WindowSettings
   @EnvironmentObject private var appearance: AppearanceSettings
   @EnvironmentObject private var homeSettings: HomeBrowseSettings
+  @EnvironmentObject private var authState: AuthState
   @Environment(\.featureFactories) private var injectedFeatures
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @StateObject private var model: PreferencesSettingsModel
@@ -35,6 +36,13 @@ struct SettingsView: View {
 
       NavigationStack { generalSettings }
         .tabItem { Label("General".localized, systemImage: "gearshape") }
+
+      ProviderSettingsView(
+        preferences: features.providerPreferenceStore,
+        accounts: ProviderAccounts(
+          authState: authState,
+          sessions: features.providerSessionStore))
+        .tabItem { Label("Sources".localized, systemImage: "globe") }
 
       storageSettings
         .tabItem { Label("Storage".localized, systemImage: "internaldrive") }
@@ -161,7 +169,6 @@ struct SettingsView: View {
           }
         }
         Toggle("Show IMDb ratings on episodes", isOn: $homeSettings.showsEpisodeIMDbRatings)
-        NavigationLink("Sections".localized) { SectionsSettingsView() }
       }
 
       Section("Device".localized) {

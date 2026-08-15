@@ -34,6 +34,8 @@ extension Optional where Wrapped == FeatureFactories {
 
 struct FeatureFactories {
   let providerPreferenceStore: ProviderPreferenceStore
+  let anime365Provider: Anime365Provider
+  let providerSessionStore: ProviderSessionStore
   let auth: AuthFeatureFactory
   let browse: BrowseFeatureFactory
   let library: LibraryFeatureFactory

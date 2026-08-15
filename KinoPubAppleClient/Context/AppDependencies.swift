@@ -13,6 +13,7 @@
 //   - Transient view: display values, bindings, and one-shot platform actions.
 //
 
+import AppKit
 import Foundation
 import CryptoKit
 import KinoPubBackend
@@ -49,6 +50,13 @@ struct AppDependencies {
     let defaults = UserDefaults.standard
     let keychainStorage = KeychainStorageImpl(defaults: defaults)
     let accessTokenService = AccessTokenServiceImpl(storage: keychainStorage)
+    let anime365Provider = Anime365Provider(
+      session: URLSession.shared,
+      storage: keychainStorage,
+      openURL: { NSWorkspace.shared.open($0) },
+      appID: "kino_pub")
+    let providerSessionStore = ProviderSessionStore(
+      authenticators: [.anime365: anime365Provider.authentication])
     let preferences = UserDefaultsPreferences(defaults: defaults)
     let providerPreferenceStore = ProviderPreferenceStore(defaults: defaults)
     let homeBrowseSettings = HomeBrowseSettings(defaults: defaults)
@@ -188,6 +196,8 @@ struct AppDependencies {
       libraryState: libraryState,
       preferences: preferences,
       providerPreferenceStore: providerPreferenceStore,
+      anime365Provider: anime365Provider,
+      providerSessionStore: providerSessionStore,
       homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
       fileReveal: .live,
@@ -228,6 +238,13 @@ struct AppDependencies {
   static func preview() -> AppDependencies {
     let accessTokenService = AccessTokenServiceMock()
     let preferences = InMemoryUserPreferences()
+    let anime365Provider = Anime365Provider(
+      session: URLSession(configuration: .ephemeral),
+      storage: KeychainStorageImpl(defaults: UserDefaults(suiteName: "KinoPubPreview") ?? .standard),
+      openURL: { _ in },
+      appID: "preview")
+    let providerSessionStore = ProviderSessionStore(
+      authenticators: [.anime365: anime365Provider.authentication])
     let providerPreferenceStore = ProviderPreferenceStore(
       defaults: UserDefaults(suiteName: "KinoPubPreview.\(UUID().uuidString)") ?? .standard,
       defaultOrder: [.kinoPub])
@@ -315,6 +332,8 @@ struct AppDependencies {
       libraryState: libraryState,
       preferences: preferences,
       providerPreferenceStore: providerPreferenceStore,
+      anime365Provider: anime365Provider,
+      providerSessionStore: providerSessionStore,
       homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
       fileReveal: .disabled,
@@ -396,6 +415,8 @@ struct AppDependencies {
     libraryState: LibraryViewState,
     preferences: any UserPreferences,
     providerPreferenceStore: ProviderPreferenceStore,
+    anime365Provider: Anime365Provider,
+    providerSessionStore: ProviderSessionStore,
     homeBrowseSettings: HomeBrowseSettings,
     fileMetadata: any FileMetadataReading,
     fileReveal: FileRevealAction,
@@ -413,6 +434,8 @@ struct AppDependencies {
     let newEpisodesProvider = NewEpisodesProvider(contentService: contentService)
     return FeatureFactories(
       providerPreferenceStore: providerPreferenceStore,
+      anime365Provider: anime365Provider,
+      providerSessionStore: providerSessionStore,
       auth: AuthFeatureFactory(
         authService: authService,
         authState: authState,
