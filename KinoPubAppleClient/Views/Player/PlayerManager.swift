@@ -156,6 +156,9 @@ final class PlayerManager: ObservableObject {
   func startPlayback() async {
     didStop = false
     shouldReturnToContent = false
+    // The resume-store guard drops first-time writes for unregistered ids; the player registers
+    // its own item so a direct play (without the details model) still records progress.
+    localProgressStore.register(playItem.contentID)
     sourceTask?.cancel()
     sourceTask = nil
     await prepareCurrentItem(autoplay: true)
@@ -259,7 +262,7 @@ final class PlayerManager: ObservableObject {
     }
 
     let localTime = localProgressStore.entry(
-      forId: playItem.contentID.integerValue ?? 0,
+      for: playItem.contentID,
       season: playItem.seasonNumber,
       episode: playItem.episodeNumber)?.position ?? 0
     continueTime = PlaybackResumePosition.best(remote: remoteTime, local: localTime)
