@@ -80,6 +80,8 @@ final class ScriptedAnimeClient: HTTPClient, @unchecked Sendable {
   var seriesDetail: Series?
   var episodes: [Episode] = []
   var video: Video?
+  var translations: [Anime365Backend.Translation] = []
+  var embedData: Data?
 
   func performRawRequest(with requestData: Endpoint) async throws -> Data {
     Data()
@@ -99,6 +101,11 @@ final class ScriptedAnimeClient: HTTPClient, @unchecked Sendable {
       return Envelope(data: episodes) as! T
     case "/videos/100":
       return Envelope(data: video ?? Video(id: 100)) as! T
+    case "/translations":
+      return Envelope(data: translations) as! T
+    case let path where path.hasPrefix("/translations/embed/"):
+      return try JSONDecoder().decode(Envelope<GenericData>.self, from: embedData ?? Data())
+        as! T
     default:
       throw APIError.notFound
     }
@@ -146,9 +153,13 @@ final class Anime365AdapterTests: XCTestCase {
     }
   }
 
-  func testPlaybackMapsFirstVideoURL() async throws {
+  func testPlaybackMapsFirstActiveTranslationEmbedURL() async throws {
     let client = ScriptedAnimeClient()
-    client.video = Video(id: 100, urlList: ["https://cdn.test/master.mp4"])
+    client.translations = [
+      Anime365Backend.Translation(id: 7, isActive: 0, type: "raw", typeLang: "ja"),
+      Anime365Backend.Translation(id: 8, isActive: 1, type: "voiceRu", typeLang: "ru"),
+    ]
+    client.embedData = #"{"data": {"video": {"urlList": ["https://cdn.test/master.mp4"]}}}"#.data(using: .utf8)
     let adapter = Anime365PlaybackAdapter(client: client)
 
     let source = try await adapter.playbackSource(
@@ -157,6 +168,7 @@ final class Anime365AdapterTests: XCTestCase {
       translation: nil)
     XCTAssertEqual(source.url.absoluteString, "https://cdn.test/master.mp4")
     XCTAssertTrue(source.isRemote)
+    XCTAssertEqual(client.paths.filter { $0.contains("embed") }.count, 1)
   }
 
   func testNotFoundMapsToTransportError() async {
@@ -188,6 +200,9 @@ final class LiveShapeDecodingTests: XCTestCase {
     "myAnimeListScore": "8.93", "worldArtScore": "9.0561", "worldArtTopPlace": 12,
     "numberOfEpisodes": 201, "season": "Весна 2006", "year": 2006,
     "type": "tv", "typeTitle": "ТВ сериал",
+    "genres": [{"id": 1, "title": "Экшен", "url": "https://smotret-anime.com/anime/genres/1"},
+               {"id": 4, "title": "Комедия", "url": "https://smotret-anime.com/anime/genres/4"}],
+    "descriptions": [{"source": "shikimori.me", "value": "Жить в феодальной Японии непросто..."}],
     "titles": {"ru": "Гинтама", "original": "Gintama"},
     "posterUrl": "https://smotret-anime.com/posters/8868.jpg",
     "posterUrlSmall": "https://smotret-anime.com/posters/8868.small.jpg"
@@ -207,6 +222,14 @@ final class LiveShapeDecodingTests: XCTestCase {
     XCTAssertEqual(series.titles?["ru"], "Гинтама")
     XCTAssertEqual(series.links?.count, 2)
     XCTAssertEqual(series.links?.first?.title, "MyAnimeList")
+    XCTAssertEqual(series.genres?.map { $0.title }, ["Экшен", "Комедия"])
+  }
+
+  func testLiveShapeMapsRealGenresAndPlot() throws {
+    let envelope = try JSONDecoder().decode(ListEnvelope<Series>.self, from: liveJSON)
+    let details = try XCTUnwrap(Anime365Mapper.details(from: envelope.data[0], episodes: []))
+    XCTAssertEqual(details.metadata.genres, ["Экшен", "Комедия"])
+    XCTAssertEqual(details.metadata.plot, "Жить в феодальной Японии непросто...")
   }
 
   func testLiveShapeMapsToDetailsWithBothExternalIDs() throws {

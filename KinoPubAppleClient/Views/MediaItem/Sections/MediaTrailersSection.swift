@@ -24,6 +24,18 @@ struct MediaTrailersSection: View {
         }
         .buttonStyle(.plain)
       }
+    } else if let route = model.firstEpisodeRoute() {
+      // Providers without a trailer (Anime365) still get a "watch now" entry point: play the
+      // first episode from the trailer shelf position.
+      MediaShelf(title: "Watch".localized, showsChevron: false) {
+        NavigationLink(value: route) {
+          EpisodeCard(
+            imageURL: model.heroDisplay.posterURL,
+            title: "Episode 1",
+            width: 290)
+        }
+        .buttonStyle(.plain)
+      }
     } else if !model.itemLoaded {
       // Whether a trailer exists is known only once the item loads; hold its place until then.
       MediaShelf(title: "Trailers".localized, showsChevron: false) {

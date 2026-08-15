@@ -11,6 +11,19 @@ public struct SeriesDescription: Codable, Hashable, Sendable {
   }
 }
 
+/// A genre (`{"id","title","url"}`) in a series' `genres` array.
+public struct SeriesGenre: Codable, Hashable, Sendable {
+  public let id: Int?
+  public let title: String?
+  public let url: String?
+
+  public init(id: Int? = nil, title: String? = nil, url: String? = nil) {
+    self.id = id
+    self.title = title
+    self.url = url
+  }
+}
+
 /// A link (title + url) in a series' `links` array.
 public struct SeriesLink: Codable, Hashable, Sendable {
   public let title: String?
@@ -49,6 +62,8 @@ public struct Series: Codable, Identifiable, Hashable, Sendable {
   public let links: [SeriesLink]?
   /// Plot/description blocks by source (e.g. shikimori.me).
   public let descriptions: [SeriesDescription]?
+  /// Genres (Экшен, Комедия, ...).
+  public let genres: [SeriesGenre]?
 
   private enum CodingKeys: String, CodingKey {
     case id
@@ -64,7 +79,7 @@ public struct Series: Codable, Identifiable, Hashable, Sendable {
     case isHentai = "isHentai"
     case posterUrl = "posterUrl"
     case posterUrlSmall = "posterUrlSmall"
-    case titles, links, descriptions
+    case titles, links, descriptions, genres
   }
 
   public init(
@@ -86,7 +101,8 @@ public struct Series: Codable, Identifiable, Hashable, Sendable {
     posterUrlSmall: String? = nil,
     titles: [String: String]? = nil,
     links: [SeriesLink]? = nil,
-    descriptions: [SeriesDescription]? = nil
+    descriptions: [SeriesDescription]? = nil,
+    genres: [SeriesGenre]? = nil
   ) {
     self.id = id
     self.imdbId = imdbId
@@ -107,6 +123,7 @@ public struct Series: Codable, Identifiable, Hashable, Sendable {
     self.titles = titles
     self.links = links
     self.descriptions = descriptions
+    self.genres = genres
   }
 
   public init(from decoder: any Decoder) throws {
@@ -131,5 +148,6 @@ public struct Series: Codable, Identifiable, Hashable, Sendable {
     titles = try container.decodeIfPresent([String: String].self, forKey: .titles)
     links = try container.decodeIfPresent([SeriesLink].self, forKey: .links)
     descriptions = try container.decodeIfPresent([SeriesDescription].self, forKey: .descriptions)
+    genres = try container.decodeIfPresent([SeriesGenre].self, forKey: .genres)
   }
 }

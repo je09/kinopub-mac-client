@@ -77,7 +77,8 @@ struct MediaMetadataSection: View {
       }
 
       let ratings = display.ratings
-      if (ratings.imdbScore ?? 0) > 0 || (ratings.kinopoiskScore ?? 0) > 0 || (ratings.kinopubScore ?? 0) > 0 {
+      if (ratings.imdbScore ?? 0) > 0 || (ratings.kinopoiskScore ?? 0) > 0
+        || (ratings.kinopubScore ?? 0) > 0 || (ratings.malScore ?? 0) > 0 {
         VStack(alignment: .leading, spacing: 4) {
           Text("Rating".localized.uppercased())
             .font(.system(size: 11, weight: .semibold))
@@ -88,7 +89,8 @@ struct MediaMetadataSection: View {
             imdbScore: ratings.imdbScore,
             imdbVotes: ratings.imdbVotes,
             kinopoiskScore: ratings.kinopoiskScore,
-            kinopoiskVotes: ratings.kinopoiskVotes)
+            kinopoiskVotes: ratings.kinopoiskVotes,
+            malScore: ratings.malScore)
         }
       }
 

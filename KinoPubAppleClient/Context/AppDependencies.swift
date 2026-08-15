@@ -516,6 +516,7 @@ struct AppDependencies {
         libraryState: libraryState,
         commentsRepository: commentsRepository,
         extrasService: extrasService,
+        reviewsProvider: AniListReviewsProvider(session: .shared),
         episodeRatingsService: episodeRatingsService,
         preferences: preferences,
         fileMetadata: fileMetadata,

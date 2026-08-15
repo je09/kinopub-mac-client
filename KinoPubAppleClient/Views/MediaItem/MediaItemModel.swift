@@ -266,6 +266,7 @@ class MediaItemModel: ObservableObject {
     seasonDownloadManager: SeasonDownloadManager,
     episodeRatingsService: any EpisodeRatingsService,
     extrasService: any MediaExtrasProviding,
+    reviewsProvider: any ReviewsProviding = NoopReviewsProvider(),
     preferences: any UserPreferences
   ) {
     self.detailsLoader = detailsLoader
@@ -284,7 +285,9 @@ class MediaItemModel: ObservableObject {
     self.recommendations = MediaRecommendationsLoader(
       repository: recommendationsRepository,
       errorHandler: errorHandler)
-    self.extras = MediaExtrasLoader(extrasService: extrasService)
+    self.extras = MediaExtrasLoader(
+      extrasService: extrasService,
+      reviewsProvider: reviewsProvider)
     self.preferences = preferences
     self.preferredThreeDMode = preferences.threeDMode
   }
@@ -406,6 +409,18 @@ class MediaItemModel: ObservableObject {
     return linkProvider.trailerPlayer(for: playable)
   }
 
+  /// Route to the first episode — the "play something" fallback for providers without trailers
+  /// (Anime365 never has one: its API carries no trailer field and imdbId is 0 for anime).
+  func firstEpisodeRoute() -> (any Hashable)? {
+    guard let details, details.kind.isSeries,
+          let season = details.seasons.first,
+          let episode = season.episodes.first,
+          let playable = PlayableItemMapping.map(
+            episode: episode, seasonNumber: season.number, details: details)
+    else { return nil }
+    return linkProvider.episodePlayer(for: playable, queue: [playable])
+  }
+
   func setPreferredThreeDMode(_ mode: ThreeDMode) {
     preferredThreeDMode = mode
     preferences.setThreeDMode(mode)
@@ -473,7 +488,9 @@ class MediaItemModel: ObservableObject {
               director: directorNames.first,
               actor: castNames.first)
           }
-          extras.load(filmId: details.metadata.externalIDs.kinopoisk ?? 0)
+          extras.load(
+            filmId: details.metadata.externalIDs.kinopoisk ?? 0,
+            anilistID: details.metadata.externalIDs.anilist)
         }
       } catch {
         errorHandler.setError(error)

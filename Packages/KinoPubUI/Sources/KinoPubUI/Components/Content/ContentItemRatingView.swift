@@ -29,6 +29,8 @@ public struct RatingBadge: View {
   public static var imdb: RatingBadge { RatingBadge(text: "IMDb", background: RatingBrand.imdbGold, foreground: .black) }
   public static var kinopoisk: RatingBadge { RatingBadge(text: "КП", background: RatingBrand.kinopoiskOrange, foreground: .black) }
   public static var kinopub: RatingBadge { RatingBadge(text: "kino.pub", background: RatingBrand.kinopubTeal, foreground: .black) }
+  /// MyAnimeList brand blue (#2E51A2).
+  public static var mal: RatingBadge { RatingBadge(text: "MAL", background: Color(red: 0.18, green: 0.32, blue: 0.63), foreground: .white) }
 
   public var body: some View {
     Text(text)
@@ -48,15 +50,19 @@ public struct RatingsDetailRow: View {
   private let imdbVotes: Int?
   private let kinopoiskScore: Double?
   private let kinopoiskVotes: Int?
+  private let malScore: Double?
 
   public init(kinopubScore: Double? = nil, kinopubVotes: Int? = nil,
-              imdbScore: Double?, imdbVotes: Int?, kinopoiskScore: Double?, kinopoiskVotes: Int?) {
+              imdbScore: Double? = nil, imdbVotes: Int? = nil,
+              kinopoiskScore: Double? = nil, kinopoiskVotes: Int? = nil,
+              malScore: Double? = nil) {
     self.kinopubScore = kinopubScore
     self.kinopubVotes = kinopubVotes
     self.imdbScore = imdbScore
     self.imdbVotes = imdbVotes
     self.kinopoiskScore = kinopoiskScore
     self.kinopoiskVotes = kinopoiskVotes
+    self.malScore = malScore
   }
 
   public var body: some View {
@@ -70,6 +76,9 @@ public struct RatingsDetailRow: View {
       }
       if let kinopubScore, kinopubScore > 0 {
         item(RatingBadge.kinopub, score: kinopubScore, votes: kinopubVotes)
+      }
+      if let malScore, malScore > 0 {
+        item(RatingBadge.mal, score: malScore, votes: nil)
       }
     }
   }
