@@ -32,6 +32,7 @@
 		BBBBBBBB000000000001000C /* MediaHeroSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB000000000000000C /* MediaHeroSection.swift */; };
 		BBBBBBBB000000000001000B /* MediaExtrasLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB000000000000000B /* MediaExtrasLoader.swift */; };
 		BBBBBBBB000000000001000A /* MediaRecommendationsLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB000000000000000A /* MediaRecommendationsLoader.swift */; };
+E874E55BE6602B40900B8367 /* CastCrewMember.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88196DDC969D5CB01E539439 /* CastCrewMember.swift */; };
 		BBBBBBBB0000000000010009 /* BookmarkActionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000000009 /* BookmarkActionSheet.swift */; };
 		BBBBBBBB0000000000010008 /* SearchDisplayHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000000008 /* SearchDisplayHelpers.swift */; };
 		BBBBBBBB0000000000010007 /* SearchSectionsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000000007 /* SearchSectionsSection.swift */; };
@@ -212,6 +213,7 @@
 		BBBBBBBB000000000000000C /* MediaHeroSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sections/MediaHeroSection.swift; sourceTree = "<group>"; };
 		BBBBBBBB000000000000000B /* MediaExtrasLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaExtrasLoader.swift; sourceTree = "<group>"; };
 		BBBBBBBB000000000000000A /* MediaRecommendationsLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaRecommendationsLoader.swift; sourceTree = "<group>"; };
+88196DDC969D5CB01E539439 /* CastCrewMember.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CastCrewMember.swift; path = "KinoPubAppleClient/Views/MediaItem/CastCrewMember.swift"; sourceTree = SOURCE_ROOT; };
 		BBBBBBBB0000000000000009 /* BookmarkActionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Subviews/BookmarkActionSheet.swift; sourceTree = "<group>"; };
 		BBBBBBBB0000000000000008 /* SearchDisplayHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Subviews/SearchDisplayHelpers.swift; sourceTree = "<group>"; };
 		BBBBBBBB0000000000000007 /* SearchSectionsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Subviews/SearchSectionsSection.swift; sourceTree = "<group>"; };
@@ -986,6 +988,7 @@
 		F562CAB1C511441EB31BA078 /* Search */ = {
 			isa = PBXGroup;
 			children = (
+				88196DDC969D5CB01E539439 /* CastCrewMember.swift */,
 				BBBBBBBB0000000000000009 /* BookmarkActionSheet.swift */,
 				BBBBBBBB0000000000000008 /* SearchDisplayHelpers.swift */,
 				BBBBBBBB0000000000000007 /* SearchSectionsSection.swift */,
@@ -1171,6 +1174,7 @@
 				BBBBBBBB000000000001000C /* MediaHeroSection.swift in Sources */,
 				BBBBBBBB000000000001000B /* MediaExtrasLoader.swift in Sources */,
 				BBBBBBBB000000000001000A /* MediaRecommendationsLoader.swift in Sources */,
+				E874E55BE6602B40900B8367 /* CastCrewMember.swift in Sources */,
 				BBBBBBBB0000000000010009 /* BookmarkActionSheet.swift in Sources */,
 				BBBBBBBB0000000000010008 /* SearchDisplayHelpers.swift in Sources */,
 				BBBBBBBB0000000000010007 /* SearchSectionsSection.swift in Sources */,

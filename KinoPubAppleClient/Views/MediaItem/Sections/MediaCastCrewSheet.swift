@@ -8,13 +8,12 @@
 //
 
 import SwiftUI
-import KinoPubBackend
 import KinoPubUI
 
 struct CastCrewView: View {
   let directors: [String]
   let actors: [String]
-  let staff: [KpStaffMember]
+  let staff: [CastCrewMember]
   /// Called when a person is tapped: (name, field) where field is "cast" or "director". The view
   /// dismisses itself first, then the presenter opens that person's section (like More with / More from).
   var onSelect: ((_ name: String, _ field: String) -> Void)?
@@ -61,7 +60,7 @@ struct CastCrewView: View {
               CastAvatarView(
                 imageURL: member.posterUrl,
                 name: member.displayName,
-                role: member.description?.isEmpty == false ? member.description : nil,
+                role: member.role?.isEmpty == false ? member.role : nil,
                 diameter: 80)
             }
           }
@@ -83,9 +82,9 @@ struct CastCrewView: View {
     .buttonStyle(.plain)
   }
 
-  private var orderedProfessionGroups: [(String, [KpStaffMember])] {
+  private var orderedProfessionGroups: [(String, [CastCrewMember])] {
     var order: [String] = []
-    var map: [String: [KpStaffMember]] = [:]
+    var map: [String: [CastCrewMember]] = [:]
     for member in staff {
       let key = (member.professionText ?? "—")
       if map[key] == nil { order.append(key) }

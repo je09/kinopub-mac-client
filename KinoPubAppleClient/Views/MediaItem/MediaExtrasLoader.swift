@@ -17,7 +17,7 @@ final class MediaExtrasLoader: ObservableObject {
 
   @Published private(set) var facts: [KpFact] = []
   @Published private(set) var reviews: KpReviewsPage = .empty
-  @Published private(set) var staff: [KpStaffMember] = []
+  @Published private(set) var staff: [CastCrewMember] = []
   @Published private(set) var images: [KpImage] = []
   /// True when the extras block has settled (loaded, or known-unavailable). The view uses it to
   /// decide whether to keep reserving skeleton space.
@@ -55,7 +55,7 @@ final class MediaExtrasLoader: ObservableObject {
       async let i = service.images(filmId: filmId)
       let facts = (try? await f) ?? []
       let reviews = (try? await r) ?? .empty
-      let staff = (try? await s) ?? []
+      let staff = ((try? await s) ?? []).map(Self.mapStaffMember)
       let images = (try? await i) ?? []
       guard !Task.isCancelled else { return }
       self?.facts = facts
@@ -64,5 +64,16 @@ final class MediaExtrasLoader: ObservableObject {
       self?.images = images
       self?.extrasLoaded = true
     }
+  }
+
+  /// Maps a transport crew member into the render-only presentation value.
+  nonisolated private static func mapStaffMember(_ member: KpStaffMember) -> CastCrewMember {
+    CastCrewMember(
+      id: member.staffId,
+      displayName: member.displayName,
+      professionKey: member.professionKey ?? "",
+      professionText: member.professionText,
+      posterUrl: member.posterUrl,
+      role: member.description?.trimmingCharacters(in: .whitespacesAndNewlines))
   }
 }

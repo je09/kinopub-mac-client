@@ -7,7 +7,6 @@
 //
 
 import SwiftUI
-import KinoPubBackend
 import KinoPubDomain
 import KinoPubUI
 
@@ -185,13 +184,13 @@ struct MediaCastCrewSection: View {
   }
 
   /// For an actor show the character (`description`); for crew show the profession.
-  private func staffRole(_ member: KpStaffMember) -> String? {
-    let character = member.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+  private func staffRole(_ member: CastCrewMember) -> String? {
+    let character = (member.role ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     if !character.isEmpty { return character }
     return member.professionText
   }
 
-  private func staffRoute(_ member: KpStaffMember) -> (any Hashable)? {
+  private func staffRoute(_ member: CastCrewMember) -> (any Hashable)? {
     member.professionKey == "DIRECTOR"
     ? model.directorRoute(member.displayName)
     : model.actorRoute(member.displayName)
