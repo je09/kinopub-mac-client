@@ -100,8 +100,15 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
     let embed = try await client.performRequest(
       with: TranslationEmbedRequest(id: translationID),
       decodingType: Envelope<GenericData>.self).data
-    let subtitleURL = try await Anime365PlaybackAdapter.subtitleURL(from: embed, client: client)
+    let subtitleURL = Anime365PlaybackAdapter.subtitleURL(from: embed)
     return (Anime365PlaybackAdapter.files(from: embed), subtitleURL, audioLanguage)
+  }
+
+  // MARK: - PlaybackRepository
+
+  public func subtitleData(for url: URL) async throws -> Data? {
+    // The VTT endpoint is session-cookie-protected: the token query param returns the login page.
+    return try await client.performSiteRequest(url: url)
   }
 
   /// Prefers an active Russian-subtitled rendition (the app UI is Russian), then any subtitled
@@ -139,24 +146,13 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
     }
   }
 
-  /// The embed carries a WebVTT subtitle endpoint (`subtitlesVttUrl`); AVFoundation fetches it
-  /// directly, so the access token must be embedded in the URL.
-  static func subtitleURL(
-    from payload: GenericData,
-    client: any HTTPClient
-  ) async throws -> URL? {
-    guard let value = payload.string(keyPath: "subtitlesVttUrl"),
-          let base = value.hasPrefix("http")
-            ? URL(string: value)
-            : URL(string: "https://smotret-anime.com")?.appendingPathComponent(value)
-    else { return nil }
-    guard var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
-      return base
-    }
-    if let token = try await client.accessToken(), !token.isEmpty {
-      components.queryItems = (components.queryItems ?? []) + [URLQueryItem(name: "access_token", value: token)]
-    }
-    return components.url
+  /// The embed carries a WebVTT subtitle endpoint (`subtitlesVttUrl`). The endpoint is protected
+  /// by the site session cookie (the access token returns the login page), so the app fetches the
+  /// bytes via `subtitleData(for:)` and serves them to the player from a local file.
+  static func subtitleURL(from payload: GenericData) -> URL? {
+    guard let value = payload.string(keyPath: "subtitlesVttUrl") else { return nil }
+    if value.hasPrefix("http") { return URL(string: value) }
+    return URL(string: "https://smotret-anime.com")?.appendingPathComponent(value)
   }
 
   // MARK: - Tolerant embed decoding

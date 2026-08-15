@@ -22,10 +22,18 @@ public protocol HTTPClient: Sendable {
   /// The session access token, when the client authenticates with one. Used to sign URLs that
   /// AVFoundation fetches directly (e.g. subtitle files), which bypass the client itself.
   func accessToken() async throws -> String?
+
+  /// Fetches a site URL (not an `/api` endpoint) with the client's session cookies and WITHOUT
+  /// the access token. Used for assets that require the logged-in session (e.g. `/translations/vtt`).
+  func performSiteRequest(url: URL) async throws -> Data
 }
 
 public extension HTTPClient {
   func accessToken() async throws -> String? { nil }
+  func performSiteRequest(url: URL) async throws -> Data {
+    let (data, _) = try await URLSession.shared.data(from: url)
+    return data
+  }
 }
 
 /// Cancellation-aware HTTP client for the Anime365 API.

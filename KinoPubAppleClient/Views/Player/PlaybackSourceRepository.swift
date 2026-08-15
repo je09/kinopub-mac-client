@@ -102,17 +102,20 @@ actor PlaybackSourceRepository {
   private let playbackRepository: (any PlaybackRepository)?
   /// Provider-qualified refreshed-file cache: equal numeric ids from different providers never collide.
   private var refreshedFiles: [ContentID: [PlaybackFile]] = [:]
+  private let subtitleMaterializer: any SubtitleFileMaterializing
 
   init(
     downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
     remote: any PlaybackSourceRemote,
     fileMetadata: any FileMetadataReading,
-    playbackRepository: (any PlaybackRepository)? = nil
+    playbackRepository: (any PlaybackRepository)? = nil,
+    subtitleMaterializer: any SubtitleFileMaterializing = NoopSubtitleFileMaterializer()
   ) {
     self.downloadedFilesDatabase = downloadedFilesDatabase
     self.remote = remote
     self.fileMetadata = fileMetadata
     self.playbackRepository = playbackRepository
+    self.subtitleMaterializer = subtitleMaterializer
   }
 
   func resolveInitialSource(
@@ -150,10 +153,13 @@ actor PlaybackSourceRepository {
         for: contentID,
         episode: descriptor.episodeID,
         translation: nil)
+      let subtitleURL = try await localizedSubtitle(
+        for: source.subtitleURL,
+        fetch: { try await playbackRepository.subtitleData(for: $0) })
       return .remote(RemotePlaybackSource(
         url: source.url,
         recovery: .hls4,
-        subtitleURL: source.subtitleURL,
+        subtitleURL: subtitleURL,
         audioLanguage: source.audioLanguage))
     }
 
@@ -185,6 +191,16 @@ actor PlaybackSourceRepository {
 
     let url = try await remote.signedURL(file: path, type: source.rawValue)
     return .remote(RemotePlaybackSource(url: url, recovery: source, subtitleURL: nil, audioLanguage: nil))
+  }
+
+  /// Fetches a session-protected subtitle file and writes it to a local temp file so AVPlayer can
+  /// read it (AVFoundation cannot send the app's session cookies to the provider's CDN).
+  private func localizedSubtitle(
+    for remoteURL: URL?,
+    fetch: (URL) async throws -> Data?
+  ) async throws -> URL? {
+    guard let remoteURL, let data = try await fetch(remoteURL), !data.isEmpty else { return nil }
+    return subtitleMaterializer.materialize(data, remoteURL: remoteURL)
   }
 
   func sourceStillExists(_ source: ResolvedPlaybackSource) -> Bool {

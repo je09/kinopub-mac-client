@@ -82,7 +82,21 @@ final class WatchProgressSyncTests: XCTestCase {
   }
 }
 
-@MainActor
+nonisolated private final class StubPlaybackRepository: PlaybackRepository {
+  let source: PlaybackSource
+  let subtitleData: Data?
+  init(source: PlaybackSource, subtitleData: Data?) {
+    self.source = source
+    self.subtitleData = subtitleData
+  }
+  func playbackSource(
+    for contentID: ContentID,
+    episode: EpisodeID?,
+    translation: TranslationID?
+  ) async throws -> PlaybackSource { source }
+  func subtitleData(for url: URL) async throws -> Data? { subtitleData }
+}
+
 final class PlaybackSourceRepositoryTests: XCTestCase {
   func testSignedURLFallbackUsesRequestedRecoverySource() async throws {
     let file = makeFile()
@@ -234,4 +248,37 @@ final class ThreeDVideoCompositionTests: XCTestCase {
       XCTAssertEqual(eyes.right.extent, image.extent)
     }
   }
+}
+
+final class SubtitleMaterializationTests: XCTestCase {
+  func testSessionProtectedSubtitlesAreMaterializedLocally() async throws {
+    let vtt = Data("WEBVTT\n\n00:01.000 --> 00:02.000\nHello\n".utf8)
+    let repository = PlaybackSourceRepository(
+      downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: []),
+      remote: PlaybackSourceRemoteStub(files: []),
+      fileMetadata: InMemoryFileMetadataReader(),
+      playbackRepository: StubPlaybackRepository(
+        source: PlaybackSource(
+          url: URL(string: "https://cdn.test/stream.mp4")!,
+          isRemote: true,
+          subtitleURL: URL(string: "https://smotret-anime.com/translations/vtt/42")!),
+        subtitleData: vtt),
+      subtitleMaterializer: SystemSubtitleFileMaterializer())
+    let descriptor = PlaybackSourceDescriptor(
+      contentID: ContentID(provider: .anime365, integerValue: 42),
+      mediaID: 42,
+      episodeID: nil,
+      files: [],
+      trailerURL: nil,
+      isThreeDimensional: false)
+
+    let source = try await repository.resolveInitialSource(for: descriptor, mode: .media)
+
+    guard case .remote(let remote) = source else { return XCTFail("expected remote") }
+    let localURL = try XCTUnwrap(remote.subtitleURL)
+    XCTAssertEqual(try Data(contentsOf: localURL), vtt)
+    XCTAssertEqual(localURL.pathExtension, "vtt")
+    XCTAssertTrue(localURL.isFileURL)
+  }
+
 }

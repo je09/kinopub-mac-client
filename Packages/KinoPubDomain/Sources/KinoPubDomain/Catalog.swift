@@ -117,4 +117,12 @@ public protocol PlaybackRepository: Sendable {
     episode: EpisodeID?,
     translation: TranslationID?
   ) async throws -> PlaybackSource
+
+  /// Fetches an external subtitle asset (WebVTT) that requires the provider session; returns the
+  /// raw file bytes. Default: nil result (no subtitles).
+  func subtitleData(for url: URL) async throws -> Data?
+}
+
+public extension PlaybackRepository {
+  func subtitleData(for url: URL) async throws -> Data? { nil }
 }
