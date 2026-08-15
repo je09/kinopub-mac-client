@@ -224,7 +224,7 @@ class MediaItemModel: ObservableObject {
       return MediaEpisodeDisplay(
         id: episode.id,
         thumbnail: (imdb?.imageURL ?? episodeThumbnailURL(episode) ?? episode.thumbnailURL)?.absoluteString ?? "",
-        overline: "\(("Season".localized)) \(sourceDetails.seasons.first?.number ?? season.number) · \(("Episode".localized)) \(episode.number)",
+        overline: "\(("Season".localized)) \(season.number) · \(("Episode".localized)) \(episode.number)",
         title: imdbTitle ?? episode.title,
         duration: resolvedDuration,
         progress: episodeProgress(episode, in: season),
