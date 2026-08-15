@@ -6,7 +6,8 @@
 //
 
 import Foundation
-import KinoPubBackend
+import KinoPubData
+import KinoPubDomain
 import OSLog
 import KinoPubLogging
 import Combine
@@ -39,8 +40,14 @@ enum WatchingContentType: String, CaseIterable, Identifiable {
   case movie
 
   var id: String { rawValue }
-  var mediaType: MediaType { MediaType(rawValue: rawValue) ?? .serial }
-  var title: String { mediaType.title }
+  var title: String {
+    switch self {
+    case .serial: return "Serial"
+    case .docuserial: return "Documental Series"
+    case .tvshow: return "TV Show"
+    case .movie: return "Movie"
+    }
+  }
 
   static func available(for tab: WatchingTab) -> [Self] {
     tab == .newEpisodes ? [.serial, .docuserial, .tvshow] : allCases
@@ -52,13 +59,13 @@ class WatchingModel: ObservableObject {
   
   private let authState: AuthState
   private let errorHandler: ErrorHandler
-  private let contentService: VideoContentService
+  private let watchingRepository: any WatchingRepository
   private let newEpisodesProvider: NewEpisodesProvider
   private let libraryState: LibraryViewState
   private var bag = Set<AnyCancellable>()
   private var loadGeneration = 0
   
-  @Published public var serials: [WatchingSerial] = []
+  @Published public var serials: [WatchingEntry] = []
   @Published public var isLoading: Bool = true
   /// Fixed for the lifetime of the screen — "New episodes" and "Watching" are now two separate
   /// top-level destinations rather than tabs inside one screen.
@@ -66,15 +73,15 @@ class WatchingModel: ObservableObject {
   @Published public var contentType: WatchingContentType = .serial
   
   init(
-    itemsService: VideoContentService,
+    watchingRepository: any WatchingRepository,
     libraryState: LibraryViewState,
     authState: AuthState,
     errorHandler: ErrorHandler,
     tab: WatchingTab = .newEpisodes,
-    newEpisodesProvider: NewEpisodesProvider? = nil
+    newEpisodesProvider: NewEpisodesProvider
   ) {
-    self.contentService = itemsService
-    self.newEpisodesProvider = newEpisodesProvider ?? NewEpisodesProvider(contentService: itemsService)
+    self.watchingRepository = watchingRepository
+    self.newEpisodesProvider = newEpisodesProvider
     self.libraryState = libraryState
     self.authState = authState
     self.errorHandler = errorHandler
@@ -105,17 +112,17 @@ class WatchingModel: ObservableObject {
         let entries = try await newEpisodesProvider.fetch()
         guard generation == loadGeneration else { return }
         serials = entries
-          .map(\.serial)
-          .filter { $0.type == contentType.rawValue }
+          .compactMap { WatchingEntryMapper.map($0.serial) }
+          .filter { $0.kind.rawValue == contentType.rawValue }
       case .watchlist:
         if contentType == .movie {
-          let data = try await contentService.fetchWatchingMovies()
+          let movies = try await watchingRepository.movies()
           guard generation == loadGeneration else { return }
-          serials = data.items
+          serials = movies
         } else {
-          let data = try await contentService.fetchWatchingSerials(subscribed: 1, type: nil)
+          let all = try await watchingRepository.serials()
           guard generation == loadGeneration else { return }
-          serials = data.items.filter { $0.type == contentType.rawValue }
+          serials = all.filter { $0.kind.rawValue == contentType.rawValue }
         }
       }
       if generation == loadGeneration { isLoading = false }
@@ -127,7 +134,7 @@ class WatchingModel: ObservableObject {
     }
   }
   
-  func removeFromWatching(_ serial: WatchingSerial) async {
+  func removeFromWatching(_ serial: WatchingEntry) async {
     let previous = serials
     serials.removeAll { $0.id == serial.id }
     do {
@@ -138,7 +145,7 @@ class WatchingModel: ObservableObject {
     }
   }
 
-  func setWatched(_ serial: WatchingSerial, value: Bool) async {
+  func setWatched(_ serial: WatchingEntry, value: Bool) async {
     do {
       try await libraryState.setMovieWatched(itemId: serial.id, value: value)
     } catch {

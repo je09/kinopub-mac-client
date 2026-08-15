@@ -505,3 +505,9 @@ struct HistoryRepositoryStub: HistoryRepository {
 struct BookmarkItemsRepositoryStub: BookmarkFolderItemsRepository {
   func items(in folderID: BookmarkFolderID) async throws -> [MediaSummary] { [] }
 }
+
+/// Empty watching repository for SwiftUI previews.
+struct WatchingRepositoryStub: WatchingRepository {
+  func serials() async throws -> [WatchingEntry] { [] }
+  func movies() async throws -> [WatchingEntry] { [] }
+}

@@ -6,8 +6,8 @@
 //
 
 import SwiftUI
+import KinoPubDomain
 import KinoPubUI
-import KinoPubBackend
 
 struct WatchingView: View {
   @EnvironmentObject var navigationState: NavigationState
@@ -91,8 +91,8 @@ struct WatchingView: View {
   private func serialsGrid(width: CGFloat) -> some View {
     LazyVGrid(columns: PosterGridLayout.columns(width: width, horizontalPadding: 20), spacing: 24) {
       ForEach(model.serials) { serial in
-        NavigationLink(value: MediaRoute.content(forID: serial.id)) {
-          WatchingSerialView(serial: serial)
+        NavigationLink(value: Route.content(serial.contentID)) {
+          WatchingSerialView(entry: serial)
         }
         .buttonStyle(PlainButtonStyle())
         .contextMenu { serialActions(serial) }
@@ -103,7 +103,7 @@ struct WatchingView: View {
   }
   
   @ViewBuilder
-  private func serialActions(_ serial: WatchingSerial) -> some View {
+  private func serialActions(_ serial: WatchingEntry) -> some View {
     if model.tab == .watchlist {
       Button(role: .destructive) {
         Task { await model.removeFromWatching(serial) }
@@ -114,7 +114,7 @@ struct WatchingView: View {
 
     // Series require a concrete season/episode, which this summary payload does not provide.
     // Movie watchlist entries can safely use the item-level watched endpoint.
-    if serial.type == MediaType.movie.rawValue {
+    if serial.kind == .movie {
       Button {
         Task { await model.setWatched(serial, value: true) }
       } label: {
@@ -125,11 +125,15 @@ struct WatchingView: View {
     if !libraryState.bookmarkFolders.isEmpty {
       Divider()
       ForEach(libraryState.bookmarkFolders) { folder in
-        let selected = libraryState.isBookmarked(itemId: serial.id, folderId: folder.id)
-        Button {
-          Task { try? await libraryState.setBookmark(itemId: serial.id, folderId: folder.id, isOn: !selected) }
-        } label: {
-          Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+        if let folderID = BookmarkFolderID(provider: serial.contentID.provider, integerValue: folder.id) {
+          let selected = libraryState.isBookmarked(itemId: serial.contentID, folderId: folderID)
+          Button {
+            Task {
+              try? await libraryState.setBookmark(itemId: serial.contentID, folderId: folderID, isOn: !selected)
+            }
+          } label: {
+            Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+          }
         }
       }
     }
@@ -147,22 +151,22 @@ struct WatchingView: View {
 }
 
 struct WatchingSerialView: View {
-  var serial: WatchingSerial
+  var entry: WatchingEntry
   
   var body: some View {
     VStack(alignment: .center) {
       ZStack(alignment: .topTrailing) {
         image
-        if let new = serial.new, new > 0 {
+        if let new = entry.newCount, new > 0 {
           newBadge(count: new)
         }
       }
       VStack(alignment: .center) {
-        Text(serial.localizedTitle)
+        Text(entry.localizedTitle)
           .lineLimit(1)
           .font(.system(size: 16.0, weight: .medium))
           .foregroundStyle(Color.KinoPub.text)
-        Text(serial.originalTitle)
+        Text(entry.originalTitle)
           .lineLimit(1)
           .font(.system(size: 14.0, weight: .medium))
           .foregroundStyle(Color.KinoPub.subtitle)
@@ -178,7 +182,7 @@ struct WatchingSerialView: View {
       .aspectRatio(2.0 / 3.0, contentMode: .fit)
       .frame(maxWidth: .infinity)
       .overlay {
-        CachedAsyncImage(url: URL(string: serial.posters.medium)) { image in
+        CachedAsyncImage(url: entry.posterURL) { image in
           image
             .resizable()
             .renderingMode(.original)

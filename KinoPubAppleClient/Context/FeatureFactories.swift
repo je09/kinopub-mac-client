@@ -61,6 +61,7 @@ struct AuthFeatureFactory {
 
 struct BrowseFeatureFactory {
   let contentService: VideoContentService
+  let watchingRepository: any WatchingRepository
   let newEpisodesProvider: NewEpisodesProvider
   let libraryState: LibraryViewState
   let epgService: EPGService
@@ -139,7 +140,7 @@ struct BrowseFeatureFactory {
 
   @MainActor func makeWatchingModel(tab: WatchingTab) -> WatchingModel {
     WatchingModel(
-      itemsService: contentService,
+      watchingRepository: watchingRepository,
       libraryState: libraryState,
       authState: authState,
       errorHandler: errorHandler,
