@@ -1,0 +1,50 @@
+import XCTest
+import Foundation
+import Anime365Backend
+import KinoPubDomain
+@testable import Anime365Data
+
+private final class ScriptedSiteClient: HTTPClient, @unchecked Sendable {
+  var page = Data(#"<script>var site={"csrf":"tok-xyz"};</script>"#.utf8)
+  private(set) var bodies: [[String: String]] = []
+  private(set) var paths: [String] = []
+
+  func performRawRequest(with requestData: Endpoint) async throws -> Data {
+    paths.append(requestData.path)
+    if let body = requestData.bodyParameters {
+      var flat: [String: String] = [:]
+      for (key, value) in body {
+        flat[key] = value.encodedValue
+      }
+      bodies.append(flat)
+    }
+    return page
+  }
+
+  func performRequest<T: Decodable>(with requestData: Endpoint, decodingType: T.Type) async throws -> T {
+    paths.append(requestData.path)
+    throw APIError.unexpected(statusCode: 0)
+  }
+}
+
+final class Anime365AnimelistTests: XCTestCase {
+  func testSetStatusPostsCsrfAndStatus() async throws {
+    let client = ScriptedSiteClient()
+    let repository = Anime365AnimelistRepository(siteClient: client)
+
+    try await repository.setStatus(seriesID: 8868, status: .completed)
+
+    XCTAssertEqual(client.paths, ["/", "/animelist/edit/8868"])
+    XCTAssertEqual(client.bodies.first?["csrf"], "tok-xyz")
+    XCTAssertEqual(client.bodies.first?["status"], "2")
+  }
+
+  func testRemoveStatusPostsMinusOne() async throws {
+    let client = ScriptedSiteClient()
+    let repository = Anime365AnimelistRepository(siteClient: client)
+
+    try await repository.setStatus(seriesID: 8868, status: nil)
+
+    XCTAssertEqual(client.bodies.first?["status"], "-1")
+  }
+}

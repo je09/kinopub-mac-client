@@ -21,6 +21,9 @@ nonisolated enum Anime365Endpoint {
   /// API base: https://smotret-anime.com/api
   static let baseURL = URL(string: "https://smotret-anime.com/api")
     ?? URL(fileURLWithPath: "/")
+  /// Site root (no `/api` prefix) for animelist forms.
+  static let siteBaseURL = URL(string: "https://smotret-anime.com")
+    ?? URL(fileURLWithPath: "/")
 }
 
 /// Feeds the transport client the stored provider token (never held by the client).
@@ -57,6 +60,8 @@ nonisolated struct Anime365Provider {
   let episodes: Anime365EpisodeAdapter
   let playback: Anime365PlaybackAdapter
   let favorites: Anime365FavoritesRepository
+  /// Animelist status sync (site form, uses the session cookie from /api/login).
+  let animelist: Anime365AnimelistRepository
   let authentication: any ProviderAuthentication
   /// Transient site credentials for the login form.
   let credentialsBox: Anime365CredentialsBox
@@ -71,11 +76,18 @@ nonisolated struct Anime365Provider {
       baseURL: Anime365Endpoint.baseURL,
       session: session,
       tokenProvider: Anime365TokenProvider(store: tokenStore))
+    // The animelist status form lives on the site root and authenticates via the session cookie
+    // that /api/login set in the shared URLSession cookie store.
+    let siteClient = Anime365APIClient(
+      baseURL: Anime365Endpoint.siteBaseURL,
+      session: session,
+      tokenProvider: nil)
     self.client = client
     self.catalog = Anime365CatalogAdapter(client: client)
     self.episodes = Anime365EpisodeAdapter(client: client)
     self.playback = Anime365PlaybackAdapter(client: client)
     self.favorites = Anime365FavoritesRepository(client: client)
+    self.animelist = Anime365AnimelistRepository(siteClient: siteClient)
     let credentialsBox = Anime365CredentialsBox()
     self.credentialsBox = credentialsBox
     self.authentication = Anime365AuthenticationAdapter(
