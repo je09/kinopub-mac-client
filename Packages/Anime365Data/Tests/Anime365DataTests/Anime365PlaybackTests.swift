@@ -14,6 +14,7 @@ private final class ScriptedPlaybackClient: HTTPClient, @unchecked Sendable {
   }
 
   var behavior: Behavior = .empty
+  var episodes: [Episode] = []
   private(set) var paths: [String] = []
 
   func performRawRequest(with requestData: Endpoint) async throws -> Data {
@@ -28,6 +29,9 @@ private final class ScriptedPlaybackClient: HTTPClient, @unchecked Sendable {
     case .translations(let translations, let embed):
       if requestData.path == "/translations" {
         return Envelope(data: translations) as! T
+      }
+      if requestData.path == "/episodes" {
+        return Envelope(data: episodes) as! T
       }
       return try JSONDecoder().decode(T.self, from: embed)
     case .empty:
@@ -89,6 +93,25 @@ final class Anime365PlaybackTests: XCTestCase {
 
     XCTAssertEqual(source.url.absoluteString, "https://cdn.test/1080.mp4")
     XCTAssertTrue(source.isRemote)
+  }
+
+  func testMovieWithoutEpisodeResolvesFirstEpisodeEmbed() async throws {
+    let client = ScriptedPlaybackClient()
+    client.behavior = .translations(
+      [Anime365Backend.Translation(id: 8, isActive: 1, type: "voiceRu", typeLang: "ru")],
+      embed: Data("""
+      {"data": {"stream": [{"height": 1080, "urls": ["https://cdn.test/movie.mp4"]}]}}
+      """.utf8))
+    client.episodes = [Episode(id: 88091, seriesId: 165, episodeFull: "Фильм")]
+    let adapter = Anime365PlaybackAdapter(client: client)
+
+    let source = try await adapter.playbackSource(
+      for: ContentID(provider: .anime365, integerValue: 165)!,
+      episode: nil,
+      translation: nil)
+
+    XCTAssertEqual(source.url.absoluteString, "https://cdn.test/movie.mp4")
+    XCTAssertEqual(client.paths, ["/episodes", "/translations", "/translations/embed/8"])
   }
 
   func testNoTranslationResolvesFirstActiveViaEmbed() async throws {

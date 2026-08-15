@@ -20,10 +20,10 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
     episode: EpisodeID?,
     translation: TranslationID?
   ) async throws -> PlaybackSource {
-    guard let episodeID = episode?.integerValue else {
-      throw MediaError.unavailable(contentID)
-    }
     do {
+      // Movies are whole-item playables with no episode id: resolve their single episode.
+      let episodeID = try await Self.resolveEpisodeID(
+        requested: episode, contentID: contentID, client: client)
       let resolved = try await resolveFiles(
         episodeID: episodeID, contentID: contentID, translation: translation)
       guard let first = resolved.files.first, let url = URL(string: first.httpURL) else {
@@ -39,6 +39,28 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
     } catch {
       throw MediaError.transport(.unknown)
     }
+  }
+
+  /// An explicit episode id is used as-is. Whole-item playables (movies) carry no episode id: the
+  /// series has a single episode (`type=movie`), so its first episode is resolved from `/episodes`.
+  static func resolveEpisodeID(
+    requested: EpisodeID?,
+    contentID: ContentID,
+    client: any HTTPClient
+  ) async throws -> Int {
+    if let requested = requested?.integerValue {
+      return requested
+    }
+    guard let seriesID = contentID.integerValue else {
+      throw MediaError.unavailable(contentID)
+    }
+    let episodes = try await client.performRequest(
+      with: EpisodesListRequest(seriesId: seriesID),
+      decodingType: ListEnvelope<Episode>.self).data
+    guard let first = episodes.first?.id else {
+      throw MediaError.unavailable(contentID)
+    }
+    return first
   }
 
   /// Resolves the rendition list from a translation's embed payload. When no translation is
