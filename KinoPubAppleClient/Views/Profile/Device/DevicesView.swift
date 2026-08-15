@@ -7,11 +7,10 @@
 //
 
 import SwiftUI
-import KinoPubBackend
 
 @MainActor
 final class DevicesListModel: ObservableObject {
-  @Published var devices: [ManagedDevice] = []
+  @Published var devices: [ManagedDeviceDisplay] = []
   @Published var currentDeviceId: Int?
   @Published var isLoading = true
   
@@ -27,14 +26,14 @@ final class DevicesListModel: ObservableObject {
     isLoading = true
     currentDeviceId = try? await deviceService.fetchCurrentDevice().id
     do {
-      devices = try await deviceService.listDevices()
+      devices = (try await deviceService.listDevices()).map(ManagedDeviceDisplay.from)
     } catch {
       errorHandler.setError(error)
     }
     isLoading = false
   }
   
-  func remove(_ device: ManagedDevice) async {
+  func remove(_ device: ManagedDeviceDisplay) async {
     do {
       try await deviceService.removeDevice(id: device.id)
       devices.removeAll { $0.id == device.id }
@@ -46,16 +45,16 @@ final class DevicesListModel: ObservableObject {
 
 struct DevicesView: View {
   @StateObject private var model: DevicesListModel
-  @State private var pendingRemove: ManagedDevice?
+  @State private var pendingRemove: ManagedDeviceDisplay?
   
   init(model: @autoclosure @escaping () -> DevicesListModel) {
     _model = StateObject(wrappedValue: model())
   }
   
   /// Native apps/devices (everything the API doesn't flag as a browser session).
-  private var devices: [ManagedDevice] { model.devices.filter { !($0.isBrowser ?? false) } }
+  private var devices: [ManagedDeviceDisplay] { model.devices.filter { !$0.isBrowser } }
   /// Web/browser sessions reported alongside devices by the API.
-  private var sessions: [ManagedDevice] { model.devices.filter { $0.isBrowser ?? false } }
+  private var sessions: [ManagedDeviceDisplay] { model.devices.filter { $0.isBrowser } }
   
   var body: some View {
     ZStack {
@@ -107,10 +106,10 @@ struct DevicesView: View {
   }
   
   @ViewBuilder
-  private func row(_ device: ManagedDevice) -> some View {
+  private func row(_ device: ManagedDeviceDisplay) -> some View {
     let isCurrent = device.id == model.currentDeviceId
     HStack(spacing: 12) {
-      Image(systemName: (device.isBrowser ?? false) ? "globe" : "ipad.and.iphone")
+      Image(systemName: device.isBrowser ? "globe" : "ipad.and.iphone")
         .foregroundStyle(Color.KinoPub.subtitle)
       VStack(alignment: .leading, spacing: 2) {
         Text(displayName(device))
@@ -140,7 +139,7 @@ struct DevicesView: View {
     }
   }
   
-  private func displayName(_ device: ManagedDevice) -> String {
+  private func displayName(_ device: ManagedDeviceDisplay) -> String {
     let title = device.title?.trimmingCharacters(in: .whitespaces) ?? ""
     if !title.isEmpty { return title }
     let hardware = device.hardware?.trimmingCharacters(in: .whitespaces) ?? ""

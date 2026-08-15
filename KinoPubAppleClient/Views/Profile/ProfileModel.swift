@@ -6,13 +6,12 @@
 //
 
 import Foundation
-import KinoPubBackend
 import KinoPubLogging
 import OSLog
 
 @MainActor
 final class AccountProfileState: ObservableObject {
-  @Published private(set) var userData: UserData = .mock()
+  @Published private(set) var profile: AccountProfileDisplay = .mock
 
   private let userService: UserService
   private let errorHandler: ErrorHandler
@@ -24,10 +23,10 @@ final class AccountProfileState: ObservableObject {
   }
 
   var displayName: String {
-    guard userData.skeleton != true else { return "Profile".localized }
-    return Self.displayName(profileName: userData.profile.name, username: userData.username)
+    guard !profile.isSkeleton else { return "Profile".localized }
+    return profile.displayName
   }
-  var avatarURL: URL? { Self.avatarURL(userData.profile.avatar) }
+  var avatarURL: URL? { profile.avatarURL }
 
   static func displayName(profileName: String?, username: String) -> String {
     let name = profileName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -50,7 +49,7 @@ final class AccountProfileState: ObservableObject {
       do {
         let userData = try await userService.fetchUserData()
         guard !Task.isCancelled else { return }
-        self.userData = userData
+        self.profile = AccountProfileDisplay.from(userData)
       } catch is CancellationError {
         return
       } catch {
@@ -61,7 +60,7 @@ final class AccountProfileState: ObservableObject {
 
   func reset() {
     fetchTask?.cancel()
-    userData = .mock()
+    profile = .mock
   }
 
   isolated deinit { fetchTask?.cancel() }

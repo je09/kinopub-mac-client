@@ -4,7 +4,6 @@
 //
 
 import SwiftUI
-import KinoPubBackend
 import KinoPubUI
 
 struct ProfileView: View {
@@ -41,13 +40,11 @@ struct ProfileView: View {
         profileHeader
 
         Section("Account".localized) {
-          infoRow("User Name", account.userData.username)
-          infoRow(
-            "User Subscription",
-            "\(remainingSubscriptionDuration) · \(account.userData.subscription.endDateFormatted)")
-          infoRow("Registration Date", account.userData.registrationDateFormatted)
+          infoRow("User Name", account.profile.username)
+          infoRow("User Subscription", account.profile.subscriptionSummary)
+          infoRow("Registration Date", account.profile.registrationText)
         }
-        .skeleton(enabled: account.userData.skeleton ?? false)
+        .skeleton(enabled: account.profile.isSkeleton)
 
         Section("Devices".localized) {
           NavigationLink("Devices".localized) {
@@ -97,18 +94,13 @@ struct ProfileView: View {
           Text(account.displayName)
             .font(.title2.weight(.semibold))
             .foregroundStyle(Color.KinoPub.text)
-          Text("@\(account.userData.username)")
+          Text("@\(account.profile.username)")
             .foregroundStyle(Color.KinoPub.subtitle)
         }
       }
       .padding(.vertical, 8)
     }
-    .skeleton(enabled: account.userData.skeleton ?? false)
-  }
-
-  private var remainingSubscriptionDuration: String {
-    Swift.Duration.seconds(account.userData.subscription.remainingDays * 86_400).formatted(
-      .units(allowed: [.days], width: .wide))
+    .skeleton(enabled: account.profile.isSkeleton)
   }
 
   private func infoRow(_ label: String, _ value: String) -> some View {

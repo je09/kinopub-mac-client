@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import KinoPubBackend
 import KinoPubUI
 
 struct DeviceSettingsView: View {

@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import KinoPubBackend
 import OSLog
 import KinoPubLogging
 
@@ -18,7 +17,9 @@ final class DeviceSettingsModel: ObservableObject {
   private var deviceId: Int?
   private var confirmationTask: Task<Void, Never>?
   
-  @Published var settings: DeviceSettings = DeviceSettings()
+  @Published var settings: DeviceSettingsDisplay = DeviceSettingsDisplay(
+    support4k: false, supportHevc: false, supportHdr: false,
+    streamingType: 0, serverLocation: 0, streamingTypeOptions: [], serverLocationOptions: [])
   @Published var isLoading: Bool = false
   @Published var isSaving: Bool = false
   @Published var deviceTitle: String = ""
@@ -37,7 +38,7 @@ final class DeviceSettingsModel: ObservableObject {
       let device = try await deviceService.fetchCurrentDevice()
       deviceId = device.id
       deviceTitle = device.title ?? ""
-      settings = try await deviceService.fetchSettings(deviceId: device.id)
+      settings = DeviceSettingsDisplay.from(try await deviceService.fetchSettings(deviceId: device.id))
     } catch {
       Logger.app.debug("load device settings error: \(error)")
       errorHandler.setError(error)
@@ -49,7 +50,7 @@ final class DeviceSettingsModel: ObservableObject {
     isSaving = true
     defer { isSaving = false }
     do {
-      try await deviceService.updateSettings(deviceId: deviceId, settings: settings)
+      try await deviceService.updateSettings(deviceId: deviceId, settings: settings.toDTO())
       // Keep what the user chose (optimistic). We intentionally do NOT re-fetch here: the server
       // can be briefly eventually-consistent, and re-reading stale values made the toggles appear
       // to "reset" right after saving.
