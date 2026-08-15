@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import KinoPubBackend
 import OSLog
 import KinoPubLogging
 import Combine
@@ -21,11 +20,11 @@ class SportModel: ObservableObject {
   private let clock: AppClock
   private var bag = Set<AnyCancellable>()
   
-  @Published public var channels: [TVChannel] = []
+  @Published public var channels: [SportChannel] = []
   @Published public var isLoading: Bool = true
   /// Channel shown in the always-on-top player. Drives both the player and the list selection.
-  @Published public var selectedChannel: TVChannel?
-  /// Programmes per channel (`TVChannel.id`), sorted by start time. Missing key == no EPG match.
+  @Published public var selectedChannel: SportChannel?
+  /// Programmes per channel (`SportChannel.id`), sorted by start time. Missing key == no EPG match.
   @Published public private(set) var epgByChannel: [Int: [EPGProgram]] = [:]
   /// True while the programme guide is being fetched — rows show "loading" instead of "no programme".
   @Published public private(set) var isLoadingGuide: Bool = false
@@ -57,8 +56,8 @@ class SportModel: ObservableObject {
     isLoading = true
     do {
       let fetched = try await contentService.fetchTVChannels()
-      channels = fetched
-      if selectedChannel == nil { selectedChannel = fetched.first }
+      channels = fetched.map(SportChannel.from)
+      if selectedChannel == nil { selectedChannel = channels.first }
     } catch {
       Logger.app.debug("fetch tv channels error: \(error)")
       errorHandler.setError(error)
@@ -91,17 +90,17 @@ class SportModel: ObservableObject {
   // MARK: - EPG lookups (pure; caller passes `now` from a ticking clock)
   
   /// The programme currently on air for `channel`.
-  func currentProgram(for channel: TVChannel, at now: Date) -> EPGProgram? {
+  func currentProgram(for channel: SportChannel, at now: Date) -> EPGProgram? {
     epgByChannel[channel.id]?.first { $0.isLive(at: now) }
   }
   
   /// The next programme to start after `now`.
-  func nextProgram(for channel: TVChannel, at now: Date) -> EPGProgram? {
+  func nextProgram(for channel: SportChannel, at now: Date) -> EPGProgram? {
     epgByChannel[channel.id]?.first { $0.start > now }
   }
   
   /// Up to `limit` programmes that have not finished yet (current first, then upcoming).
-  func upcoming(for channel: TVChannel, at now: Date, limit: Int = 8) -> [EPGProgram] {
+  func upcoming(for channel: SportChannel, at now: Date, limit: Int = 8) -> [EPGProgram] {
     guard let programs = epgByChannel[channel.id] else { return [] }
     return Array(programs.filter { $0.stop > now }.prefix(limit))
   }

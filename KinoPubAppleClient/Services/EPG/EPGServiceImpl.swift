@@ -89,7 +89,7 @@ actor EPGServiceImpl: EPGService {
     return newest
   }
   
-  func fetchGuide(for channels: [TVChannel], forceRefresh: Bool) async throws -> [Int: [EPGProgram]] {
+  func fetchGuide(for channels: [SportChannel], forceRefresh: Bool) async throws -> [Int: [EPGProgram]] {
     var merged: [Int: [EPGProgram]] = [:]
     // Sources are ordered by preference; the first one with data for a channel wins.
     for source in sources {
@@ -107,7 +107,7 @@ actor EPGServiceImpl: EPGService {
   /// falls back to a stale cache (better an old guide than none) and never throws — a dead source
   /// just contributes nothing to the merge.
   private func programmes(
-    for source: SourceConfig, channels: [TVChannel], forceRefresh: Bool
+    for source: SourceConfig, channels: [SportChannel], forceRefresh: Bool
   ) async -> [Int: [EPGProgram]]? {
     let cacheURL = cachesDir.appendingPathComponent("epg-cache-\(Self.safeName(source.id)).json")
     let ttl = source.cacheHours * 3600
@@ -149,7 +149,7 @@ actor EPGServiceImpl: EPGService {
   
   private func parse(
     fileURL: URL,
-    channels: [TVChannel],
+    channels: [SportChannel],
     overrides: [String: String],
     pastCutoff: Date,
     futureCutoff: Date
@@ -243,7 +243,7 @@ nonisolated private final class EPGParserDelegate: NSObject, XMLParserDelegate {
   private let pastCutoff: Date
   private let futureCutoff: Date
   
-  private let channels: [TVChannel]
+  private let channels: [SportChannel]
   /// normalized kino.pub title/name -> EPG target (a channel id or display-name) from the map file.
   private let overrideByNorm: [String: String]
   /// Filled while parsing the `<channel>` block.
@@ -271,7 +271,7 @@ nonisolated private final class EPGParserDelegate: NSObject, XMLParserDelegate {
   private var inProgrammeTitle = false
   private var titleBuffer = ""
   
-  init(channels: [TVChannel], overrides: [String: String], pastCutoff: Date, futureCutoff: Date) {
+  init(channels: [SportChannel], overrides: [String: String], pastCutoff: Date, futureCutoff: Date) {
     self.channels = channels
     self.pastCutoff = pastCutoff
     self.futureCutoff = futureCutoff

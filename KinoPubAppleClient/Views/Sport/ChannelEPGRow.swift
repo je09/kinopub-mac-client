@@ -8,7 +8,6 @@
 
 import SwiftUI
 import KinoPubUI
-import KinoPubBackend
 
 enum EPGTimeFormat {
   static func time(_ date: Date) -> String {
@@ -35,7 +34,7 @@ enum EPGTimeFormat {
 /// A channel row that merges the channel (logo + title) with its now/next programme info.
 /// `current`/`next` are looked up by the parent against a ticking `now`, so progress advances.
 struct ChannelEPGRow: View {
-  let channel: TVChannel
+  let channel: SportChannel
   let current: EPGProgram?
   let next: EPGProgram?
   let now: Date

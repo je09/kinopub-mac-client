@@ -96,6 +96,7 @@ E874E55BE6602B40900B8367 /* CastCrewMember.swift in Sources */ = {isa = PBXBuild
 		89C5D5FB204299F768EA930C /* MediaItem+ContentItemPresentable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CDFE2F099BB496175DB9AE7 /* MediaItem+ContentItemPresentable.swift */; };
 C9AD8FA3409B8FDBE5CDBCB5 /* KinoPubFilterOptionsProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED8B4353549C712F5329DBD6 /* KinoPubFilterOptionsProvider.swift */; };
 C28FFE4918F246F475696F84 /* KinoPubProfileMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B4EFB4FE03C8CDDDE301C99 /* KinoPubProfileMapping.swift */; };
+213BAECE934099429FE60B01 /* SportChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4523A45E0EE97394CA1A3B05 /* SportChannel.swift */; };
 		AB1000000000000000000016 /* LegacyMediaIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000015 /* LegacyMediaIdentity.swift */; };
 		AB1000000000000000000018 /* MediaDetailsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000017 /* MediaDetailsModel.swift */; };
 		AB100000000000000000001A /* ProviderUnavailableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000019 /* ProviderUnavailableView.swift */; };
@@ -269,6 +270,7 @@ A0BE81EF96F1E9908F0B2B45 /* KinoPubFilterMapping.swift */ = {isa = PBXFileRefere
 		4CDFE2F099BB496175DB9AE7 /* MediaItem+ContentItemPresentable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MediaItem+ContentItemPresentable.swift"; path = "KinoPubAppleClient/Services/MediaItem+ContentItemPresentable.swift"; sourceTree = SOURCE_ROOT; };
 ED8B4353549C712F5329DBD6 /* KinoPubFilterOptionsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinoPubFilterOptionsProvider.swift; path = "KinoPubAppleClient/Services/KinoPubFilterOptionsProvider.swift"; sourceTree = SOURCE_ROOT; };
 6B4EFB4FE03C8CDDDE301C99 /* KinoPubProfileMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinoPubProfileMapping.swift; path = "KinoPubAppleClient/Services/KinoPubProfileMapping.swift"; sourceTree = SOURCE_ROOT; };
+4523A45E0EE97394CA1A3B05 /* SportChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SportChannel.swift; path = "KinoPubAppleClient/Services/EPG/SportChannel.swift"; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000015 /* LegacyMediaIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LegacyMediaIdentity.swift; path = KinoPubAppleClient/Services/Identity/LegacyMediaIdentity.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000017 /* MediaDetailsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDetailsModel.swift; path = KinoPubAppleClient/Views/MediaItem/MediaDetailsModel.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000019 /* ProviderUnavailableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderUnavailableView.swift; path = KinoPubAppleClient/Views/MediaItem/ProviderUnavailableView.swift; sourceTree = SOURCE_ROOT; };
@@ -494,6 +496,7 @@ ED8B4353549C712F5329DBD6 /* KinoPubFilterOptionsProvider.swift */ = {isa = PBXFi
 				4CDFE2F099BB496175DB9AE7 /* MediaItem+ContentItemPresentable.swift */,
 				ED8B4353549C712F5329DBD6 /* KinoPubFilterOptionsProvider.swift */,
 				6B4EFB4FE03C8CDDDE301C99 /* KinoPubProfileMapping.swift */,
+				4523A45E0EE97394CA1A3B05 /* SportChannel.swift */,
 				AB1000000000000000000015 /* LegacyMediaIdentity.swift */,
 				AB1000000000000000000017 /* MediaDetailsModel.swift */,
 				AB1000000000000000000019 /* ProviderUnavailableView.swift */,
@@ -1252,6 +1255,7 @@ ED8B4353549C712F5329DBD6 /* KinoPubFilterOptionsProvider.swift */ = {isa = PBXFi
 				89C5D5FB204299F768EA930C /* MediaItem+ContentItemPresentable.swift in Sources */,
 				C9AD8FA3409B8FDBE5CDBCB5 /* KinoPubFilterOptionsProvider.swift in Sources */,
 				C28FFE4918F246F475696F84 /* KinoPubProfileMapping.swift in Sources */,
+				213BAECE934099429FE60B01 /* SportChannel.swift in Sources */,
 				AB1000000000000000000016 /* LegacyMediaIdentity.swift in Sources */,
 				AB1000000000000000000018 /* MediaDetailsModel.swift in Sources */,
 				AB100000000000000000001A /* ProviderUnavailableView.swift in Sources */,
