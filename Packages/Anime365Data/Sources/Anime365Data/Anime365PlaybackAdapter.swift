@@ -140,14 +140,25 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
       }
   }
 
-  /// The API's own rendition name — the studio/fansub ("Оканэ", "NetFlix") — falling back to the
-  /// translation title and finally to a type-derived label.
+  /// The API's own rendition name — the studio/fansub ("Оканэ", "NetFlix") — with a language
+  /// prefix ("RU:", "ENG:"), falling back to the translation title and finally a type-derived label.
   static func displayTitle(for translation: Translation) -> String {
+    let prefix = Self.languagePrefix(translation.typeLang)
     let authors = translation.authorsSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    if !authors.isEmpty { return authors }
+    if !authors.isEmpty { return prefix + authors }
     let title = translation.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    if !title.isEmpty { return title }
+    if !title.isEmpty { return prefix + title }
     return displayTitle(kind: kind(of: translation.type), typeLang: translation.typeLang)
+  }
+
+  /// "RU:" / "ENG:" / "JAP:" prefix from the ISO language code.
+  static func languagePrefix(_ typeLang: String?) -> String {
+    switch (typeLang ?? "").lowercased() {
+    case "ru": return "RU: "
+    case "en": return "ENG: "
+    case "ja": return "JAP: "
+    default: return (typeLang ?? "").uppercased().isEmpty ? "" : (typeLang ?? "").uppercased() + ": "
+    }
   }
 
   /// Provider-neutral role from the anime365 type string ("sub*" / "voice*" / "raw").
