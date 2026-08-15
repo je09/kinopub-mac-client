@@ -175,12 +175,16 @@ class MediaItemModel: ObservableObject {
       let watched = isEpisodeWatched(episode, season: season.number)
       let imdb = episodeMetadata[episode.number]
       let imdbTitle = imdb?.title?.isEmpty == false ? imdb?.title : nil
+      let resolvedDuration = imdb?.durationSeconds ?? episode.durationSeconds
+      // The anime365 label ("1 серия") stays the primary card title so the episode is identifiable;
+      // the IMDb title (often the Japanese original) rides along as a secondary line.
+      let displayTitle = episode.title + (imdbTitle.map { " · \($0)" } ?? "")
       return MediaEpisodeDisplay(
         id: episode.id,
         thumbnail: (imdb?.imageURL ?? episodeThumbnailURL(episode) ?? episode.thumbnailURL)?.absoluteString ?? "",
         overline: "\(("Episode".localized)) \(episode.number)",
-        title: imdbTitle ?? episode.title,
-        duration: imdb?.durationSeconds ?? episode.durationSeconds,
+        title: displayTitle,
+        duration: resolvedDuration,
         progress: episodeProgress(episode, in: season),
         imdbRating: episodeRatings[.init(season: season.number, episode: episode.number)],
         watched: watched,

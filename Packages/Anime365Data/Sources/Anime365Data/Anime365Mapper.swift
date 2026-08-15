@@ -46,7 +46,7 @@ public nonisolated enum Anime365Mapper {
       // The API returns episodes in an unspecified order; sort by episode number for the shelf.
       episodes: episodes
         .compactMap { episode(from: $0, posterURL: poster, duration: durationsByEpisode[$0.id]) }
-        .sorted { ($0.number, $0.title) < ($1.number, $1.title) })
+        .sorted { ($0.number, Self.leadingNumber($0.title)) < ($1.number, Self.leadingNumber($1.title)) })
     // Preview entries ("Трейлер", episodeType "preview") are the provider's trailer: kept out of
     // the episode shelf but exposed as the trailer source (resolved through the episode pipeline).
     let trailerEpisode = episodes
@@ -141,6 +141,13 @@ public nonisolated enum Anime365Mapper {
   }
 
   /// Prefers the Russian title, then the original, then any other language, then the type title.
+  /// The leading integer of a label ("10 серия" → 10); a numeric fallback when `episodeInt` is
+  /// missing so "10 серия" sorts after "2 серия" instead of lexicographically before it.
+  static func leadingNumber(_ label: String) -> Int {
+    let digits = label.prefix { $0.isNumber }
+    return Int(digits) ?? 0
+  }
+
   /// Episode id → runtime (seconds) from the translations list; prefers an active translation.
   static func durationsByEpisode(from translations: [Translation]) -> [Int: TimeInterval] {
     var durations: [Int: TimeInterval] = [:]
