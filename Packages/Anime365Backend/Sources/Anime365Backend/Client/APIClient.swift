@@ -1,0 +1,131 @@
+import Foundation
+import os
+
+/// Supplies the access token for authenticated requests (injected at composition, never stored
+/// in endpoints).
+public protocol AccessTokenProviding: Sendable {
+  func accessToken() async throws -> String?
+}
+
+/// A narrow seam for the Anime365 transport, mirroring the kino.pub client shape so adapters in
+/// the app can use the same dependency pattern.
+public protocol HTTPClient: Sendable {
+  func performRequest<T: Decodable>(
+    with requestData: Endpoint,
+    decodingType: T.Type
+  ) async throws -> T
+}
+
+/// Cancellation-aware HTTP client for the Anime365 API.
+///
+/// - Adds a meaningful `User-Agent` and the access token header.
+/// - Maps 401/403/404/429/5xx to `APIError`.
+/// - Logs request metadata with credentials redacted.
+public final class Anime365APIClient: HTTPClient, @unchecked Sendable {
+  /// Base URL, e.g. `https://smotret-anime.app/api`.
+  public let baseURL: URL
+  public let userAgent: String
+  private let session: URLSession
+  private let tokenProvider: (any AccessTokenProviding)?
+
+  public init(
+    baseURL: URL = URL(string: "https://smotret-anime.app/api")!,
+    userAgent: String = "KinoPubClient/1.0 (macOS; Anime365)",
+    session: URLSession = .shared,
+    tokenProvider: (any AccessTokenProviding)? = nil
+  ) {
+    self.baseURL = baseURL
+    self.userAgent = userAgent
+    self.session = session
+    self.tokenProvider = tokenProvider
+  }
+
+  public func performRequest<T: Decodable>(
+    with requestData: Endpoint,
+    decodingType: T.Type
+  ) async throws -> T {
+    var components = URLComponents(
+      url: baseURL.appendingPathComponent(requestData.path),
+      resolvingAgainstBaseURL: false)
+    let parameters = requestData.parameters ?? [:]
+    if !parameters.isEmpty {
+      components?.queryItems = parameters.keys.sorted().map {
+        URLQueryItem(name: $0, value: parameters[$0]!.encodedValue)
+      }
+    }
+    guard let url = components?.url else { throw APIError.invalidURL }
+
+    var request = URLRequest(url: url)
+    request.httpMethod = requestData.method.rawValue
+    request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+    requestData.headers?.forEach { request.setValue($1, forHTTPHeaderField: $0) }
+    if let token = try await tokenProvider?.accessToken(), !token.isEmpty {
+      request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    }
+    request.timeoutInterval = 60
+
+    Self.log(request: request)
+
+    let data: Data
+    let response: URLResponse
+    do {
+      (data, response) = try await session.data(for: request)
+    } catch is CancellationError {
+      throw APIError.cancelled
+    } catch let error as URLError where error.code == .cancelled {
+      throw APIError.cancelled
+    } catch {
+      throw APIError.network(error)
+    }
+
+    guard let http = response as? HTTPURLResponse else {
+      throw APIError.unexpected(statusCode: -1)
+    }
+    try Self.validate(statusCode: http.statusCode, headers: http.allHeaderFields)
+
+    do {
+      return try JSONDecoder().decode(T.self, from: data)
+    } catch {
+      throw APIError.decoding(error)
+    }
+  }
+
+  // MARK: - Status mapping
+
+  private static func validate(statusCode: Int, headers: [AnyHashable: Any]) throws {
+    switch statusCode {
+    case 200..<300:
+      return
+    case 401:
+      throw APIError.unauthorized
+    case 403:
+      throw APIError.forbidden
+    case 404:
+      throw APIError.notFound
+    case 429:
+      let retryAfter = (headers["Retry-After"] as? String).flatMap(TimeInterval.init)
+      throw APIError.rateLimited(retryAfter: retryAfter)
+    case 500..<600:
+      throw APIError.server(statusCode: statusCode)
+    default:
+      throw APIError.unexpected(statusCode: statusCode)
+    }
+  }
+
+  // MARK: - Redacted logging
+
+  /// Logs the method, path and parameter NAMES (never values — tokens/cookies stay out of logs).
+  private static func log(request: URLRequest) {
+    guard let url = request.url else { return }
+    let parameterNames = (url.query?.split(separator: "&") ?? []).map {
+      String($0.split(separator: "=", maxSplits: 1)[0])
+    }
+    let query = parameterNames.isEmpty ? "" : " [params: \(parameterNames.joined(separator: ","))]"
+    Logger.api.debug("Anime365 \(request.httpMethod ?? "GET", privacy: .public) \(url.path, privacy: .public)\(query, privacy: .public)")
+  }
+}
+
+extension Logger {
+  /// Redacted transport logging for the Anime365 client.
+  static let api = Logger(subsystem: "com.kinopub.anime365", category: "api")
+}
