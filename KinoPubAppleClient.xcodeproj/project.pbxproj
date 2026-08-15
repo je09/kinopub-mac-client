@@ -26,6 +26,8 @@
 		BBBBBBBB0000000000010010 /* MediaExtrasSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000000010 /* MediaExtrasSections.swift */; };
 		BBBBBBBB000000000001000F /* MediaContentSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB000000000000000F /* MediaContentSections.swift */; };
 210D669D3D1C892331DF8168 /* MediaExtrasDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13F73BB8A09190DE0DB7A89D /* MediaExtrasDisplay.swift */; };
+24B03B4967023E10DB35A125 /* MediaDownloadMenuBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9D0D3723B249BA653BCB70E /* MediaDownloadMenuBuilder.swift */; };
+201686B85D4196958AD5C087 /* HeroPlayFacet.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAFDC896B6E380D2898ADCDD /* HeroPlayFacet.swift */; };
 		2C868BABEC55A84320E40BD5 /* MediaEpisodesDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FBC1347FA7B5299DF30465C /* MediaEpisodesDisplay.swift */; };
 		BBBBBBBB000000000001000E /* MediaEpisodesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB000000000000000E /* MediaEpisodesSection.swift */; };
 		D80000000000000000000001 /* EpisodeIMDbRatings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D80000000000000000000002 /* EpisodeIMDbRatings.swift */; };
@@ -208,6 +210,8 @@ B2B333041ED71DB71F793150 /* MediaDownloadBadge.swift in Sources */ = {isa = PBXB
 		BBBBBBBB0000000000000010 /* MediaExtrasSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sections/MediaExtrasSections.swift; sourceTree = "<group>"; };
 		BBBBBBBB000000000000000F /* MediaContentSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sections/MediaContentSections.swift; sourceTree = "<group>"; };
 13F73BB8A09190DE0DB7A89D /* MediaExtrasDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaExtrasDisplay.swift; path = "KinoPubAppleClient/Views/MediaItem/MediaExtrasDisplay.swift"; sourceTree = SOURCE_ROOT; };
+B9D0D3723B249BA653BCB70E /* MediaDownloadMenuBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDownloadMenuBuilder.swift; path = "KinoPubAppleClient/Views/MediaItem/MediaDownloadMenuBuilder.swift"; sourceTree = SOURCE_ROOT; };
+DAFDC896B6E380D2898ADCDD /* HeroPlayFacet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HeroPlayFacet.swift; path = "KinoPubAppleClient/Views/MediaItem/HeroPlayFacet.swift"; sourceTree = SOURCE_ROOT; };
 		7FBC1347FA7B5299DF30465C /* MediaEpisodesDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaEpisodesDisplay.swift; sourceTree = "<group>"; };
 		BBBBBBBB000000000000000E /* MediaEpisodesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sections/MediaEpisodesSection.swift; sourceTree = "<group>"; };
 		D80000000000000000000002 /* EpisodeRatingsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodeRatings/EpisodeRatingsService.swift; sourceTree = "<group>"; };
@@ -878,6 +882,8 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				BBBBBBBB0000000000000010 /* MediaExtrasSections.swift */,
 				BBBBBBBB000000000000000F /* MediaContentSections.swift */,
 				13F73BB8A09190DE0DB7A89D /* MediaExtrasDisplay.swift */,
+				B9D0D3723B249BA653BCB70E /* MediaDownloadMenuBuilder.swift */,
+				DAFDC896B6E380D2898ADCDD /* HeroPlayFacet.swift */,
 				7FBC1347FA7B5299DF30465C /* MediaEpisodesDisplay.swift */,
 				BBBBBBBB000000000000000E /* MediaEpisodesSection.swift */,
 				BBBBBBBB000000000000000C /* MediaHeroSection.swift */,
@@ -1171,6 +1177,8 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				BBBBBBBB0000000000010010 /* MediaExtrasSections.swift in Sources */,
 				BBBBBBBB000000000001000F /* MediaContentSections.swift in Sources */,
 				210D669D3D1C892331DF8168 /* MediaExtrasDisplay.swift in Sources */,
+				24B03B4967023E10DB35A125 /* MediaDownloadMenuBuilder.swift in Sources */,
+				201686B85D4196958AD5C087 /* HeroPlayFacet.swift in Sources */,
 				2C868BABEC55A84320E40BD5 /* MediaEpisodesDisplay.swift in Sources */,
 				BBBBBBBB000000000001000E /* MediaEpisodesSection.swift in Sources */,
 				D80000000000000000000001 /* EpisodeRatingsService.swift in Sources */,
