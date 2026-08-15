@@ -196,6 +196,20 @@ final class ClientBehaviorTests: XCTestCase {
     XCTAssertTrue(true)
   }
 
+  func testAccessTokenComesFromInjectedProvider() async throws {
+    // Regression: the concrete client must forward to the injected token provider — the protocol
+    // extension default (nil) silently dropped the token and subtitle fetches got the login page.
+    final class Provider: AccessTokenProviding, @unchecked Sendable {
+      func accessToken() async throws -> String? { "tok123" }
+    }
+    let client = Anime365APIClient(
+      baseURL: URL(string: "https://smotret-anime.app/api")!,
+      session: session,
+      tokenProvider: Provider())
+    let value = try await client.accessToken()
+    XCTAssertEqual(value, "tok123")
+  }
+
   func testErrorEnvelopeSurfacesBackendMessage() async {
     let client = Anime365APIClient(
       baseURL: URL(string: "https://smotret-anime.com/api")!,

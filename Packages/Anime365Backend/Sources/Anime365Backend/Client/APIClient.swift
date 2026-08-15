@@ -78,6 +78,26 @@ public final class Anime365APIClient: HTTPClient, @unchecked Sendable {
     }
   }
 
+  /// The session access token, when the client authenticates with one. Used to sign URLs that
+  /// AVFoundation fetches directly (e.g. subtitle files), which bypass the client itself.
+  public func accessToken() async throws -> String? {
+    try await tokenProvider?.accessToken()
+  }
+
+  /// Fetches a site URL (not an `/api` endpoint) with the client's session cookies and WITHOUT
+  /// the access token query injection. Used for assets that require the logged-in session
+  /// (e.g. `/translations/vtt`, fetched with the token already in the URL).
+  public func performSiteRequest(url: URL) async throws -> Data {
+    var request = URLRequest(url: url)
+    request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+    request.timeoutInterval = 60
+    let (data, response) = try await session.data(for: request)
+    guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+      throw APIError.unexpected(statusCode: (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+    return data
+  }
+
   public func performRawRequest(with requestData: Endpoint) async throws -> Data {
     var components = URLComponents(
       url: baseURL.appendingPathComponent(requestData.path),
