@@ -92,8 +92,9 @@ public nonisolated enum Anime365Mapper {
     duration: TimeInterval? = nil
   ) -> MediaEpisode? {
     guard let episodeID = EpisodeID(provider: .anime365, integerValue: episode.id) else { return nil }
-    // Preview entries ("Трейлер", episodeType "preview") are trailers, not episodes.
-    if episode.episodeType == "preview" { return nil }
+    // The series carries the main episodes ("tv") plus OP/ED/preview extras ("opening", "ending",
+    // "other", "preview") whose numbers collide with the real ones; only "tv" entries are episodes.
+    if let type = episode.episodeType, type != "tv" { return nil }
     // The live API leaves episodeTitle empty and puts the label in episodeFull ("1 серия").
     let title = (episode.episodeTitle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     let label = (episode.episodeFull ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
