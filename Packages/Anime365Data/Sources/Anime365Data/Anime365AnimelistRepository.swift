@@ -11,28 +11,69 @@ public struct Anime365AnimelistRepository: Sendable {
     self.siteClient = siteClient
   }
 
-  /// Reads the user's animelist statuses from the site page (series id → status). The API has no
+  /// Reads the user's animelist rows (status + episode counts) from the site page. The API has no
   /// status endpoint (verified: /api/series ignores status params); the site renders the list
   /// server-side for the authenticated session that `/api/login` established.
+  public func fetchRows() async throws -> [Int: AnimelistRow] {
+    let page = try await siteClient.performRawRequest(with: AnimelistPageRequest())
+    return Self.parseRows(from: String(decoding: page, as: UTF8.self))
+  }
+
+  /// Reads the user's animelist statuses from the site page (series id → status).
   public func fetchStatuses() async throws -> [Int: Anime365AnimelistStatus] {
     let page = try await siteClient.performRawRequest(with: AnimelistPageRequest())
     return Self.parseStatuses(from: String(decoding: page, as: UTF8.self))
   }
 
+  /// Per-series animelist row: the status plus the watched/total episode counts ("N / total").
+  public struct AnimelistRow: Equatable, Sendable {
+    public let status: Anime365AnimelistStatus
+    public let watchedEpisodes: Int?
+    public let totalEpisodes: Int?
+  }
+
   /// Parses the animelist page: each `m-animelist-card` carries the status code
-  /// (`data-status="0..4"`) and contains the series rows (`data-id`).
+  /// (`data-status="0..4"`) and contains the series rows (`data-id` + an "N / total" cell).
   static func parseStatuses(from html: String) -> [Int: Anime365AnimelistStatus] {
-    var result: [Int: Anime365AnimelistStatus] = [:]
+    parseRows(from: html).mapValues(\.status)
+  }
+
+  /// Parses the animelist rows with their status and episode counts.
+  static func parseRows(from html: String) -> [Int: AnimelistRow] {
+    var result: [Int: AnimelistRow] = [:]
     let cards = html.components(separatedBy: "m-animelist-card")
     for card in cards.dropFirst() {
       guard let code = Self.statusCode(in: card),
             let status = Anime365AnimelistStatus(rawValue: code)
       else { continue }
       for id in Self.seriesIDs(in: card) {
-        result[id] = status
+        let counts = Self.episodeCounts(in: card, forSeriesID: id)
+        result[id] = AnimelistRow(
+          status: status,
+          watchedEpisodes: counts.watched,
+          totalEpisodes: counts.total)
       }
     }
     return result
+  }
+
+  /// The "N / total" cell of a specific row (both numbers are integers in the cell markup).
+  private static func episodeCounts(in card: String, forSeriesID id: Int) -> (watched: Int?, total: Int?) {
+    let rowPattern = "data-id=\"\(id)\""
+    guard let rowStart = card.range(of: rowPattern) else { return (nil, nil) }
+    let rowStartIndex = rowStart.lowerBound
+    let tail = card[rowStartIndex...]
+    guard let rowEnd = tail.range(of: "</tr>") else { return (nil, nil) }
+    let row = tail[..<rowEnd.lowerBound]
+    guard let cell = row.range(of: #"data-name="episodes">([^<]+)"#, options: .regularExpression) else {
+      return (nil, nil)
+    }
+    let numbers = row[cell].filter { $0.isNumber || $0 == "/" }.split(separator: "/")
+    guard numbers.count == 2,
+          let watched = Int(numbers[0]),
+          let total = Int(numbers[1])
+    else { return (nil, nil) }
+    return (watched, total)
   }
 
   private static func statusCode(in card: String) -> Int? {

@@ -179,7 +179,7 @@ public nonisolated enum Anime365Mapper {
     return trimmed.isEmpty ? nil : trimmed
   }
 
-  private static func title(of series: Series) -> String? {
+  static func title(of series: Series) -> String? {
     let candidate =
       series.titles?["ru"]
       ?? series.titles?["original"]

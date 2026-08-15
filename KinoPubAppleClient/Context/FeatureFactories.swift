@@ -70,6 +70,8 @@ struct BrowseFeatureFactory {
   let contentService: VideoContentService
   let homeFeedRepository: any HomeFeedRepository
   let watchingRepository: any WatchingRepository
+  /// Anime365 watching feeds (animelist + airing series); nil for previews without the provider.
+  let secondaryWatching: Anime365WatchingRepository?
   let newEpisodesProvider: NewEpisodesProvider
   let libraryState: LibraryViewState
   let epgService: EPGService
@@ -150,7 +152,11 @@ struct BrowseFeatureFactory {
       authState: authState,
       errorHandler: errorHandler,
       tab: tab,
-      newEpisodesProvider: newEpisodesProvider)
+      newEpisodesProvider: newEpisodesProvider,
+      secondaryNewEpisodes: { [secondaryWatching] in
+        guard let secondaryWatching else { return [] }
+        return try await secondaryWatching.newEpisodes()
+      })
   }
 }
 

@@ -61,6 +61,8 @@ class WatchingModel: ObservableObject {
   private let errorHandler: ErrorHandler
   private let watchingRepository: any WatchingRepository
   private let newEpisodesProvider: NewEpisodesProvider
+  /// Anime365 airing-series feed merged into the New Episodes tab (composition-provided).
+  private let secondaryNewEpisodes: (@Sendable () async throws -> [WatchingEntry])?
   private let libraryState: LibraryViewState
   private var bag = Set<AnyCancellable>()
   private var loadGeneration = 0
@@ -78,10 +80,12 @@ class WatchingModel: ObservableObject {
     authState: AuthState,
     errorHandler: ErrorHandler,
     tab: WatchingTab = .newEpisodes,
-    newEpisodesProvider: NewEpisodesProvider
+    newEpisodesProvider: NewEpisodesProvider,
+    secondaryNewEpisodes: (@Sendable () async throws -> [WatchingEntry])? = nil
   ) {
     self.watchingRepository = watchingRepository
     self.newEpisodesProvider = newEpisodesProvider
+    self.secondaryNewEpisodes = secondaryNewEpisodes
     self.libraryState = libraryState
     self.authState = authState
     self.errorHandler = errorHandler
@@ -110,9 +114,10 @@ class WatchingModel: ObservableObject {
       switch tab {
       case .newEpisodes:
         let entries = try await newEpisodesProvider.fetch()
+        let kino = entries.compactMap { WatchingEntryMapper.map($0.serial) }
+        let anime = (try? await secondaryNewEpisodes?()) ?? []
         guard generation == loadGeneration else { return }
-        serials = entries
-          .compactMap { WatchingEntryMapper.map($0.serial) }
+        serials = (kino + anime)
           .filter { $0.kind.rawValue == contentType.rawValue }
       case .watchlist:
         if contentType == .movie {

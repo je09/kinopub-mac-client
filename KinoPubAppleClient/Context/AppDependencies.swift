@@ -199,7 +199,11 @@ struct AppDependencies {
           }
           return MediaSummaryMapper.map(details: details)
         }),
-      watchingRepository: WatchingRepositoryAdapter(client: apiClient),
+      watchingRepository: MergedWatchingRepository(
+        kino: WatchingRepositoryAdapter(client: apiClient),
+        anime365: Anime365WatchingRepository(
+          client: anime365Provider.client,
+          animelist: anime365Provider.animelist)),
       homeFeedRepository: HomeFeedRepositoryAdapter(client: apiClient),
       searchRepository: aggregatingSearchRepository,
       kinoSearchAdapter: kinoSearchAdapter,
@@ -482,6 +486,9 @@ struct AppDependencies {
         contentService: contentService,
         homeFeedRepository: homeFeedRepository,
         watchingRepository: watchingRepository,
+        secondaryWatching: Anime365WatchingRepository(
+          client: anime365Provider.client,
+          animelist: anime365Provider.animelist),
         newEpisodesProvider: newEpisodesProvider,
         libraryState: libraryState,
         epgService: epgService,

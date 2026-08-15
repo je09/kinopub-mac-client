@@ -120,6 +120,7 @@ FF948F8025E80AD3908CA13C /* ProviderAccounts.swift in Sources */ = {isa = PBXBui
 		AB12CD34EF56789012345688 /* IMDbCreditsProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF56789012345689 /* IMDbCreditsProvider.swift */; };
 		AB12CD34EF5678901234568A /* IMDbIDCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF5678901234568B /* IMDbIDCache.swift */; };
 		AB12CD34EF5678901234568C /* LocalFirstBookmarkItemsRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF5678901234568D /* LocalFirstBookmarkItemsRepository.swift */; };
+		AB12CD34EF5678901234568E /* MergedWatchingRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF5678901234568F /* MergedWatchingRepository.swift */; };
 		AB12CD34EF56789012345678 /* AniListReviewsProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF56789012345679 /* AniListReviewsProvider.swift */; };
 		AB1000000000000000000016 /* LegacyMediaIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000015 /* LegacyMediaIdentity.swift */; };
 		AB1000000000000000000018 /* MediaDetailsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000017 /* MediaDetailsModel.swift */; };
@@ -311,6 +312,7 @@ B789B2255C7B89CFF2A455AC /* AggregatingSearchRepository.swift */ = {isa = PBXFil
 		AB12CD34EF56789012345689 /* IMDbCreditsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbCreditsProvider.swift; path = "KinoPubAppleClient/Services/IMDbCreditsProvider.swift"; sourceTree = SOURCE_ROOT; };
 		AB12CD34EF5678901234568B /* IMDbIDCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbIDCache.swift; path = "KinoPubAppleClient/Services/IMDbIDCache.swift"; sourceTree = SOURCE_ROOT; };
 		AB12CD34EF5678901234568D /* LocalFirstBookmarkItemsRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalFirstBookmarkItemsRepository.swift; path = "KinoPubAppleClient/Services/Library/LocalFirstBookmarkItemsRepository.swift"; sourceTree = SOURCE_ROOT; };
+		AB12CD34EF5678901234568F /* MergedWatchingRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MergedWatchingRepository.swift; path = "KinoPubAppleClient/Services/Watching/MergedWatchingRepository.swift"; sourceTree = SOURCE_ROOT; };
 		AB12CD34EF56789012345679 /* AniListReviewsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AniListReviewsProvider.swift; path = "KinoPubAppleClient/Services/AniListReviewsProvider.swift"; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000015 /* LegacyMediaIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LegacyMediaIdentity.swift; path = KinoPubAppleClient/Services/Identity/LegacyMediaIdentity.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000017 /* MediaDetailsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDetailsModel.swift; path = KinoPubAppleClient/Views/MediaItem/MediaDetailsModel.swift; sourceTree = SOURCE_ROOT; };
@@ -560,6 +562,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				AB12CD34EF56789012345689 /* IMDbCreditsProvider.swift */,
 				AB12CD34EF5678901234568B /* IMDbIDCache.swift */,
 				AB12CD34EF5678901234568D /* LocalFirstBookmarkItemsRepository.swift */,
+				AB12CD34EF5678901234568F /* MergedWatchingRepository.swift */,
 				AB1000000000000000000015 /* LegacyMediaIdentity.swift */,
 				AB1000000000000000000017 /* MediaDetailsModel.swift */,
 				AB1000000000000000000019 /* ProviderUnavailableView.swift */,
@@ -1338,6 +1341,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				AB12CD34EF56789012345688 /* IMDbCreditsProvider.swift in Sources */,
 				AB12CD34EF5678901234568A /* IMDbIDCache.swift in Sources */,
 				AB12CD34EF5678901234568C /* LocalFirstBookmarkItemsRepository.swift in Sources */,
+				AB12CD34EF5678901234568E /* MergedWatchingRepository.swift in Sources */,
 				AB1000000000000000000016 /* LegacyMediaIdentity.swift in Sources */,
 				AB1000000000000000000018 /* MediaDetailsModel.swift in Sources */,
 				AB100000000000000000001A /* ProviderUnavailableView.swift in Sources */,
