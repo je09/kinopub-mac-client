@@ -5,7 +5,7 @@ import Foundation
 /// Providers map their own chain (e.g. anime365 series + Shikimori relations) onto this shape:
 /// only the season number, its episode count, and the identity of its base title are exposed.
 /// Standalone titles have no franchise (an empty list).
-public struct FranchiseSeason: Equatable, Hashable, Sendable {
+public struct FranchiseSeason: Equatable, Hashable, Sendable, Codable {
   /// 1-based season number within the franchise.
   public let number: Int
   /// Total episode count of the season (all its entries merged); drives position offsets for

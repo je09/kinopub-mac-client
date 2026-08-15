@@ -35,6 +35,8 @@ class MediaItemModel: ObservableObject {
   private let imdbIDCache: (any IMDbIDCaching)?
   private let franchiseProvider: (any FranchiseProviding)?
   private let franchiseSeasonRouteProvider: (@MainActor @Sendable (ContentID) -> (any Hashable)?)?
+  /// Last-known detail screen state: the screen opens from it instantly, then refreshes.
+  private let detailCache: MediaDetailCache?
   /// Resolves a provider trailer episode's stream (Anime365 preview entries); nil for providers
   /// with a direct trailer URL.
   private let trailerResolver: (@Sendable (ContentID, EpisodeID) async -> URL?)?
@@ -162,6 +164,45 @@ class MediaItemModel: ObservableObject {
   }
 
   // MARK: - Episodes shelf (domain render data)
+
+  /// Applies the last-known cached state (details, franchise, IMDb enrichment).
+  private func apply(_ cached: MediaDetailCacheEntry) {
+    if let details = cached.details { self.details = details }
+    if !cached.franchiseSeasons.isEmpty {
+      franchiseSeasons = cached.franchiseSeasons
+      franchiseDetails = cached.franchiseDetails
+    }
+    resolvedIMDbID = cached.imdbID
+    episodeMetadata = cached.episodeMetadata
+    imdbCastNames = cached.imdbCastNames
+    imdbDirectorNames = cached.imdbDirectorNames
+    imdbTrailerURL = cached.imdbTrailerURL
+    imdbTrailerThumbnailURL = cached.imdbTrailerThumbnailURL
+    episodeRatings = Dictionary(
+      uniqueKeysWithValues: cached.episodeRatings.compactMap { key, value -> (EpisodeRatingKey, Double)? in
+        let parts = key.split(separator: "-")
+        guard parts.count == 2, let season = Int(parts[0]), let episode = Int(parts[1]) else { return nil }
+        return (EpisodeRatingKey(season: season, episode: episode), value)
+      })
+  }
+
+  /// Persists the current state as the last-known cache entry.
+  private func saveCache() {
+    guard let detailCache else { return }
+    detailCache.save(contentID: contentID, entry: MediaDetailCacheEntry(
+      details: details,
+      franchiseSeasons: franchiseSeasons,
+      franchiseDetails: franchiseDetails,
+      imdbID: resolvedIMDbID,
+      episodeMetadata: episodeMetadata,
+      imdbCastNames: imdbCastNames,
+      imdbDirectorNames: imdbDirectorNames,
+      imdbTrailerURL: imdbTrailerURL,
+      imdbTrailerThumbnailURL: imdbTrailerThumbnailURL,
+      episodeRatings: Dictionary(uniqueKeysWithValues: episodeRatings.map {
+        ("\($0.key.season)-\($0.key.episode)", $0.value)
+      })))
+  }
 
   /// The IMDb position offset of a franchise season: the franchise-wide IMDb entry numbers the
   /// seasons continuously (S1 1..23, S2 24..47, S3 48..61), so a season's episode #N maps to
@@ -344,6 +385,7 @@ class MediaItemModel: ObservableObject {
     imdbIDCache: (any IMDbIDCaching)? = nil,
     franchiseProvider: (any FranchiseProviding)? = nil,
     franchiseSeasonRouteProvider: (@MainActor @Sendable (ContentID) -> (any Hashable)?)? = nil,
+    detailCache: MediaDetailCache? = nil,
     recommendationsRepository: any RecommendationRepository,
     downloadManager: DownloadManager<DownloadMeta>,
     linkProvider: NavigationLinkProvider,
@@ -366,6 +408,7 @@ class MediaItemModel: ObservableObject {
     self.imdbIDCache = imdbIDCache
     self.franchiseProvider = franchiseProvider
     self.franchiseSeasonRouteProvider = franchiseSeasonRouteProvider
+    self.detailCache = detailCache
     self.trailerResolver = trailerResolver
     self.episodesProvider = episodesProvider
     self.creditsProvider = creditsProvider
@@ -683,6 +726,12 @@ class MediaItemModel: ObservableObject {
 
   func fetchData(includeSupplementary: Bool = true) {
     Task {
+      // Cache-first: the screen opens instantly with the last-known state; the network refresh
+      // below overwrites it.
+      if let cached = detailCache?.load(contentID: contentID) {
+        apply(cached)
+        itemLoaded = true
+      }
       do {
         let details = try await detailsLoader(contentID)
         // Publish the core screen (hero, episodes, metadata) immediately; the IMDb enrichment
@@ -719,6 +768,7 @@ class MediaItemModel: ObservableObject {
         // resolve; the screen is already interactive.
         await resolveTrailerFallback(for: details)
         await loadFranchiseSeasons(for: details)
+        saveCache()
       } catch {
         errorHandler.setError(error)
       }

@@ -10,7 +10,7 @@
 import Foundation
 
 /// Per-episode metadata from IMDb (title, runtime, still), keyed by episode position (1-based).
-struct IMDbEpisodeInfo: Sendable, Equatable {
+struct IMDbEpisodeInfo: Sendable, Equatable, Codable {
   let title: String?
   let durationSeconds: TimeInterval?
   let imageURL: URL?

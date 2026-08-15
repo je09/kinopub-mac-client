@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Genre
 
-public struct Genre: Equatable, Hashable, Identifiable, Sendable {
+public struct Genre: Equatable, Hashable, Identifiable, Sendable, Codable {
   public let id: Int
   public let title: String
 
@@ -31,7 +31,7 @@ public struct Country: Equatable, Hashable, Identifiable, Sendable {
 
 /// The content type of a media item, normalized from the transport's raw `type` string.
 /// Unknown types map to `.unknown` so a single unrecognized value never breaks a list.
-public enum MediaKind: Equatable, Hashable, Sendable {
+public enum MediaKind: Equatable, Hashable, Sendable, Codable {
   case movie
   case serial
   case threeD

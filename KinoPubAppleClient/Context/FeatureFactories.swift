@@ -261,10 +261,14 @@ struct MediaFeatureFactory {
     KinoPubRecommendationAdapter(search: kinoSearchAdapter)
   }
 
+  /// Last-known detail screen state (one JSON file per content id).
+  private let mediaDetailCache = MediaDetailCache(directory: MediaDetailCache.defaultDirectory())
+
   @MainActor func makeMediaItemModel(id: Int) -> MediaItemModel {
     MediaItemModel(
       mediaItemId: id,
       detailsLoader: kinoDetailsLoader,
+      detailCache: mediaDetailCache,
       recommendationsRepository: kinoRecommendationAdapter,
       downloadManager: downloadManager,
       linkProvider: RouteLinkProvider(),
@@ -331,6 +335,7 @@ struct MediaFeatureFactory {
       franchiseSeasonRouteProvider: { contentID in
         Route.content(contentID) as any Hashable
       },
+      detailCache: mediaDetailCache,
       recommendationsRepository: anime365Recommendations ?? kinoRecommendationAdapter,
       downloadManager: downloadManager,
       linkProvider: RouteLinkProvider(),

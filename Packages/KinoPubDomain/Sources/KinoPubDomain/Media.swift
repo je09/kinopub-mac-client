@@ -5,7 +5,7 @@ import Foundation
 /// Stable, validated image URLs for a media title. All values are absolute https URLs or nil;
 /// malformed wire URLs are rejected by the mapping layer, never by presentation.
 /// A provider-scoped filter facet (genre/country) with the identifier the provider uses.
-public struct MediaFacet: Equatable, Hashable, Sendable {
+public struct MediaFacet: Equatable, Hashable, Sendable, Codable {
   public let id: Int
   public let title: String
 
@@ -15,7 +15,7 @@ public struct MediaFacet: Equatable, Hashable, Sendable {
   }
 }
 
-public struct MediaArtwork: Equatable, Hashable, Sendable {
+public struct MediaArtwork: Equatable, Hashable, Sendable, Codable {
   public let small: URL?
   public let medium: URL?
   public let large: URL?
@@ -33,7 +33,7 @@ public struct MediaArtwork: Equatable, Hashable, Sendable {
 }
 
 // MARK: - Metadata
-public struct MediaMetadata: Equatable, Hashable, Sendable {
+public struct MediaMetadata: Equatable, Hashable, Sendable, Codable {
   public let year: Int?
   public let plot: String?
   public let cast: String?
@@ -118,7 +118,7 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
 }
 
 /// References into third-party catalogs. Values are opaque; they are never used as local identities.
-public struct ExternalMediaIDs: Equatable, Hashable, Sendable {
+public struct ExternalMediaIDs: Equatable, Hashable, Sendable, Codable {
   public let imdb: String?
   public let kinopoisk: Int?
   public let mal: Int?
@@ -135,7 +135,7 @@ public struct ExternalMediaIDs: Equatable, Hashable, Sendable {
 // MARK: - Details
 
 /// Provider-neutral full media details used by the detail screen.
-public struct MediaDetails: Equatable, Hashable, Sendable {
+public struct MediaDetails: Equatable, Hashable, Sendable, Codable {
   public let contentID: ContentID
   public let kind: MediaKind
 
@@ -214,7 +214,7 @@ public struct MediaDetails: Equatable, Hashable, Sendable {
   }
 }
 
-public struct MediaSeason: Equatable, Hashable, Sendable {
+public struct MediaSeason: Equatable, Hashable, Sendable, Codable {
   public let id: Int
   public let number: Int
   public let title: String
@@ -228,7 +228,7 @@ public struct MediaSeason: Equatable, Hashable, Sendable {
   }
 }
 
-public struct MediaEpisode: Equatable, Hashable, Sendable {
+public struct MediaEpisode: Equatable, Hashable, Sendable, Codable {
   public let id: EpisodeID
   public let number: Int
   public let title: String
@@ -263,7 +263,7 @@ public struct MediaEpisode: Equatable, Hashable, Sendable {
   }
 }
 
-public struct MediaTranslation: Equatable, Hashable, Sendable {
+public struct MediaTranslation: Equatable, Hashable, Sendable, Codable {
   public let id: TranslationID
   public let title: String
   public let author: String?
@@ -289,7 +289,7 @@ public struct MediaTranslation: Equatable, Hashable, Sendable {
 }
 
 /// Movie "video" tracks (movies use videos instead of seasons).
-public struct MediaVideo: Equatable, Hashable, Sendable {
+public struct MediaVideo: Equatable, Hashable, Sendable, Codable {
   public let id: Int
   public let number: Int
   public let title: String
@@ -324,7 +324,7 @@ public struct MediaVideo: Equatable, Hashable, Sendable {
   }
 }
 
-public struct MediaWatchProgress: Equatable, Hashable, Sendable {
+public struct MediaWatchProgress: Equatable, Hashable, Sendable, Codable {
   public let position: TimeInterval
   public let duration: TimeInterval
 
