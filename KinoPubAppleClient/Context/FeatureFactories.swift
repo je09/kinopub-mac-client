@@ -9,6 +9,8 @@
 import Foundation
 import SwiftUI
 import KinoPubBackend
+import KinoPubData
+import Anime365Data
 import KinoPubDomain
 import KinoPubKit
 
@@ -207,6 +209,8 @@ struct MediaFeatureFactory {
   let contentService: VideoContentService
   let searchRepository: any SearchRepository
   let mediaDetailsRepository: any MediaDetailsRepository
+  /// Anime365 catalog (details + favorites); nil for previews without the provider.
+  let anime365Catalog: Anime365CatalogAdapter?
   let actionsService: UserActionsService
   let downloadManager: DownloadManager<DownloadMeta>
   let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
@@ -226,7 +230,7 @@ struct MediaFeatureFactory {
   @MainActor func makeMediaItemModel(id: Int) -> MediaItemModel {
     MediaItemModel(
       mediaItemId: id,
-      itemsService: contentService,
+      detailsLoader: kinoDetailsLoader,
       searchRepository: searchRepository,
       downloadManager: downloadManager,
       linkProvider: RouteLinkProvider(),
@@ -246,14 +250,51 @@ struct MediaFeatureFactory {
       errorHandler: errorHandler)
   }
 
+  /// kino.pub details loader: transport fetch + domain mapping.
+  private nonisolated var kinoDetailsLoader: @Sendable (ContentID) async throws -> MediaDetails {
+    { contentID in
+      guard let id = contentID.integerValue else { throw MediaError.invalidContent(contentID) }
+      let item = try await contentService.fetchDetails(for: "\(id)").item
+      return KinoPubMediaMapper.mapDetails(item) ?? MediaDetails.placeholder(contentID: contentID)
+    }
+  }
+
+  /// Anime365 details loader: the provider catalog adapter.
+  @MainActor func makeAnime365MediaItemModel(contentID: ContentID) -> MediaItemModel {
+    let catalog = anime365Catalog
+    return MediaItemModel(
+      mediaItemId: contentID.integerValue ?? 0,
+      detailsLoader: { contentID in
+        guard let catalog else { throw MediaError.invalidContent(contentID) }
+        return try await catalog.mediaDetails(contentID: contentID)
+      },
+      searchRepository: searchRepository,
+      downloadManager: downloadManager,
+      linkProvider: RouteLinkProvider(),
+      errorHandler: errorHandler,
+      libraryState: libraryState,
+      localProgressStore: localProgressStore,
+      seasonDownloadManager: seasonDownloadManager,
+      episodeRatingsService: episodeRatingsService,
+      extrasService: extrasService,
+      preferences: preferences)
+  }
+
   /// Provider-neutral route resolution for a qualified content id. Provider dispatch happens in the
   /// composition layer; navigation and presentation never branch on concrete providers.
   @MainActor
   func makeMediaDetailRoute(for contentID: ContentID) -> MediaDetailRoute {
-    if contentID.provider == .kinoPub, let numericID = contentID.integerValue {
-      return .legacy(makeMediaItemModel(id: numericID))
+    switch contentID.provider {
+    case .kinoPub:
+      if let numericID = contentID.integerValue {
+        return .legacy(makeMediaItemModel(id: numericID))
+      }
+      return .unavailable(contentID)
+    case .anime365:
+      return .legacy(makeAnime365MediaItemModel(contentID: contentID))
+    default:
+      return .unavailable(contentID)
     }
-    return .unavailable(contentID)
   }
 
   @MainActor func makeCommentsStore(mediaID: Int) -> CommentsStore {

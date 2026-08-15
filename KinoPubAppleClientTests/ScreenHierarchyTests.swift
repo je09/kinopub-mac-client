@@ -81,11 +81,10 @@ final class ScreenHierarchyTests: XCTestCase {
       XCTFail("Expected kino.pub route to resolve to the legacy detail model")
       return
     }
-    guard case .unavailable(let contentID) = animeRoute else {
-      XCTFail("Expected anime365 route to resolve unavailable")
+    guard case .legacy = animeRoute else {
+      XCTFail("Expected anime365 route to resolve to the legacy detail model")
       return
     }
-    XCTAssertEqual(contentID.provider, .anime365)
   }
 
   func testSearchRendersAccessibilityEnvironment() throws {

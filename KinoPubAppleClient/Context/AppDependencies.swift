@@ -496,6 +496,7 @@ struct AppDependencies {
         contentService: contentService,
         searchRepository: searchRepository,
         mediaDetailsRepository: mediaDetailsRepository,
+        anime365Catalog: anime365Provider.catalog,
         actionsService: actionsService,
         downloadManager: downloadManager,
         downloadedFilesDatabase: downloadedFilesDatabase,

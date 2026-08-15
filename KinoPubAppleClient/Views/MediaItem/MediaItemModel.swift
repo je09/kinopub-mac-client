@@ -22,7 +22,8 @@ public enum UserVote: Equatable {
 @MainActor
 class MediaItemModel: ObservableObject {
 
-  private let itemsService: VideoContentService
+  /// Loads provider-neutral details for a qualified content id (provider dispatch at composition).
+  private let detailsLoader: @Sendable (ContentID) async throws -> MediaDetails
   private let searchRepository: any SearchRepository
   private let downloadManager: DownloadManager<DownloadMeta>
   private let errorHandler: ErrorHandler
@@ -243,7 +244,7 @@ class MediaItemModel: ObservableObject {
 
   init(
     mediaItemId: Int,
-    itemsService: VideoContentService,
+    detailsLoader: @escaping @Sendable (ContentID) async throws -> MediaDetails,
     searchRepository: any SearchRepository,
     downloadManager: DownloadManager<DownloadMeta>,
     linkProvider: NavigationLinkProvider,
@@ -255,7 +256,7 @@ class MediaItemModel: ObservableObject {
     extrasService: any MediaExtrasProviding,
     preferences: any UserPreferences
   ) {
-    self.itemsService = itemsService
+    self.detailsLoader = detailsLoader
     self.searchRepository = searchRepository
     self.mediaItemId = mediaItemId
     self.linkProvider = linkProvider
@@ -402,10 +403,8 @@ class MediaItemModel: ObservableObject {
   func fetchData(includeSupplementary: Bool = true) {
     Task {
       do {
-        let item = try await itemsService.fetchDetails(for: "\(mediaItemId)").item
         let contentID = LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId)
-        let details = KinoPubMediaMapper.mapDetails(item)
-          ?? MediaDetails.placeholder(contentID: contentID)
+        let details = try await detailsLoader(contentID)
         self.details = details
         itemLoaded = true
         seedVoteCounts()
