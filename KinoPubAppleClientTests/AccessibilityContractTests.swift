@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import ScreenCaptureKit
 import XCTest
+import KinoPubDomain
 import KinoPubUI
 @testable import KinoPub
 
@@ -232,17 +233,14 @@ final class AccessibilityContractTests: XCTestCase {
   }
 
   func testGenreContentTypeSwitchPreservesGenreID() {
-    let movie = MediaItemsFilter(
-      contentType: .movie,
-      rawType: "movie,serial",
-      genres: [2],
-      countries: [])
+    let movie = MediaQuery(
+      kind: .movie,
+      genre: "2")
 
-    let serial = movie.replacingContentType(with: .serial)
+    let serial = movie.replacingKind(with: .serial)
 
-    XCTAssertEqual(serial.contentType, .serial)
-    XCTAssertEqual(serial.genres, [2])
-    XCTAssertNil(serial.rawType)
+    XCTAssertEqual(serial.kind, .serial)
+    XCTAssertEqual(serial.genre, "2")
   }
 
   func testCuratedCategoryArtworkUsesGenreIDs() {

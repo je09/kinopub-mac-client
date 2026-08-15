@@ -46,10 +46,10 @@ struct MediaItemView: View {
   private var isSkeleton: Bool { !itemModel.itemLoaded }
 
   /// Deep-links a filtered catalog into the sidebar Library category (shared by facet sections).
-  private var openCategorySection: (MediaItemsFilter) -> Void {
+  private var openCategorySection: (MediaQuery) -> Void {
     { filter in
       navigationState.pendingCategoryFilter = filter
-      navigationState.sidebarSelection = .category(filter.contentType)
+      navigationState.sidebarSelection = .category(KinoPubFilterMapping.mediaType(from: filter.kind))
     }
   }
   

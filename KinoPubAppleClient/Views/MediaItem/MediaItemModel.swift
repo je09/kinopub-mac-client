@@ -220,43 +220,35 @@ class MediaItemModel: ObservableObject {
       .filter { !$0.isEmpty }
   }
 
-  /// The content type to use for facet filters opened from this item, so a
+  /// The content kind to use for facet filters opened from this item, so a
   /// serial's genre opens serials and a movie's opens movies.
-  private var facetContentType: MediaType {
-    MediaType(rawValue: mediaItem.type) ?? .movie
+  private var facetKind: MediaKind {
+    details?.kind ?? MediaKind(rawType: mediaItem.type)
   }
 
-  private func facetFilter(genres: [Int] = [], countries: [Int] = [], year: String? = nil) -> MediaItemsFilter {
-    MediaItemsFilter(
-      contentType: facetContentType,
-      genres: genres,
-      countries: countries,
-      year: year,
-      age: nil,
-      sort: nil)
+  private func facetQuery(genres: [Int] = [], countries: [Int] = [], year: String? = nil) -> MediaQuery {
+    MediaQuery(
+      kind: facetKind,
+      genre: genres.first.map(String.init),
+      country: countries.first.map(String.init),
+      year: year)
   }
-
-  // MARK: - Facet filters (for deep-linking into the section)
-
-  func genreFilter(id: Int) -> MediaItemsFilter { facetFilter(genres: [id]) }
-  func countryFilter(id: Int) -> MediaItemsFilter { facetFilter(countries: [id]) }
-  func yearFilter(_ year: Int) -> MediaItemsFilter { facetFilter(year: "\(year)") }
 
   // MARK: - Tappable metadata routes
 
   /// Route to a catalog filtered by a single genre.
   func genreRoute(id: Int, title: String) -> (any Hashable)? {
-    linkProvider.filteredCatalog(filter: facetFilter(genres: [id]), title: title)
+    linkProvider.filteredCatalog(query: facetQuery(genres: [id]), title: title)
   }
 
   /// Route to a catalog filtered by a single country.
   func countryRoute(id: Int, title: String) -> (any Hashable)? {
-    linkProvider.filteredCatalog(filter: facetFilter(countries: [id]), title: title)
+    linkProvider.filteredCatalog(query: facetQuery(countries: [id]), title: title)
   }
 
   /// Route to a catalog filtered by a single year.
   func yearRoute(_ year: Int) -> (any Hashable)? {
-    linkProvider.filteredCatalog(filter: facetFilter(year: "\(year)"), title: "\(year)")
+    linkProvider.filteredCatalog(query: facetQuery(year: "\(year)"), title: "\(year)")
   }
 
   /// Route to a person search for an actor (kino.pub `field=cast`).
@@ -394,7 +386,7 @@ class MediaItemModel: ObservableObject {
 
   func mediaDescriptionDisplay(
     usesSidebar: Bool,
-    openSection: @escaping (MediaItemsFilter) -> Void
+    openSection: @escaping (MediaQuery) -> Void
   ) -> MediaDescriptionDisplay {
     let genreFacets = mediaItem.genres.enumerated().compactMap {
       (index: Int, genre) -> MediaDescriptionDisplay.Facet? in
@@ -402,7 +394,7 @@ class MediaItemModel: ObservableObject {
       guard !title.isEmpty else { return nil }
       let action: (() -> Void)?
       if usesSidebar {
-        let filter = self.genreFilter(id: genre.id)
+        let filter = self.facetQuery(genres: [genre.id])
         action = { openSection(filter) }
       } else {
         action = nil
@@ -438,17 +430,17 @@ class MediaItemModel: ObservableObject {
   /// free of provider DTO types.
   func metadataDisplay(
     usesSidebar: Bool,
-    openSection: @escaping (MediaItemsFilter) -> Void
+    openSection: @escaping (MediaQuery) -> Void
   ) -> MediaMetadataDisplay {
     func facet(
       id: Int,
       title: String,
-      filter: MediaItemsFilter?,
+      query: MediaQuery?,
       route: (any Hashable)?
     ) -> MediaMetadataDisplay.Facet? {
       let action: (() -> Void)?
-      if usesSidebar, let filter {
-        action = { openSection(filter) }
+      if usesSidebar, let query {
+        action = { openSection(query) }
       } else {
         action = nil
       }
@@ -461,17 +453,17 @@ class MediaItemModel: ObservableObject {
 
     let year = mediaItem.year > 0 ? mediaItem.year : nil
     let yearFacet = year.flatMap {
-      facet(id: $0, title: "\($0)", filter: yearFilter($0), route: yearRoute($0))
+      facet(id: $0, title: "\($0)", query: facetQuery(year: "\($0)"), route: yearRoute($0))
     }
     let countryFacets = mediaItem.countries.enumerated().compactMap { index, country in
       facet(
         id: index,
         title: country.title,
-        filter: countryFilter(id: country.id),
+        query: facetQuery(countries: [country.id]),
         route: countryRoute(id: country.id, title: country.title))
     }
     let directorFacets = directorNames.enumerated().compactMap { index, name in
-      facet(id: index, title: name, filter: nil, route: directorRoute(name))
+      facet(id: index, title: name, query: nil, route: directorRoute(name))
     }
 
     let totalText: String?

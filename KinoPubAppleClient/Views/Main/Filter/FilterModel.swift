@@ -11,6 +11,14 @@ import KinoPubDomain
 import OSLog
 import KinoPubLogging
 
+/// Video resolution thresholds (pixels of height) shared by the quality facets.
+private enum VideoResolution {
+  /// 720p and above counts as HD.
+  static let hd: Int = 720
+  /// 2160p counts as 4K.
+  static let ultraHD: Int = 2160
+}
+
 @MainActor
 class FilterModel: ObservableObject {
 
@@ -68,9 +76,9 @@ class FilterModel: ObservableObject {
     }
     if let kp = filter.kinopoiskMin, kp > 0 { kinopoiskFilterEnabled = true; kinopoiskMin = kp }
     if let imdb = filter.imdbMin, imdb > 0 { imdbFilterEnabled = true; imdbMin = imdb }
-    wantHD = (filter.qualityMin ?? 0) >= 720 && (filter.qualityMin ?? 0) < 2160
-    want4K = (filter.qualityMin ?? 0) >= 2160
-    withoutHD = (filter.qualityMax ?? 0) <= 720 && filter.qualityMax != nil
+    wantHD = (filter.qualityMin ?? 0) >= VideoResolution.hd && (filter.qualityMin ?? 0) < VideoResolution.ultraHD
+    want4K = (filter.qualityMin ?? 0) >= VideoResolution.ultraHD
+    withoutHD = (filter.qualityMax ?? 0) <= VideoResolution.hd && filter.qualityMax != nil
     wantAC3 = filter.requiresAC3 == true
   }
 
@@ -112,13 +120,13 @@ class FilterModel: ObservableObject {
       imdbMin: imdbFilterEnabled ? imdbMin : nil,
       kinopoiskMin: kinopoiskFilterEnabled ? kinopoiskMin : nil,
       qualityMin: qualityMinValue,
-      qualityMax: withoutHD ? 720 : nil,
+      qualityMax: withoutHD ? VideoResolution.hd : nil,
       requiresAC3: wantAC3 ? true : nil)
   }
 
   private var qualityMinValue: Int? {
-    let min4K = want4K ? 2160 : 0
-    let minHD = wantHD ? 720 : 0
+    let min4K = want4K ? VideoResolution.ultraHD : 0
+    let minHD = wantHD ? VideoResolution.hd : 0
     let value = max(min4K, minHD)
     return value > 0 ? value : nil
   }

@@ -37,33 +37,6 @@ nonisolated final class VideoContentServiceImpl: VideoContentService, Sendable {
     return response
   }
   
-  func filter(filter: MediaItemsFilter, page: Int?, forceRefresh: Bool) async throws -> PaginatedData<MediaItem> {
-    let request = FilterItemsRequest(
-      contentType: filter.contentType,
-      rawType: filter.rawType,
-      genres: filter.genres,
-      countries: filter.countries,
-      year: filter.year,
-      age: filter.age,
-      sort: filter.sort,
-      director: filter.director,
-      cast: filter.cast,
-      subtitles: filter.subtitles,
-      imdb: filter.imdbParam,
-      kinopoisk: filter.kinopoiskParam,
-      quality: filter.qualityParams,
-      conditions: filter.conditionParams,
-      period: filter.period,
-      language: filter.language,
-      translation: filter.translation,
-      page: page)
-    let response = try await apiClient.performRequest(
-      with: request,
-      decodingType: PaginatedData<MediaItem>.self,
-      forceRefresh: forceRefresh)
-    return response
-  }
-  
   func fetchGenres(type: MediaType?) async throws -> [MediaGenre] {
     let request = GenresRequest(type: type)
     let response = try await apiClient.performRequest(

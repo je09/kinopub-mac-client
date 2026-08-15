@@ -89,8 +89,8 @@ struct SidebarNavigationDetail: View {
   
   /// The pending deep-link filter if it targets this content kind.
   private func categoryFilter(for kind: MediaKind) -> MediaQuery? {
-    guard let pending = navigationState.pendingCategoryFilter, pending.contentType.kind == kind else { return nil }
-    return KinoPubFilterMapping.query(from: pending)
+    guard let pending = navigationState.pendingCategoryFilter, pending.kind == kind else { return nil }
+    return pending
   }
   
   func mainCatalog(kind: MediaKind) -> some View {

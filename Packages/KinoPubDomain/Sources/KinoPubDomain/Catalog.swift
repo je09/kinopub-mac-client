@@ -17,8 +17,9 @@ public struct CatalogPage<Item: Equatable & Sendable>: Equatable, Sendable {
 }
 
 /// Provider-neutral catalog filter. Only fields the provider advertises are used; unknown filter
-/// values are preserved and validated by the mapping layer.
-public struct MediaQuery: Equatable, Sendable {
+/// values are preserved and validated by the mapping layer. Hashable so it can ride navigation
+/// route payloads.
+public struct MediaQuery: Equatable, Hashable, Sendable {
   public let query: String?
   public let kind: MediaKind?
   /// Provider-scoped genre identifier (kino.pub sends the numeric genre id).

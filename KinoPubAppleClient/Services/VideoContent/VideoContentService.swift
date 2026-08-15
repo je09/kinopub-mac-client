@@ -15,7 +15,6 @@ nonisolated protocol VideoContentService: Sendable {
   func search(
     query: String?, contentType: MediaType?, field: String?, page: Int?
   ) async throws -> PaginatedData<MediaItem>
-  func filter(filter: MediaItemsFilter, page: Int?, forceRefresh: Bool) async throws -> PaginatedData<MediaItem>
   func fetchGenres(type: MediaType?) async throws -> [MediaGenre]
   func fetchCountries() async throws -> [Country]
   func fetchDetails(for id: String) async throws -> SingleItemData<MediaItem>
@@ -35,9 +34,6 @@ extension VideoContentService {
     try await fetch(shortcut: shortcut, contentType: contentType, page: page, forceRefresh: false)
   }
   
-  func filter(filter: MediaItemsFilter, page: Int?) async throws -> PaginatedData<MediaItem> {
-    try await self.filter(filter: filter, page: page, forceRefresh: false)
-  }
 }
 
 nonisolated struct VideoContentServiceMock: VideoContentService {
@@ -51,10 +47,6 @@ nonisolated struct VideoContentServiceMock: VideoContentService {
   func search(
     query: String?, contentType: MediaType?, field: String?, page: Int?
   ) async throws -> PaginatedData<MediaItem> {
-    return PaginatedData.mock(data: [])
-  }
-  
-  func filter(filter: MediaItemsFilter, page: Int?, forceRefresh: Bool) async throws -> PaginatedData<MediaItem> {
     return PaginatedData.mock(data: [])
   }
   

@@ -140,8 +140,10 @@ class MediaCatalog: ObservableObject {
   }
 
   /// kino.pub pages are 1-based with a fixed page size; the domain offset is 0-based.
+  private static let pageSize = 50
+
   private func pageNumber(for offset: Int) -> Int? {
-    offset > 0 ? (offset / 50) + 1 : nil
+    offset > 0 ? (offset / Self.pageSize) + 1 : nil
   }
 
   /// Whether the active filter needs the client-side-only facet trimming (which can shrink a page).

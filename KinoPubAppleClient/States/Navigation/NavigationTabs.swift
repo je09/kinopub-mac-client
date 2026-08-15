@@ -6,6 +6,8 @@
 //
 
 import Foundation
+import KinoPubData
+import KinoPubDomain
 import KinoPubBackend
 
 /// Sidebar destinations for the native macOS two-column layout.
@@ -39,13 +41,13 @@ enum CatalogPreset: String, CaseIterable, Identifiable, Hashable {
     }
   }
   
-  var filter: MediaItemsFilter {
+  var filter: MediaQuery {
     switch self {
-    case .cartoons: return MediaItemsFilter(contentType: .movie, genres: [23], countries: [])
-    case .cartoonSeries: return MediaItemsFilter(contentType: .serial, genres: [23], countries: [])
-    case .anime: return MediaItemsFilter(contentType: .movie, rawType: "movie,serial", genres: [25], countries: [])
-    case .standup: return MediaItemsFilter(contentType: .movie, genres: [101], countries: [])
-    case .threeD: return MediaItemsFilter(contentType: .movie, rawType: "3d", genres: [], countries: [])
+    case .cartoons: return MediaQuery(kind: .movie, genre: String(KinoPubGenreID.cartoons))
+    case .cartoonSeries: return MediaQuery(kind: .serial, genre: String(KinoPubGenreID.cartoons))
+    case .anime: return MediaQuery(kind: .movie, genre: String(KinoPubGenreID.anime))
+    case .standup: return MediaQuery(kind: .movie, genre: String(KinoPubGenreID.standup))
+    case .threeD: return MediaQuery(kind: .threeD)
     }
   }
   

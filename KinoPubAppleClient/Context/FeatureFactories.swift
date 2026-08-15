@@ -93,22 +93,6 @@ struct BrowseFeatureFactory {
   }
 
   @MainActor
-  func makeCatalog(
-    contentType: MediaType = .movie,
-    shortcut: MediaShortcut = .hot,
-    filter: MediaItemsFilter? = nil
-  ) -> MediaCatalog {
-    MediaCatalog(
-      catalogRepository: catalogRepository,
-      searchRepository: searchRepository,
-      authState: authState,
-      errorHandler: errorHandler,
-      clock: clock,
-      kind: (filter?.contentType ?? contentType).kind,
-      filter: filter.map(KinoPubFilterMapping.query(from:)))
-  }
-
-  @MainActor
   func makeCatalog(kind: MediaKind? = .movie, filter: MediaQuery? = nil) -> MediaCatalog {
     MediaCatalog(
       catalogRepository: catalogRepository,

@@ -17,7 +17,7 @@ protocol NavigationLinkProvider {
   func episodePlayer(for episode: PlaybackItem, queue: [PlaybackItem]) -> any Hashable
   func trailerPlayer(for item: PlaybackItem) -> any Hashable
   /// A filtered catalog (genre/country/year/etc.) opened from a detail page.
-  func filteredCatalog(filter: MediaItemsFilter, title: String) -> (any Hashable)?
+  func filteredCatalog(query: MediaQuery, title: String) -> (any Hashable)?
   /// A person search (actor/director) opened from a detail page.
   func personSearch(query: String, field: String, title: String) -> (any Hashable)?
 }
@@ -30,8 +30,8 @@ struct RouteLinkProvider: NavigationLinkProvider {
     Route.episodePlayer(episode, queue)
   }
   func trailerPlayer(for item: PlaybackItem) -> any Hashable { Route.trailerPlayer(item) }
-  func filteredCatalog(filter: MediaItemsFilter, title: String) -> (any Hashable)? {
-    Route.filteredCatalog(filter, title)
+  func filteredCatalog(query: MediaQuery, title: String) -> (any Hashable)? {
+    Route.filteredCatalog(query, title)
   }
   func personSearch(query: String, field: String, title: String) -> (any Hashable)? {
     Route.personSearch(query, field, title)
@@ -74,12 +74,11 @@ struct RouteDestinationView: View {
         title: title)
     case .filteredCatalogQuery(let query, let title):
       FilteredCatalogView(
-        catalog: features.browse.makeCatalog(filter: MediaItemsFilter(query: query)),
+        catalog: features.browse.makeCatalog(filter: MediaQuery(query: query)),
         title: title)
     case .genreCatalog(let genreID, let title):
       FilteredCatalogView(
-        catalog: features.browse.makeCatalog(
-          filter: MediaItemsFilter(contentType: .movie, genres: [genreID], countries: [])),
+        catalog: features.browse.makeCatalog(filter: MediaQuery(kind: .movie, genre: "\(genreID)")),
         title: title,
         genreID: genreID)
     case .personSearch(let query, let field, let title):
@@ -97,10 +96,6 @@ struct RouteDestinationView: View {
       SearchMediaGridView(items: items, title: title)
     case .castCrew(let people, let title):
       SearchCastCrewView(people: people, title: title)
-    case .catalog(let filter, let title):
-      FilteredCatalogView(
-        catalog: features.browse.makeCatalog(filter: filter),
-        title: title)
     case .watching(let tab):
       WatchingView(model: features.browse.makeWatchingModel(tab: tab))
         .environment(\.sectionEmbedded, true)
@@ -154,22 +149,13 @@ struct RouteDestinationView: View {
 
 // MARK: - Domain query mapping
 
-extension MediaItemsFilter {
-  /// Maps a domain browse query to the transport filter. Search's browse cards only target the
-  /// movie catalog today, so `.all` falls back to `.movie` (a full catalog would need a filter
-  /// without a content type, which the transport envelope can't express).
+extension MediaQuery {
+  /// Maps a domain browse query onto the richer catalog query. Search's browse cards only target
+  /// the movie catalog today, so `.all` falls back to `.movie`.
   init(query: CatalogQuery) {
-    let contentType: MediaType
-    switch query.kind {
-    case .all, .movie: contentType = .movie
-    case .serial: contentType = .serial
-    }
     self.init(
-      contentType: contentType,
-      genres: query.genreID.map { [$0] } ?? [],
-      countries: [],
-      year: nil,
-      age: nil,
+      kind: query.kind == .serial ? .serial : .movie,
+      genre: query.genreID.map(String.init),
       sort: query.sort?.rawValue)
   }
 }
