@@ -29,7 +29,11 @@ public nonisolated enum Anime365Mapper {
 
   // MARK: - Series → MediaDetails
 
-  public static func details(from series: Series, episodes: [Episode]) -> MediaDetails? {
+  public static func details(
+    from series: Series,
+    episodes: [Episode],
+    durationsByEpisode: [Int: TimeInterval] = [:]
+  ) -> MediaDetails? {
     guard let contentID = ContentID(provider: .anime365, integerValue: series.id),
           let title = Self.title(of: series)
     else { return nil }
@@ -41,7 +45,7 @@ public nonisolated enum Anime365Mapper {
       title: title,
       // The API returns episodes in an unspecified order; sort by episode number for the shelf.
       episodes: episodes
-        .compactMap { episode(from: $0, posterURL: poster) }
+        .compactMap { episode(from: $0, posterURL: poster, duration: durationsByEpisode[$0.id]) }
         .sorted { ($0.number, $0.title) < ($1.number, $1.title) })
     // Preview entries ("Трейлер", episodeType "preview") are the provider's trailer: kept out of
     // the episode shelf but exposed as the trailer source (resolved through the episode pipeline).
@@ -82,7 +86,11 @@ public nonisolated enum Anime365Mapper {
 
   // MARK: - Episode → MediaEpisode
 
-  public static func episode(from episode: Episode, posterURL: URL? = nil) -> MediaEpisode? {
+  public static func episode(
+    from episode: Episode,
+    posterURL: URL? = nil,
+    duration: TimeInterval? = nil
+  ) -> MediaEpisode? {
     guard let episodeID = EpisodeID(provider: .anime365, integerValue: episode.id) else { return nil }
     // Preview entries ("Трейлер", episodeType "preview") are trailers, not episodes.
     if episode.episodeType == "preview" { return nil }
@@ -94,7 +102,7 @@ public nonisolated enum Anime365Mapper {
       id: episodeID,
       number: Int(episode.episodeInt ?? 0),
       title: title.isEmpty ? label : title,
-      durationSeconds: 0,
+      durationSeconds: duration ?? 0,
       thumbnailURL: posterURL,
       watched: false,
       watching: MediaWatchProgress(position: 0, duration: 0),
@@ -133,6 +141,18 @@ public nonisolated enum Anime365Mapper {
   }
 
   /// Prefers the Russian title, then the original, then any other language, then the type title.
+  /// Episode id → runtime (seconds) from the translations list; prefers an active translation.
+  static func durationsByEpisode(from translations: [Translation]) -> [Int: TimeInterval] {
+    var durations: [Int: TimeInterval] = [:]
+    for translation in translations {
+      guard let episodeID = translation.episodeId, let duration = translation.duration else { continue }
+      if durations[episodeID] == nil || (translation.isActive == 1 && durations[episodeID] == nil) {
+        durations[episodeID] = duration
+      }
+    }
+    return durations
+  }
+
   /// Whether the series has concluded. `isAiring: 0` is the reliable signal; when missing, a
   /// non-zero declared episode count met by the actual episode list also marks it finished.
   static func isFinished(series: Series, episodeCount: Int) -> Bool? {

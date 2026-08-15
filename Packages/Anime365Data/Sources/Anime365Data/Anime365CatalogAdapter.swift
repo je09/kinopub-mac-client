@@ -49,7 +49,14 @@ public struct Anime365CatalogAdapter: CatalogRepository {
       let episodes = try await client.performRequest(
         with: EpisodesListRequest(seriesId: id, isActive: true),
         decodingType: ListEnvelope<Episode>.self).data
-      guard let details = Anime365Mapper.details(from: series, episodes: episodes) else {
+      // Runtimes live on the translations list (one entry per episode); prefer the first active
+      // translation of each episode.
+      let translations = try await client.performRequest(
+        with: TranslationsListRequest(seriesId: id),
+        decodingType: ListEnvelope<Translation>.self).data
+      let durations = Anime365Mapper.durationsByEpisode(from: translations)
+      guard let details = Anime365Mapper.details(
+        from: series, episodes: episodes, durationsByEpisode: durations) else {
         throw MediaError.invalidContent(contentID)
       }
       return details
