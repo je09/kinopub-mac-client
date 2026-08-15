@@ -140,10 +140,16 @@ public protocol PlaybackRepository: Sendable {
   func subtitleData(for url: URL) async throws -> Data?
 
   /// The provider's selectable translations for an item. Default: none (single-source providers).
-  func availableTranslations(for contentID: ContentID) async throws -> [ProviderTranslationOption]
+  func availableTranslations(
+    for contentID: ContentID,
+    episode: EpisodeID?
+  ) async throws -> [ProviderTranslationOption]
 }
 
 public extension PlaybackRepository {
   func subtitleData(for url: URL) async throws -> Data? { nil }
-  func availableTranslations(for contentID: ContentID) async throws -> [ProviderTranslationOption] { [] }
+  func availableTranslations(
+    for contentID: ContentID,
+    episode: EpisodeID?
+  ) async throws -> [ProviderTranslationOption] { [] }
 }

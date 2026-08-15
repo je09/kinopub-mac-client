@@ -110,11 +110,24 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
 
   // MARK: - PlaybackRepository
 
-  public func availableTranslations(for contentID: ContentID) async throws -> [ProviderTranslationOption] {
-    guard let seriesID = contentID.integerValue else { return [] }
-    let translations = try await client.performRequest(
-      with: TranslationsListRequest(seriesId: seriesID),
-      decodingType: ListEnvelope<Translation>.self).data
+  public func availableTranslations(
+    for contentID: ContentID,
+    episode: EpisodeID?
+  ) async throws -> [ProviderTranslationOption] {
+    let translations: [Translation]
+    if let episodeID = episode?.integerValue {
+      // The picker must only offer the CURRENT episode's renditions: the series-wide list omits
+      // some episodes and mixes others' translations, so selecting one can start a wrong episode.
+      let detail = try await client.performRequest(
+        with: EpisodeDetailRequest(id: episodeID),
+        decodingType: Envelope<Episode>.self).data
+      translations = detail.translations ?? []
+    } else {
+      guard let seriesID = contentID.integerValue else { return [] }
+      translations = try await client.performRequest(
+        with: TranslationsListRequest(seriesId: seriesID),
+        decodingType: ListEnvelope<Translation>.self).data
+    }
     return translations
       .filter { $0.isActive == 1 }
       .compactMap { translation -> ProviderTranslationOption? in

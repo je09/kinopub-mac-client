@@ -195,10 +195,14 @@ actor PlaybackSourceRepository {
     return .remote(RemotePlaybackSource(url: url, recovery: source, subtitleURL: nil, audioLanguage: nil))
   }
 
-  /// The provider's selectable translations (empty for single-source providers).
-  func availableTranslations(for contentID: ContentID) async -> [ProviderTranslationOption] {
+  /// The provider's selectable translations for the current episode (empty for single-source
+  /// providers). Passing the episode keeps the picker on the playing rendition's episode.
+  func availableTranslations(
+    for contentID: ContentID,
+    episode: EpisodeID?
+  ) async -> [ProviderTranslationOption] {
     guard let playbackRepository else { return [] }
-    return (try? await playbackRepository.availableTranslations(for: contentID)) ?? []
+    return (try? await playbackRepository.availableTranslations(for: contentID, episode: episode)) ?? []
   }
 
   /// Fetches the provider's subtitle file and writes it to a local temp file. Called off the

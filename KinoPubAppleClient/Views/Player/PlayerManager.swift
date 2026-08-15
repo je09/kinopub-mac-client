@@ -371,8 +371,9 @@ final class PlayerManager: ObservableObject {
   /// subtitle menu options. The played default (adapter's preferred translation) is checked.
   private func loadTranslationOptions(source: ResolvedPlaybackSource) {
     let contentID = playItem.contentID
+    let episodeID = playItem.episodeID
     Task { [weak self] in
-      let options = await self?.sourceRepository.availableTranslations(for: contentID) ?? []
+      let options = await self?.sourceRepository.availableTranslations(for: contentID, episode: episodeID) ?? []
       guard let self else { return }
       self.translationOptions = options
       if self.selectedTranslationID == nil {
