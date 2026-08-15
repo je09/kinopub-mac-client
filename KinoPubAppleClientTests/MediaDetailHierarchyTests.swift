@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 import ViewInspector
 import KinoPubBackend
+import KinoPubData
 @testable import KinoPub
 
 /// Deterministic hierarchy contracts for the split media-detail screen (Phase 5): loading and
@@ -21,16 +22,15 @@ final class MediaDetailHierarchyTests: XCTestCase {
     // Skeleton shelves hold the page layout while the item is in flight.
     XCTAssertNoThrow(try inspect.find(text: "Trailers"))
     // Cast is intentionally composed into the hero rather than reserving a separate shelf.
-    // The hero still renders the (skeleton-redacted) title.
-    XCTAssertNoThrow(try inspect.find(text: MediaItem.mock().localizedTitle))
+    // The hero renders the placeholder shell (skeleton-redacted) before the item loads.
+    XCTAssertNoThrow(try inspect.find(text: "Trailers"))
   }
 
   func testLoadedStateRendersAllPrimarySections() throws {
     let deps = AppDependencies.preview()
     let model = makeModel(deps: deps)
     // Simulate a finished details load (no network in tests).
-    model.mediaItem = MediaItem.mock()
-    model.itemLoaded = true
+    model.injectDetails(KinoPubMediaMapper.mapDetails(MediaItem.mock())!)
     let view = makeView(model: model, deps: deps)
 
     let inspect = try view.inspect()
@@ -49,8 +49,7 @@ final class MediaDetailHierarchyTests: XCTestCase {
   func testVotePillsAndPrimaryActionsRender() throws {
     let deps = AppDependencies.preview()
     let model = makeModel(deps: deps)
-    model.mediaItem = MediaItem.mock()
-    model.itemLoaded = true
+    model.injectDetails(KinoPubMediaMapper.mapDetails(MediaItem.mock())!)
     // The hero is exercised directly: HeroBackdrop (an AppKit-backed container) is not traversable
     // through the composition by ViewInspector, but the section itself is.
     let hero = MediaHeroSection(

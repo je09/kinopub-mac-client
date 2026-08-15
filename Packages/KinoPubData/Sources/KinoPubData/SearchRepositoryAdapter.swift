@@ -90,6 +90,24 @@ public enum MediaSummaryMapper {
       isSkeleton: dto.skeleton ?? false
     )
   }
+
+  /// Domain-to-domain projection used by the detail page's recommendation shelves.
+  public static func map(details: MediaDetails) -> MediaSummary? {
+    MediaSummary(
+      id: details.contentID,
+      title: details.localizedTitle,
+      year: details.metadata.year ?? 0,
+      type: details.kind.rawTypeValue,
+      cast: details.metadata.cast ?? "",
+      director: details.metadata.director ?? "",
+      genres: details.metadata.genreFacets.compactMap { Genre(id: $0.id, title: $0.title) },
+      posters: PosterSet(
+        small: details.artwork.small?.absoluteString ?? "",
+        medium: details.artwork.medium?.absoluteString ?? "",
+        wide: details.artwork.wide?.absoluteString),
+      kinopoiskRating: details.metadata.kinopoiskRating,
+      imdbRating: details.metadata.imdbRating)
+  }
 }
 
 private extension CatalogQuery.ContentKind {

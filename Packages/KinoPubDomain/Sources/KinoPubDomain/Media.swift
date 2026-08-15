@@ -4,6 +4,17 @@ import Foundation
 
 /// Stable, validated image URLs for a media title. All values are absolute https URLs or nil;
 /// malformed wire URLs are rejected by the mapping layer, never by presentation.
+/// A provider-scoped filter facet (genre/country) with the identifier the provider uses.
+public struct MediaFacet: Equatable, Hashable, Sendable {
+  public let id: Int
+  public let title: String
+
+  public init(id: Int, title: String) {
+    self.id = id
+    self.title = title
+  }
+}
+
 public struct MediaArtwork: Equatable, Hashable, Sendable {
   public let small: URL?
   public let medium: URL?
@@ -29,7 +40,16 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
   public let director: String?
   public let genres: [String]
   public let countries: [String]
+  /// Provider-scoped facet identifiers for deep-linking into filtered catalogs.
+  public let genreFacets: [MediaFacet]
+  public let countryFacets: [MediaFacet]
   public let durationSeconds: TimeInterval?
+  /// Average episode/movie runtime in seconds (kino.pub reports average + total).
+  public let averageDurationSeconds: TimeInterval?
+  public let imdbVotes: Int?
+  public let kinopoiskVotes: Int?
+  /// Whether the series has concluded (drives the "Ongoing/Finished" status).
+  public let finished: Bool?
   /// Provider rating on its native scale (kino.pub: 0–10 derived from percentage).
   public let rating: Double?
   public let ratingVotes: Int?
@@ -51,7 +71,13 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
     director: String? = nil,
     genres: [String] = [],
     countries: [String] = [],
+    genreFacets: [MediaFacet] = [],
+    countryFacets: [MediaFacet] = [],
     durationSeconds: TimeInterval? = nil,
+    averageDurationSeconds: TimeInterval? = nil,
+    imdbVotes: Int? = nil,
+    kinopoiskVotes: Int? = nil,
+    finished: Bool? = nil,
     rating: Double? = nil,
     ratingVotes: Int? = nil,
     imdbRating: Double? = nil,
@@ -68,7 +94,13 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
     self.director = director
     self.genres = genres
     self.countries = countries
+    self.genreFacets = genreFacets
+    self.countryFacets = countryFacets
     self.durationSeconds = durationSeconds
+    self.averageDurationSeconds = averageDurationSeconds
+    self.imdbVotes = imdbVotes
+    self.kinopoiskVotes = kinopoiskVotes
+    self.finished = finished
     self.rating = rating
     self.ratingVotes = ratingVotes
     self.imdbRating = imdbRating
@@ -112,6 +144,8 @@ public struct MediaDetails: Equatable, Hashable, Sendable {
   public let videos: [MediaVideo]
   public let isInWatchlist: Bool?
   public let isSubscribed: Bool?
+  /// Library folder membership for this item (bookmark folders that contain it).
+  public let bookmarkFolderIDs: [BookmarkFolderID]
 
   public init(
     contentID: ContentID,
@@ -124,7 +158,8 @@ public struct MediaDetails: Equatable, Hashable, Sendable {
     seasons: [MediaSeason] = [],
     videos: [MediaVideo] = [],
     isInWatchlist: Bool? = nil,
-    isSubscribed: Bool? = nil
+    isSubscribed: Bool? = nil,
+    bookmarkFolderIDs: [BookmarkFolderID] = []
   ) {
     self.contentID = contentID
     self.kind = kind
@@ -137,6 +172,18 @@ public struct MediaDetails: Equatable, Hashable, Sendable {
     self.videos = videos
     self.isInWatchlist = isInWatchlist
     self.isSubscribed = isSubscribed
+    self.bookmarkFolderIDs = bookmarkFolderIDs
+  }
+
+  /// Empty shell for the pre-load state (skeleton hero), identified by the content id.
+  public static func placeholder(contentID: ContentID) -> MediaDetails {
+    MediaDetails(
+      contentID: contentID,
+      kind: .unknown,
+      localizedTitle: "",
+      originalTitle: "",
+      artwork: MediaArtwork(small: nil, medium: nil, large: nil, wide: nil),
+      metadata: MediaMetadata())
   }
 }
 
@@ -163,6 +210,8 @@ public struct MediaEpisode: Equatable, Hashable, Sendable {
   public let watched: Bool
   public let watching: MediaWatchProgress
   public let translations: [MediaTranslation]
+  /// Playable renditions (drives the player and downloads for this episode).
+  public let files: [PlaybackFile]
 
   public init(
     id: EpisodeID,
@@ -172,7 +221,8 @@ public struct MediaEpisode: Equatable, Hashable, Sendable {
     thumbnailURL: URL? = nil,
     watched: Bool = false,
     watching: MediaWatchProgress = MediaWatchProgress(position: 0, duration: 0),
-    translations: [MediaTranslation] = []
+    translations: [MediaTranslation] = [],
+    files: [PlaybackFile] = []
   ) {
     self.id = id
     self.number = number
@@ -182,6 +232,7 @@ public struct MediaEpisode: Equatable, Hashable, Sendable {
     self.watched = watched
     self.watching = watching
     self.translations = translations
+    self.files = files
   }
 }
 
@@ -220,6 +271,8 @@ public struct MediaVideo: Equatable, Hashable, Sendable {
   public let watched: Bool
   public let watching: MediaWatchProgress
   public let translations: [MediaTranslation]
+  /// Playable renditions (movie downloads/playback).
+  public let files: [PlaybackFile]
 
   public init(
     id: Int,
@@ -229,7 +282,8 @@ public struct MediaVideo: Equatable, Hashable, Sendable {
     durationSeconds: TimeInterval,
     watched: Bool = false,
     watching: MediaWatchProgress = MediaWatchProgress(position: 0, duration: 0),
-    translations: [MediaTranslation] = []
+    translations: [MediaTranslation] = [],
+    files: [PlaybackFile] = []
   ) {
     self.id = id
     self.number = number
@@ -239,6 +293,7 @@ public struct MediaVideo: Equatable, Hashable, Sendable {
     self.watched = watched
     self.watching = watching
     self.translations = translations
+    self.files = files
   }
 }
 

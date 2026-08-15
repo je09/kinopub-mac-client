@@ -22,7 +22,15 @@ public nonisolated enum KinoPubMediaMapper {
       director: dto.director.isEmpty ? nil : dto.director,
       genres: dto.genres.compactMap(\.title),
       countries: dto.countries.map(\.title),
+      genreFacets: dto.genres.compactMap { genre in
+        genre.title.map { MediaFacet(id: genre.id, title: $0) }
+      },
+      countryFacets: dto.countries.map { MediaFacet(id: $0.id, title: $0.title) },
       durationSeconds: dto.duration.total > 0 ? dto.duration.total : nil,
+      averageDurationSeconds: dto.duration.average > 0 ? dto.duration.average : nil,
+      imdbVotes: dto.imdbVotes,
+      kinopoiskVotes: dto.kinopoiskVotes,
+      finished: dto.finished,
       rating: dto.imdbRating ?? dto.kinopoiskRating,
       ratingVotes: dto.imdbVotes ?? dto.kinopoiskVotes,
       imdbRating: dto.imdbRating,
@@ -49,7 +57,8 @@ public nonisolated enum KinoPubMediaMapper {
           watched: episode.isWatched,
           watching: MediaWatchProgress(
             position: TimeInterval(episode.watching.time),
-            duration: TimeInterval(episode.duration)))
+            duration: TimeInterval(episode.duration)),
+          files: episode.files.map(PlayableItemMapping.mapFile))
       }
       return MediaSeason(
         id: season.id,
@@ -68,7 +77,8 @@ public nonisolated enum KinoPubMediaMapper {
         watched: video.isWatched,
         watching: MediaWatchProgress(
           position: TimeInterval(video.watching.time),
-          duration: TimeInterval(video.duration)))
+          duration: TimeInterval(video.duration)),
+        files: video.files.map(PlayableItemMapping.mapFile))
     }
 
     return MediaDetails(
@@ -82,7 +92,10 @@ public nonisolated enum KinoPubMediaMapper {
       seasons: seasons,
       videos: videos,
       isInWatchlist: dto.inWatchlist,
-      isSubscribed: dto.subscribed)
+      isSubscribed: dto.subscribed,
+      bookmarkFolderIDs: (dto.bookmarks ?? []).compactMap {
+        BookmarkFolderID(provider: .kinoPub, integerValue: $0.id)
+      })
   }
 
   private static func url(_ value: String) -> URL? {

@@ -14,7 +14,8 @@ final class MediaHeroDisplayTests: XCTestCase {
     let model = makeModel()
     let display = model.heroDisplay
 
-    XCTAssertEqual(display.localizedTitle, MediaItem.mock().localizedTitle)
+    // Before the item loads the hero renders the placeholder shell (empty, skeleton-redacted).
+    XCTAssertEqual(display.localizedTitle, "")
     XCTAssertFalse(display.isSeries)
     XCTAssertNil(display.qualityBadge)
     XCTAssertNil(display.kinopubRating)

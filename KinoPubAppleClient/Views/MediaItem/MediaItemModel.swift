@@ -7,7 +7,6 @@
 
 import Foundation
 import SwiftUI
-import KinoPubBackend
 import KinoPubData
 import KinoPubDomain
 import OSLog
@@ -33,8 +32,7 @@ class MediaItemModel: ObservableObject {
   public let linkProvider: NavigationLinkProvider
   public let mediaItemId: Int
 
-  @Published public var mediaItem: MediaItem = MediaItem.mock()
-  /// Provider-neutral projection of the loaded item; drives DTO-free section inputs once available.
+  /// Provider-neutral projection of the loaded item; drives every section input.
   @Published public private(set) var details: MediaDetails?
   @Published public var itemLoaded: Bool = false
   @Published public private(set) var episodeRatings: [EpisodeRatingKey: Double] = [:]
@@ -54,22 +52,23 @@ class MediaItemModel: ObservableObject {
   private let preferences: any UserPreferences
   public var primaryDirector: String? { directorNames.first }
   public var primaryActor: String? { castNames.first }
+
   /// Effective watched state for an episode (client optimistic override first, then server data).
-  public func isEpisodeWatched(_ episode: Episode, season: Int? = nil) -> Bool {
+  public func isEpisodeWatched(_ episode: MediaEpisode, season: Int) -> Bool {
     let locallyFinished = localProgressStore.entry(
       forId: mediaItemId,
-      season: season ?? episode.seasonNumber,
+      season: season,
       episode: episode.number)?.finished == true
     return libraryState.episodeWatched(
       episodeId: episode.id,
-      serverWatched: episode.isWatched || locallyFinished)
+      serverWatched: episode.watched || locallyFinished)
   }
 
   /// Effective watched state for a movie (client optimistic override first, then server data).
   public var isMovieWatched: Bool {
     libraryState.movieWatched(
-      itemId: mediaItemId,
-      serverWatched: mediaItem.videos?.first?.isWatched ?? false)
+      itemId: LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId),
+      serverWatched: details?.videos.first?.watched ?? false)
   }
 
   private let localProgressStore: LocalWatchProgressStore
@@ -104,9 +103,9 @@ class MediaItemModel: ObservableObject {
 
   /// For a series with no server-side continue point yet, the (season, episode) to resume based on
   /// the local store — so the play button reads "Continue" instantly after watching, pre-refetch.
-  public func localSeriesContinue() -> (season: Season, episode: Episode)? {
-    guard mediaItem.isSeries, let entry = localEntry,
-          let season = mediaItem.seasons?.first(where: { $0.number == entry.season }),
+  public func localSeriesContinue() -> (season: MediaSeason, episode: MediaEpisode)? {
+    guard let details, details.kind.isSeries, let entry = localEntry,
+          let season = details.seasons.first(where: { $0.number == entry.season }),
           let episode = season.episodes.first(where: { $0.number == entry.episode })
     else { return nil }
     return (season, episode)
@@ -115,38 +114,43 @@ class MediaItemModel: ObservableObject {
   /// Call when the detail screen reappears (returning from the player). Re-reads local progress for
   /// instant feedback and refetches authoritative server progress. No-op before the first load,
   /// which is handled by `fetchData()` in the view's `.task`.
+  func refreshOnReappear() {
+    guard itemLoaded else { return }
+    localProgressTick &+= 1
+    fetchData(includeSupplementary: false)
+  }
+
   // MARK: - Episodes shelf (domain render data)
 
   /// Season chips for the shelf picker. Empty for movies / series without seasons.
   func episodesDisplay() -> [MediaSeasonDisplay] {
-    guard mediaItem.isSeries, let seasons = mediaItem.seasons, !seasons.isEmpty else { return [] }
-    return seasons.map { MediaSeasonDisplay(number: $0.number, title: $0.fixedTitle) }
+    guard let details, details.kind.isSeries, !details.seasons.isEmpty else { return [] }
+    return details.seasons.map { MediaSeasonDisplay(number: $0.number, title: $0.title) }
   }
 
-  /// Episode cards for one season. The model builds the DTO play route, watched toggle, and download
+  /// Episode cards for one season. The model builds the play route, watched toggle, and download
   /// menu so the section stays provider-type-free.
   func episodeDisplays(in seasonNumber: Int) -> [MediaEpisodeDisplay] {
-    guard let season = mediaItem.seasons?.first(where: { $0.number == seasonNumber }) else { return [] }
+    guard let details, let season = details.seasons.first(where: { $0.number == seasonNumber }) else { return [] }
+    let queue = heroOrderedEpisodes.compactMap { entry in
+      PlayableItemMapping.map(episode: entry.episode, seasonNumber: entry.season.number, details: details)
+    }
     return season.episodes.map { episode in
-      let filled = filledEpisode(episode, in: season)
       let watched = isEpisodeWatched(episode, season: season.number)
       return MediaEpisodeDisplay(
-        id: LegacyMediaIdentity.episodeID(for: episode.id),
-        thumbnail: episode.thumbnail,
-        overline: "\("Episode".localized) \(episode.number)",
-        title: episode.fixedTitle,
-        duration: Double(episode.duration),
+        id: episode.id,
+        thumbnail: episode.thumbnailURL?.absoluteString ?? "",
+        overline: "\(("Episode".localized)) \(episode.number)",
+        title: episode.title,
+        duration: episode.durationSeconds,
         progress: episodeProgress(episode, in: season),
         imdbRating: episodeRatings[.init(season: season.number, episode: episode.number)],
         watched: watched,
-        downloadItemId: mediaItem.id,
+        downloadItemId: mediaItemId,
         downloadVideo: episode.number,
         downloadSeason: season.number,
-        playRoute: PlayableItemMapping.map(filled, in: mediaItem).map { playable in
-          linkProvider.episodePlayer(
-            for: playable,
-            queue: episodeQueue.compactMap { PlayableItemMapping.map($0, in: mediaItem) })
-        },
+        playRoute: PlayableItemMapping.map(episode: episode, seasonNumber: season.number, details: details)
+          .map { linkProvider.episodePlayer(for: $0, queue: queue) },
         toggleWatched: { [weak self] in
           self?.toggleEpisodeWatched(episode: episode, season: season.number)
         },
@@ -161,11 +165,11 @@ class MediaItemModel: ObservableObject {
   /// The most recently watched (or in-progress) episode across all seasons — drives the initial
   /// season selection and the resume auto-scroll.
   var resumeEpisode: (season: Int, episodeID: Int)? {
-    guard mediaItem.isSeries, let seasons = mediaItem.seasons else { return nil }
+    guard let details, details.kind.isSeries else { return nil }
     var best: (season: Int, episodeID: Int)?
-    for season in seasons {
-      for episode in season.episodes where episode.watched > 0 || episode.watching.time > 0 {
-        let candidate = (season.number, episode.id)
+    for season in details.seasons {
+      for episode in season.episodes where episode.watched || episode.watching.position > 0 {
+        let candidate = (season.number, episode.id.integerValue ?? 0)
         if let current = best {
           if (candidate.0, candidate.1) > (current.0, current.1) { best = candidate }
         } else {
@@ -177,36 +181,23 @@ class MediaItemModel: ObservableObject {
   }
 
   /// Key for the episode-ratings fetch task id (reruns when the visible setting or the imdb id change).
-  var episodeRatingsTaskKey: Int { mediaItem.imdb ?? 0 }
-
-  private func filledEpisode(_ episode: Episode, in season: Season) -> Episode {
-    episode.seasonNumber = season.number
-    episode.mediaId = season.mediaId ?? mediaItem.id
-    episode.mediaTitle = mediaItem.localizedTitle
-    return episode
+  var episodeRatingsTaskKey: Int {
+    Int(details?.metadata.externalIDs.imdb ?? "") ?? 0
   }
 
-  private var episodeQueue: [Episode] {
-    mediaItem.orderedEpisodes.map { filledEpisode($0.episode, in: $0.season) }
-  }
-
-  private func episodeProgress(_ episode: Episode, in season: Season) -> Double? {
+  private func episodeProgress(_ episode: MediaEpisode, in season: MediaSeason) -> Double? {
     if isEpisodeWatched(episode, season: season.number) { return 1.0 }
-    let serverProgress = episode.watching.time > 0 ? episode.watchProgress.fraction : nil
+    let serverProgress = episode.watching.position > 0 ? episode.watching.fraction : nil
     let localProgress = localProgressFraction(season: season.number, episode: episode.number)
     guard let best = [serverProgress, localProgress].compactMap({ $0 }).max() else { return nil }
     return min(max(best, 0.02), 1.0)
   }
 
-  func refreshOnReappear() {
-    guard itemLoaded else { return }
-    localProgressTick &+= 1
-    fetchData(includeSupplementary: false)
-  }
+  // MARK: - Cast / crew
 
   /// Actor names parsed from the comma-separated `cast` field (trimmed, non-empty).
   public var castNames: [String] {
-    mediaItem.cast
+    (details?.metadata.cast ?? "")
       .split(separator: ",")
       .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
       .filter { !$0.isEmpty }
@@ -214,27 +205,21 @@ class MediaItemModel: ObservableObject {
 
   /// Director names parsed from the comma-separated `director` field.
   public var directorNames: [String] {
-    mediaItem.director
+    (details?.metadata.director ?? "")
       .split(separator: ",")
       .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
       .filter { !$0.isEmpty }
   }
 
-  /// The content kind to use for facet filters opened from this item, so a
-  /// serial's genre opens serials and a movie's opens movies.
-  private var facetKind: MediaKind {
-    details?.kind ?? MediaKind(rawType: mediaItem.type)
-  }
+  // MARK: - Tappable metadata routes
 
   private func facetQuery(genres: [Int] = [], countries: [Int] = [], year: String? = nil) -> MediaQuery {
     MediaQuery(
-      kind: facetKind,
+      kind: details?.kind,
       genre: genres.first.map(String.init),
       country: countries.first.map(String.init),
       year: year)
   }
-
-  // MARK: - Tappable metadata routes
 
   /// Route to a catalog filtered by a single genre.
   func genreRoute(id: Int, title: String) -> (any Hashable)? {
@@ -246,7 +231,7 @@ class MediaItemModel: ObservableObject {
     linkProvider.filteredCatalog(query: facetQuery(countries: [id]), title: title)
   }
 
-  /// Route to a catalog filtered by a single year.
+  /// Route to a catalog filtered by a release year.
   func yearRoute(_ year: Int) -> (any Hashable)? {
     linkProvider.filteredCatalog(query: facetQuery(year: "\(year)"), title: "\(year)")
   }
@@ -293,8 +278,14 @@ class MediaItemModel: ObservableObject {
     self.preferredThreeDMode = preferences.threeDMode
   }
 
+  /// Test seam: injects the loaded details (the production path goes through `fetchData`).
+  func injectDetails(_ details: MediaDetails) {
+    self.details = details
+    itemLoaded = true
+  }
+
   func setEpisodeRatingsVisible(_ visible: Bool) {
-    guard visible, let imdbID = mediaItem.imdb else {
+    guard visible, let imdbID = details?.metadata.externalIDs.imdb.flatMap(Int.init) else {
       episodeRatings = [:]
       return
     }
@@ -305,18 +296,18 @@ class MediaItemModel: ObservableObject {
 
   func cacheLoadedItem() {
     guard itemLoaded else { return }
-    localProgressStore.cacheItem(mediaItem)
+    localProgressStore.register(LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId))
   }
 
   // MARK: - Hero display (DTO-free read path)
 
-  /// Pure display reads for the hero. Uses the Domain projection when loaded; falls back to the
-  /// mapper over the current DTO (skeleton/preview) so the section never sees provider DTOs.
+  /// Pure display reads for the hero; the placeholder shell carries the skeleton state before load.
   var heroDisplay: MediaHeroDisplay {
-    MediaHeroDisplay(details: details ?? MediaDisplayFallbacks.details(from: mediaItem))
+    MediaHeroDisplay(details: details ?? MediaDetails.placeholder(
+      contentID: LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId)))
   }
 
-  // MARK: - Hero play facet (transport DTOs stay inside the model)
+  // MARK: - Hero play facet
 
   /// Whether the hero play button should read "Continue" rather than "Play"/"Watch".
   var heroHasResume: Bool {
@@ -328,13 +319,18 @@ class MediaItemModel: ObservableObject {
 
   /// Route pushed by the hero play button: the episode player for series, the plain player otherwise.
   var heroPlayRoute: (any Hashable)? {
-    if heroDisplay.isSeries, let episode = heroSeriesPlayEpisode {
-      guard let playable = PlayableItemMapping.map(episode, in: mediaItem) else { return nil }
+    if heroDisplay.isSeries {
+      guard let details, let target = heroSeriesPlayEntry,
+            let playable = PlayableItemMapping.map(
+              episode: target.episode, seasonNumber: target.season.number, details: details)
+      else { return nil }
       return linkProvider.episodePlayer(
         for: playable,
-        queue: heroEpisodeQueue.compactMap { PlayableItemMapping.map($0, in: mediaItem) })
+        queue: heroOrderedEpisodes.compactMap {
+          PlayableItemMapping.map(episode: $0.episode, seasonNumber: $0.season.number, details: details)
+        })
     }
-    return PlayableItemMapping.map(mediaItem).map { linkProvider.player(for: $0) }
+    return details.flatMap(PlayableItemMapping.map).map { linkProvider.player(for: $0) }
   }
 
   /// Resume detail under "Continue": "S{n} · E{n} · {time}" for series, just time for movies.
@@ -343,7 +339,7 @@ class MediaItemModel: ObservableObject {
     if heroDisplay.isSeries, let target = heroContinueTarget {
       let base = "S\(target.season.number) · E\(target.episode.number)"
       let time = max(
-        target.episode.watching.time,
+        Int(target.episode.watching.position),
         localResumeSeconds(season: target.season.number, episode: target.episode.number))
       return time > 0 ? "\(base) · \(Self.heroResumeTime(time))" : base
     }
@@ -361,25 +357,35 @@ class MediaItemModel: ObservableObject {
   }
 
   /// The episode to start for a series: the continue target if any, else the first playable.
-  private var heroSeriesPlayEpisode: Episode? {
-    if let target = heroContinueTarget {
-      return filledEpisode(target.episode, in: target.season)
-    }
-    guard let season = mediaItem.seasons?.first,
+  private var heroSeriesPlayEntry: (season: MediaSeason, episode: MediaEpisode)? {
+    if let target = heroContinueTarget { return target }
+    guard let season = details?.seasons.first,
           let episode = season.episodes.first
     else { return nil }
-    return filledEpisode(episode, in: season)
+    return (season, episode)
   }
 
-  /// Every episode in playback order, with the parent metadata needed for watch sync.
-  private var heroEpisodeQueue: [Episode] {
-    mediaItem.orderedEpisodes.map { filledEpisode($0.episode, in: $0.season) }
+  /// Every episode in playback order.
+  private var heroOrderedEpisodes: [(season: MediaSeason, episode: MediaEpisode)] {
+    guard let details, details.kind.isSeries else { return [] }
+    return details.seasons.flatMap { season in
+      season.episodes.map { (season, $0) }
+    }
   }
 
   /// Continue target shared with the Home shelf; falls back to the local store so a just-watched
   /// episode resumes instantly, before the server refetch lands.
-  private var heroContinueTarget: (season: Season, episode: Episode)? {
-    mediaItem.continueEpisode() ?? localSeriesContinue()
+  private var heroContinueTarget: (season: MediaSeason, episode: MediaEpisode)? {
+    guard let details, details.kind.isSeries else { return localSeriesContinue() }
+    let ordered = heroOrderedEpisodes
+    guard let index = ordered.lastIndex(where: { $0.episode.watching.position > 0 || $0.episode.watched })
+    else { return localSeriesContinue() }
+    let entry = ordered[index]
+    if entry.episode.watched || entry.episode.watching.isFinished {
+      let next = index + 1
+      return next < ordered.count ? ordered[next] : nil
+    }
+    return entry
   }
 
   // MARK: - Description display (DTO-free section input)
@@ -388,9 +394,9 @@ class MediaItemModel: ObservableObject {
     usesSidebar: Bool,
     openSection: @escaping (MediaQuery) -> Void
   ) -> MediaDescriptionDisplay {
-    let genreFacets = mediaItem.genres.enumerated().compactMap {
-      (index: Int, genre) -> MediaDescriptionDisplay.Facet? in
-      let title = genre.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let genreFacets = (details?.metadata.genreFacets ?? []).enumerated().compactMap {
+      (index: Int, genre: MediaFacet) -> MediaDescriptionDisplay.Facet? in
+      let title = genre.title.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !title.isEmpty else { return nil }
       let action: (() -> Void)?
       if usesSidebar {
@@ -406,14 +412,14 @@ class MediaItemModel: ObservableObject {
         action: action)
     }
     return MediaDescriptionDisplay(
-      plot: mediaItem.plot,
+      plot: details?.metadata.plot ?? "",
       genres: genreFacets)
   }
 
   /// Route to the trailer player, or nil when the item has no trailer.
   func trailerRoute() -> (any Hashable)? {
-    guard let value = mediaItem.trailer?.url, !value.isEmpty,
-          let playable = PlayableItemMapping.map(mediaItem)
+    guard let details, details.trailerURL != nil,
+          let playable = PlayableItemMapping.map(details: details)
     else { return nil }
     return linkProvider.trailerPlayer(for: playable)
   }
@@ -451,11 +457,12 @@ class MediaItemModel: ObservableObject {
         action: action)
     }
 
-    let year = mediaItem.year > 0 ? mediaItem.year : nil
+    let metadata = details?.metadata
+    let year = (metadata?.year).flatMap { $0 > 0 ? $0 : nil }
     let yearFacet = year.flatMap {
       facet(id: $0, title: "\($0)", query: facetQuery(year: "\($0)"), route: yearRoute($0))
     }
-    let countryFacets = mediaItem.countries.enumerated().compactMap { index, country in
+    let countryFacets = (metadata?.countryFacets ?? []).enumerated().compactMap { index, country in
       facet(
         id: index,
         title: country.title,
@@ -466,8 +473,9 @@ class MediaItemModel: ObservableObject {
       facet(id: index, title: name, query: nil, route: directorRoute(name))
     }
 
+    let isSeries = details?.kind.isSeries ?? false
     let totalText: String?
-    if mediaItem.isSeries, let seasons = mediaItem.seasons, !seasons.isEmpty {
+    if isSeries, let seasons = details?.seasons, !seasons.isEmpty {
       let episodes = seasons.reduce(0) { $0 + $1.episodes.count }
       totalText = "\(seasons.count) \("seasons".localized), \(episodes) \("episodes".localized)"
     } else {
@@ -480,19 +488,19 @@ class MediaItemModel: ObservableObject {
       countries: countryFacets,
       directors: directorFacets,
       ratings: MediaMetadataDisplay.Ratings(
-        kinopubScore: mediaItem.ratingPercentage > 0 ? mediaItem.ratingPercentage / 10.0 : nil,
-        kinopubVotes: mediaItem.ratingVotes,
-        imdbScore: mediaItem.imdbRating,
-        imdbVotes: mediaItem.imdbVotes,
-        kinopoiskScore: mediaItem.kinopoiskRating,
-        kinopoiskVotes: mediaItem.kinopoiskVotes),
-      isSeries: mediaItem.isSeries,
-      status: mediaItem.isSeries ? (mediaItem.finished ? "Finished".localized : "Ongoing".localized) : nil,
+        kinopubScore: metadata?.kinopubRating,
+        kinopubVotes: metadata?.ratingVotes ?? 0,
+        imdbScore: metadata?.imdbRating,
+        imdbVotes: metadata?.imdbVotes,
+        kinopoiskScore: metadata?.kinopoiskRating,
+        kinopoiskVotes: metadata?.kinopoiskVotes),
+      isSeries: isSeries,
+      status: isSeries ? ((metadata?.finished ?? false) ? "Finished".localized : "Ongoing".localized) : nil,
       totalText: totalText,
       durationText: Self.metadataDurationText(
-        average: mediaItem.duration.average,
-        total: mediaItem.duration.total),
-      voice: mediaItem.voice?.trimmingCharacters(in: .whitespacesAndNewlines))
+        average: metadata?.averageDurationSeconds ?? 0,
+        total: metadata?.durationSeconds ?? 0),
+      voice: metadata?.voice?.trimmingCharacters(in: .whitespacesAndNewlines))
   }
 
   private static func metadataDurationText(average: Double, total: Double) -> String {
@@ -521,35 +529,34 @@ class MediaItemModel: ObservableObject {
   func fetchData(includeSupplementary: Bool = true) {
     Task {
       do {
-        mediaItem = try await itemsService.fetchDetails(for: "\(mediaItemId)").item
-        details = KinoPubMediaMapper.mapDetails(mediaItem)
-        let mediaId = mediaItem.id
-        mediaItem.seasons = mediaItem.seasons?.map({
-          $0.mediaId = mediaId; return $0
-        })
+        let item = try await itemsService.fetchDetails(for: "\(mediaItemId)").item
+        let contentID = LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId)
+        let details = KinoPubMediaMapper.mapDetails(item)
+          ?? MediaDetails.placeholder(contentID: contentID)
+        self.details = details
         itemLoaded = true
         seedVoteCounts()
         // Reconcile optimistic watched overrides against fresh server data: drop the ones the
         // server now confirms (keeps any still-in-flight toggle), so the server can drive again.
         await libraryState.reconcileWatched(
-          movieItemId: mediaId,
-          serverMovieWatched: mediaItem.isSeries ? nil : mediaItem.videos?.first?.isWatched ?? false,
-          episodes: mediaItem.orderedEpisodes.map { (id: $0.episode.id, watched: $0.episode.isWatched) })
+          movieItemId: details.contentID,
+          serverMovieWatched: details.kind.isSeries ? nil : details.videos.first?.watched ?? false,
+          episodes: details.seasons.flatMap(\.episodes).map { ($0.id, $0.watched) })
         // Seed the client library state once (bookmark folders + watchlist) so the UI reflects
         // membership instantly; optimistic toggles thereafter aren't clobbered by refetches.
         await libraryState.seedIfAbsent(
-          itemId: mediaId,
-          folderIds: mediaItem.bookmarks?.map { $0.id } ?? [],
-          inWatchlist: mediaItem.inWatchlist == true)
+          itemId: details.contentID,
+          folderIds: details.bookmarkFolderIDs,
+          inWatchlist: details.isInWatchlist == true)
         if includeSupplementary {
-          if let summary = MediaSummaryMapper.map(mediaItem) {
+          if let summary = MediaSummaryMapper.map(details: details) {
             recommendations.loadRelated(for: summary)
             recommendations.loadPeopleShelves(
               for: summary,
               director: directorNames.first,
               actor: castNames.first)
           }
-          extras.load(filmId: mediaItem.kinopoisk ?? 0)
+          extras.load(filmId: details.metadata.externalIDs.kinopoisk ?? 0)
         }
       } catch {
         errorHandler.setError(error)
@@ -557,20 +564,33 @@ class MediaItemModel: ObservableObject {
     }
   }
 
-  func startDownload(item: DownloadableMediaItem, file: FileInfo) {
+  // MARK: - Downloads
+
+  func startDownload(
+    files: [PlaybackFile],
+    name: String,
+    localizedTitle: String,
+    originalTitle: String,
+    imageUrl: String,
+    mediaID: Int,
+    video: Int?,
+    season: Int?,
+    isSeries: Bool,
+    file: PlaybackFile
+  ) {
     let meta = DownloadMeta.make(
-      id: item.mediaItem.id,
-      files: item.files.map(PlayableItemMapping.mapFile),
-      originalTitle: item.mediaItem.originalTitle,
-      localizedTitle: item.mediaItem.localizedTitle,
-      imageUrl: item.mediaItem.posters.small,
-      mediaID: item.watchingMetadata.id,
-      video: item.watchingMetadata.video,
-      season: item.watchingMetadata.season,
-      name: item.name,
-      isSeries: item.mediaItem.isSeries,
+      id: mediaID,
+      files: files,
+      originalTitle: originalTitle,
+      localizedTitle: localizedTitle,
+      imageUrl: imageUrl,
+      mediaID: mediaID,
+      video: video,
+      season: season,
+      name: name,
+      isSeries: isSeries,
       quality: file.quality)
-    guard let url = URL(string: file.url.http) else {
+    guard let url = URL(string: file.httpURL) else {
       toastMessage = .error("Couldn't start download".localized)
       return
     }
@@ -579,10 +599,10 @@ class MediaItemModel: ObservableObject {
   }
 
   /// Enqueues every episode of `season`. `quality` of nil downloads the best available per episode.
-  func downloadSeason(_ season: Season, quality: String?) {
+  func downloadSeason(_ season: MediaSeason, quality: String?) {
     let count = seasonDownloadManager.downloadSeason(
-      mediaId: mediaItem.id,
-      seriesTitle: mediaItem.localizedTitle,
+      mediaId: mediaItemId,
+      seriesTitle: details?.localizedTitle ?? "",
       season: season,
       quality: quality)
     toastMessage =
@@ -605,12 +625,12 @@ class MediaItemModel: ObservableObject {
     }
   }
 
-  func toggleEpisodeWatched(episode: Episode, season: Int) {
-    let newState = !isEpisodeWatched(episode)
+  func toggleEpisodeWatched(episode: MediaEpisode, season: Int) {
+    let newState = !isEpisodeWatched(episode, season: season)
     Task {
       do {
         try await libraryState.setEpisodeWatched(
-          itemId: mediaItemId,
+          itemId: LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId),
           episodeId: episode.id,
           video: episode.number,
           season: season,
@@ -625,7 +645,7 @@ class MediaItemModel: ObservableObject {
   }
 
   func toggleWatchlist() {
-    let current = libraryState.inWatchlist(itemId: mediaItemId) ?? (mediaItem.inWatchlist == true)
+    let current = libraryState.inWatchlist(itemId: mediaItemId) ?? (details?.isInWatchlist == true)
     let newState = !current
     Task {
       do {
@@ -665,9 +685,11 @@ class MediaItemModel: ObservableObject {
   /// Also restores the user's own remembered vote so their like/dislike stays visible on revisits.
   private func seedVoteCounts() {
     myVote = libraryState.userVote(itemId: mediaItemId).map { $0 ? .up : .down } ?? .none
-    let total = mediaItem.ratingVotes
+    let total = details?.metadata.ratingVotes ?? 0
     guard total > 0 else { likeCount = 0; dislikeCount = 0; return }
-    let positive = Int((Double(total) * mediaItem.ratingPercentage / 100.0).rounded())
+    // kinopubRating is the percentage (0-10) / 10, so percentage = kinopubRating * 10.
+    let percentage = (details?.metadata.kinopubRating ?? 0) * 10
+    let positive = Int((Double(total) * percentage / 100.0).rounded())
     likeCount = min(max(positive, 0), total)
     dislikeCount = total - likeCount
   }
@@ -724,11 +746,11 @@ class MediaItemModel: ObservableObject {
     }
   }
 
-  // MARK: - Download menu (transport DTOs stay inside the model)
+  // MARK: - Download menu
 
   /// Long-press download submenu for one episode.
   func episodeDownloadMenu(seasonNumber: Int, episodeNumber: Int) -> some View {
-    guard let season = mediaItem.seasons?.first(where: { $0.number == seasonNumber }),
+    guard let season = details?.seasons.first(where: { $0.number == seasonNumber }),
           let episode = season.episodes.first(where: { $0.number == episodeNumber })
     else { return AnyView(EmptyView()) }
     return AnyView(Self.episodeDownloadMenu(episode, in: season, model: self))
@@ -736,15 +758,15 @@ class MediaItemModel: ObservableObject {
 
   /// Long-press preview card for one episode.
   func episodePreviewContent(seasonNumber: Int, episodeNumber: Int, progress: Double?) -> some View {
-    guard let season = mediaItem.seasons?.first(where: { $0.number == seasonNumber }),
+    guard let season = details?.seasons.first(where: { $0.number == seasonNumber }),
           let episode = season.episodes.first(where: { $0.number == episodeNumber })
     else { return AnyView(EmptyView()) }
     return AnyView(
       EpisodeCard(
-        imageURL: episode.thumbnail,
+        imageURL: episode.thumbnailURL?.absoluteString ?? "",
         overline: "\(("Episode".localized)) \(episode.number)",
-        title: episode.fixedTitle,
-        footnote: Swift.Duration.seconds(max(episode.duration, 60)).formatted(
+        title: episode.title,
+        footnote: Swift.Duration.seconds(max(episode.durationSeconds, 60)).formatted(
           .units(allowed: [.minutes], width: .abbreviated)),
         progress: progress
       )
@@ -755,9 +777,9 @@ class MediaItemModel: ObservableObject {
   /// Hero download menu: per-season episode lists with per-quality choices for series, plain
   /// quality buttons for movies.
   func heroDownloadMenu() -> some View {
-    if mediaItem.isSeries, let seasons = mediaItem.seasons, !seasons.isEmpty {
+    if let details, details.kind.isSeries, !details.seasons.isEmpty {
       return AnyView(
-        ForEach(seasons, id: \.number) { season in
+        ForEach(details.seasons, id: \.number) { season in
           Menu("\(("Season".localized)) \(season.number)") {
             Self.seasonDownloadMenu(season, model: self)
             ForEach(season.episodes, id: \.id) { episode in
@@ -774,16 +796,19 @@ class MediaItemModel: ObservableObject {
         case .downloading:
           Label("Downloading…".localized, systemImage: "arrow.down.circle")
         case .none:
-          Self.qualityButtons(for: Self.movieDownloadable(model: self), model: self)
+          Self.qualityButtons(
+            for: Self.movieFiles(model: self),
+            model: self,
+            name: self.details?.localizedTitle ?? "")
         }
       })
   }
 
   private func downloadStatus(video: Int?, season: Int?) -> LibraryViewState.DownloadStatus {
-    libraryState.downloadStatus(itemId: mediaItem.id, video: video, season: season) ?? .none
+    libraryState.downloadStatus(itemId: mediaItemId, video: video, season: season)
   }
 
-  private static func episodeDownloadSubmenu(_ episode: Episode, in season: Season, model: MediaItemModel) -> some View {
+  private static func episodeDownloadSubmenu(_ episode: MediaEpisode, in season: MediaSeason, model: MediaItemModel) -> some View {
     let title = Self.episodeMenuTitle(episode, in: season)
     switch model.downloadStatus(video: episode.number, season: season.number) {
     case .downloaded:
@@ -792,18 +817,19 @@ class MediaItemModel: ObservableObject {
       return AnyView(Label(title, systemImage: "arrow.down.circle"))
     case .none:
       return AnyView(Menu(title) {
-        Self.qualityButtons(for: Self.episodeDownloadable(episode, in: season, model: model), model: model)
+        Self.qualityButtons(for: episode.files, model: model,
+                            name: "S\(season.number)E\(episode.number)", episode: episode, season: season)
       })
     }
   }
 
-  private static func episodeMenuTitle(_ episode: Episode, in season: Season) -> String {
+  private static func episodeMenuTitle(_ episode: MediaEpisode, in season: MediaSeason) -> String {
     let code = "S\(season.number)E\(episode.number)"
     let name = episode.title.trimmingCharacters(in: .whitespaces)
     return name.isEmpty ? code : "\(code) · \(name)"
   }
 
-  private static func seasonDownloadMenu(_ season: Season, model: MediaItemModel) -> some View {
+  private static func seasonDownloadMenu(_ season: MediaSeason, model: MediaItemModel) -> some View {
     let qualities = SeasonDownloadManager.availableQualities(in: season)
     return Menu {
       Button("Best quality".localized) {
@@ -819,31 +845,43 @@ class MediaItemModel: ObservableObject {
     }
   }
 
-  private static func movieDownloadable(model: MediaItemModel) -> DownloadableMediaItem {
-    DownloadableMediaItem(
-      name: model.mediaItem.title,
-      files: model.mediaItem.files,
-      mediaItem: model.mediaItem,
-      watchingMetadata: WatchingMetadata(id: model.mediaItem.id, video: nil, season: nil))
+  /// Movie renditions (videos' files) or an empty list before load.
+  private static func movieFiles(model: MediaItemModel) -> [PlaybackFile] {
+    model.details?.videos.first?.files ?? []
   }
 
-  private static func episodeDownloadable(_ episode: Episode, in season: Season, model: MediaItemModel) -> DownloadableMediaItem {
-    DownloadableMediaItem(
-      name: "S\(season.number)E\(episode.number)",
-      files: episode.files,
-      mediaItem: model.mediaItem,
-      watchingMetadata: WatchingMetadata(id: episode.id, video: episode.number, season: season.number))
+  /// One file per quality label (mirrors the transport `dedupedByQuality` behaviour).
+  private static func dedupedByQuality(_ files: [PlaybackFile]) -> [PlaybackFile] {
+    var seen = Set<String>()
+    return files.filter { seen.insert($0.quality).inserted }
   }
 
-  private static func qualityButtons(for item: DownloadableMediaItem, model: MediaItemModel) -> some View {
-    ForEach(item.files.dedupedByQuality) { file in
+  private static func qualityButtons(
+    for files: [PlaybackFile],
+    model: MediaItemModel,
+    name: String,
+    episode: MediaEpisode? = nil,
+    season: MediaSeason? = nil
+  ) -> some View {
+    ForEach(dedupedByQuality(files), id: \.qualityID) { file in
       Button(file.quality) {
-        model.startDownload(item: item, file: file)
+        model.startDownload(
+          files: files,
+          name: name,
+          localizedTitle: model.details?.localizedTitle ?? name,
+          originalTitle: episode?.title ?? model.details?.originalTitle ?? name,
+          imageUrl: episode?.thumbnailURL?.absoluteString
+            ?? model.details?.artwork.small?.absoluteString ?? "",
+          mediaID: model.mediaItemId,
+          video: episode?.number,
+          season: season?.number,
+          isSeries: episode != nil,
+          file: file)
       }
     }
   }
 
-  private static func episodeDownloadMenu(_ episode: Episode, in season: Season, model: MediaItemModel) -> some View {
+  private static func episodeDownloadMenu(_ episode: MediaEpisode, in season: MediaSeason, model: MediaItemModel) -> some View {
     switch model.downloadStatus(video: episode.number, season: season.number) {
     case .downloaded:
       return AnyView(Label("Downloaded".localized, systemImage: "checkmark.circle.fill"))
@@ -851,11 +889,11 @@ class MediaItemModel: ObservableObject {
       return AnyView(Label("Downloading…".localized, systemImage: "arrow.down.circle"))
     case .none:
       return AnyView(Menu {
-        Self.qualityButtons(for: Self.episodeDownloadable(episode, in: season, model: model), model: model)
+        Self.qualityButtons(for: episode.files, model: model,
+                            name: "S\(season.number)E\(episode.number)", episode: episode, season: season)
       } label: {
         Label("Download".localized, systemImage: "arrow.down.circle")
       })
     }
   }
-
 }

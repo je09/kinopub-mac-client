@@ -61,6 +61,20 @@ public enum MediaKind: Equatable, Hashable, Sendable {
     }
   }
 
+  /// Transport `type` string for this kind (reverse of `init(rawType:)`).
+  public var rawTypeValue: String {
+    switch self {
+    case .movie: return "movie"
+    case .serial: return "serial"
+    case .threeD: return "3D"
+    case .concert: return "concert"
+    case .documovie: return "documovie"
+    case .docuserial: return "docuserial"
+    case .tvshow: return "tvshow"
+    case .unknown: return "movie"
+    }
+  }
+
   /// The provider wire value that produced this kind (stable for filters).
   public var rawValue: String {
     switch self {

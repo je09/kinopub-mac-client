@@ -8,8 +8,8 @@
 //
 
 import Foundation
-import KinoPubBackend
 import KinoPubData
+import KinoPubDomain
 import KinoPubKit
 import OSLog
 import KinoPubLogging
@@ -59,13 +59,13 @@ final class SeasonDownloadManager: ObservableObject {
   }
   
   /// Distinct quality labels available across a season's episodes, best (highest resolution) first.
-  static func availableQualities(in season: Season) -> [String] {
+  static func availableQualities(in season: MediaSeason) -> [String] {
     var seen = Set<String>()
     var result: [(label: String, resolution: Int)] = []
     for episode in season.episodes {
       for file in episode.files where !seen.contains(file.quality) {
         seen.insert(file.quality)
-        result.append((file.quality, file.resolution))
+        result.append((file.quality, file.height))
       }
     }
     return result.sorted { $0.resolution > $1.resolution }.map { $0.label }
@@ -77,13 +77,13 @@ final class SeasonDownloadManager: ObservableObject {
   func downloadSeason(
     mediaId: Int,
     seriesTitle: String,
-    season: Season,
+    season: MediaSeason,
     quality: String?
   ) -> Int {
     var queued = Set<URL>()
     for episode in season.episodes {
       guard let file = pickFile(from: episode.files, quality: quality),
-            let url = URL(string: file.url.http)
+            let url = URL(string: file.httpURL)
       else { continue }
       if downloadManager.activeDownloads[url] != nil { continue }
       let meta = downloadMeta(mediaId: mediaId, season: season, episode: episode, quality: file.quality)
@@ -130,25 +130,26 @@ final class SeasonDownloadManager: ObservableObject {
   }
   
   /// Picks the file matching `quality`; otherwise the highest-resolution file available.
-  private func pickFile(from files: [FileInfo], quality: String?) -> FileInfo? {
+  private func pickFile(from files: [PlaybackFile], quality: String?) -> PlaybackFile? {
     if let quality, let exact = files.first(where: { $0.quality == quality }) { return exact }
-    return files.max(by: { $0.resolution < $1.resolution })
+    return files.max(by: { $0.height < $1.height })
   }
   
-  /// Mirrors `SeasonModel.downloadMeta` but also records quality + episode marker so the Downloads
-  /// list can show "S1E3 · 1080p".
-  private func downloadMeta(mediaId: Int, season: Season, episode: Episode, quality: String) -> DownloadMeta {
+  /// Builds the download record with quality + episode marker so the Downloads list can show
+  /// "S1E3 · 1080p".
+  private func downloadMeta(mediaId: Int, season: MediaSeason, episode: MediaEpisode, quality: String) -> DownloadMeta {
     let name = "S\(season.number)E\(episode.number)"
-    return DownloadMeta(
-      id: episode.id,
-      files: episode.files.map(PlayableItemMapping.mapFile),
+    return DownloadMeta.make(
+      id: episode.id.integerValue ?? 0,
+      files: episode.files,
       originalTitle: name,
-      localizedTitle: episode.fixedTitle,
-      imageUrl: episode.thumbnail,
+      localizedTitle: episode.title,
+      imageUrl: episode.thumbnailURL?.absoluteString ?? "",
       mediaID: mediaId,
       video: episode.number,
       season: season.number,
-      quality: quality,
-      episode: name)
+      name: name,
+      isSeries: true,
+      quality: quality)
   }
 }

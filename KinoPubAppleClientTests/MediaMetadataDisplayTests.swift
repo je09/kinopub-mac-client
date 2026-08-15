@@ -1,11 +1,16 @@
 import XCTest
 import KinoPubBackend
+import KinoPubData
 @testable import KinoPub
 
 @MainActor
 final class MediaMetadataDisplayTests: XCTestCase {
   private func makeModel() -> MediaItemModel {
-    AppDependencies.preview().featureFactories.media.makeMediaItemModel(id: MediaItem.mock().id)
+    let model = AppDependencies.preview().featureFactories.media.makeMediaItemModel(id: MediaItem.mock().id)
+    if let details = KinoPubMediaMapper.mapDetails(MediaItem.mock()) {
+      model.injectDetails(details)
+    }
+    return model
   }
 
   func testBuildsRatingsYearStatusAndVoice() {
@@ -40,7 +45,11 @@ final class MediaMetadataDisplayTests: XCTestCase {
 @MainActor
 final class MediaDescriptionDisplayTests: XCTestCase {
   private func makeModel() -> MediaItemModel {
-    AppDependencies.preview().featureFactories.media.makeMediaItemModel(id: MediaItem.mock().id)
+    let model = AppDependencies.preview().featureFactories.media.makeMediaItemModel(id: MediaItem.mock().id)
+    if let details = KinoPubMediaMapper.mapDetails(MediaItem.mock()) {
+      model.injectDetails(details)
+    }
+    return model
   }
 
   func testBuildsPlotAndGenreFacets() {

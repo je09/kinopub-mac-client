@@ -56,3 +56,42 @@ public enum PlayableItemMapping {
       hls4URL: file.url.hls4.isEmpty ? nil : file.url.hls4)
   }
 }
+
+/// Domain-based builders used by the detail model once it drops its transport facade.
+public extension PlayableItemMapping {
+  /// A movie (or whole-item playable) from the domain details.
+  static func map(details: MediaDetails) -> PlaybackItem? {
+    guard let transportID = details.videos.first?.id ?? details.contentID.integerValue else { return nil }
+    return PlaybackItem(
+      contentID: details.contentID,
+      transportID: transportID,
+      episodeID: nil,
+      episodeNumber: nil,
+      seasonNumber: nil,
+      title: details.localizedTitle,
+      subtitle: nil,
+      files: details.videos.first?.files ?? [],
+      trailerURL: details.trailerURL?.absoluteString,
+      isThreeDimensional: details.kind == .threeD)
+  }
+
+  /// A series episode from the domain details.
+  static func map(
+    episode: MediaEpisode,
+    seasonNumber: Int,
+    details: MediaDetails
+  ) -> PlaybackItem? {
+    guard let transportID = episode.id.integerValue else { return nil }
+    return PlaybackItem(
+      contentID: details.contentID,
+      transportID: transportID,
+      episodeID: episode.id,
+      episodeNumber: episode.number,
+      seasonNumber: seasonNumber,
+      title: details.localizedTitle,
+      subtitle: "S\(seasonNumber)E\(episode.number) · \(episode.title)",
+      files: episode.files,
+      trailerURL: details.trailerURL?.absoluteString,
+      isThreeDimensional: false)
+  }
+}
