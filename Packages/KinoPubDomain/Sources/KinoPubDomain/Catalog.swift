@@ -110,6 +110,23 @@ public protocol EpisodeRepository: Sendable {
   func episodes(for contentID: ContentID) async throws -> [MediaSeason]
 }
 
+/// A provider translation selectable in the player (rendition/audio/subtitle track).
+public struct ProviderTranslationOption: Equatable, Sendable, Identifiable {
+  public let id: TranslationID
+  /// e.g. "voiceRu", "subRu", "subEn", "raw".
+  public let type: String?
+  public let typeLang: String?
+
+  public init(id: TranslationID, type: String?, typeLang: String?) {
+    self.id = id
+    self.type = type
+    self.typeLang = typeLang
+  }
+
+  /// Whether this rendition carries a subtitle track (type prefix "sub").
+  public var isSubtitled: Bool { (type ?? "").hasPrefix("sub") }
+}
+
 public protocol PlaybackRepository: Sendable {
   /// Resolve a concrete playback URL for an episode/translation combination.
   func playbackSource(
@@ -121,8 +138,12 @@ public protocol PlaybackRepository: Sendable {
   /// Fetches an external subtitle asset (WebVTT) that requires the provider session; returns the
   /// raw file bytes. Default: nil result (no subtitles).
   func subtitleData(for url: URL) async throws -> Data?
+
+  /// The provider's selectable translations for an item. Default: none (single-source providers).
+  func availableTranslations(for contentID: ContentID) async throws -> [ProviderTranslationOption]
 }
 
 public extension PlaybackRepository {
   func subtitleData(for url: URL) async throws -> Data? { nil }
+  func availableTranslations(for contentID: ContentID) async throws -> [ProviderTranslationOption] { [] }
 }

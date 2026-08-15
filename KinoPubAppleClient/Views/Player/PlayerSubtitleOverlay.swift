@@ -24,3 +24,15 @@ struct PlayerSubtitleOverlay: View {
     }
   }
 }
+
+import KinoPubDomain
+
+/// Labels an Anime365 rendition for the subtitle menu (language-bound subtitle tracks).
+func subtitleTranslationTitle(_ option: ProviderTranslationOption) -> String {
+  switch option.type {
+  case "subRu": return "Русские субтитры"
+  case "subEn": return "English subtitles"
+  case "subOther": return "Субтитры (other)"
+  default: return "Subtitles".localized + (option.typeLang.map { " (\($0))" } ?? "")
+  }
+}

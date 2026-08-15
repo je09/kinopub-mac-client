@@ -106,6 +106,22 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
 
   // MARK: - PlaybackRepository
 
+  public func availableTranslations(for contentID: ContentID) async throws -> [ProviderTranslationOption] {
+    guard let seriesID = contentID.integerValue else { return [] }
+    let translations = try await client.performRequest(
+      with: TranslationsListRequest(seriesId: seriesID),
+      decodingType: ListEnvelope<Translation>.self).data
+    return translations
+      .filter { $0.isActive == 1 }
+      .compactMap { translation -> ProviderTranslationOption? in
+        guard let id = TranslationID(provider: .anime365, integerValue: translation.id) else { return nil }
+        return ProviderTranslationOption(
+          id: id,
+          type: translation.type,
+          typeLang: translation.typeLang)
+      }
+  }
+
   public func subtitleData(for url: URL) async throws -> Data? {
     // The VTT endpoint accepts the access token as a query param (verified live: it returns the
     // WebVTT payload; the site session cookie is not required for the /translations/vtt endpoint).

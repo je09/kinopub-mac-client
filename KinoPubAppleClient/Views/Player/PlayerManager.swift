@@ -39,6 +39,9 @@ final class PlayerManager: ObservableObject {
   /// Parsed external WebVTT cues (Anime365). Rendered by the player's own overlay.
   @Published private(set) var externalSubtitleCues: [SubtitleCue] = []
   @Published private(set) var externalSubtitlesEnabled = false
+  /// Provider translation options (Anime365 renditions); the subtitled ones drive the subtitle menu.
+  @Published private(set) var translationOptions: [ProviderTranslationOption] = []
+  @Published private(set) var selectedTranslationID: TranslationID?
 
   var player: AVPlayer { playerController.player }
   var playerTitle: String { playItem.title }
@@ -83,6 +86,7 @@ final class PlayerManager: ObservableObject {
   private let watchProgressSync: WatchProgressSync
   private let playerController: AVPlayerController
   private var currentSource: ResolvedPlaybackSource?
+  private var currentDescriptor: PlaybackSourceDescriptor?
   private var seekObservation: NSKeyValueObservation?
   private var subtitleRestoreTask: Task<Void, Never>?
   private var sourceTask: Task<Void, Never>?
@@ -351,6 +355,7 @@ final class PlayerManager: ObservableObject {
       }
       try Task.checkCancellation()
       currentSource = source
+      currentDescriptor = descriptor
       install(source: source)
       if autoplay { player.play() }
     } catch is CancellationError {
@@ -359,6 +364,43 @@ final class PlayerManager: ObservableObject {
       presentFailure(error.localizedDescription)
       await session.fail(error.localizedDescription)
       await publishCurrentState()
+    }
+  }
+
+  /// Loads the provider translation list once per item; the subtitled renditions become the
+  /// subtitle menu options. The played default (adapter's preferred translation) is checked.
+  private func loadTranslationOptions(source: ResolvedPlaybackSource) {
+    let contentID = playItem.contentID
+    Task { [weak self] in
+      let options = await self?.sourceRepository.availableTranslations(for: contentID) ?? []
+      guard let self else { return }
+      self.translationOptions = options
+      if self.selectedTranslationID == nil {
+        self.selectedTranslationID = Self.defaultTranslationID(in: options)
+      }
+    }
+  }
+
+  private static func defaultTranslationID(in options: [ProviderTranslationOption]) -> TranslationID? {
+    if let subRu = options.first(where: { $0.type == "subRu" }) { return subRu.id }
+    if let sub = options.first(where: { $0.isSubtitled }) { return sub.id }
+    return options.first?.id
+  }
+
+  /// Re-resolves the source with a chosen translation (new stream + its subtitles).
+  func selectTranslation(_ id: TranslationID) {
+    guard id != selectedTranslationID else { return }
+    selectedTranslationID = id
+    Task { [weak self] in
+      guard let self, let descriptor = self.currentDescriptor else { return }
+      do {
+        let source = try await self.sourceRepository.resolveInitialSource(
+          for: descriptor, mode: self.watchMode, translation: id)
+        self.install(source: source)
+        self.player.play()
+      } catch {
+        self.presentFailure(error.localizedDescription)
+      }
     }
   }
 
@@ -379,6 +421,7 @@ final class PlayerManager: ObservableObject {
 
   private func install(source: ResolvedPlaybackSource) {
     let subtitleURL = source.subtitleURL
+    loadTranslationOptions(source: source)
     subtitleTask?.cancel()
     subtitleTask = Task { [weak self] in
       guard let local = await self?.sourceRepository.materializeSubtitle(for: subtitleURL) else { return }

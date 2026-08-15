@@ -122,7 +122,8 @@ actor PlaybackSourceRepository {
 
   func resolveInitialSource(
     for descriptor: PlaybackSourceDescriptor,
-    mode: WatchMode
+    mode: WatchMode,
+    translation: TranslationID? = nil
   ) async throws -> ResolvedPlaybackSource {
     if mode == .trailer {
       guard let value = descriptor.trailerURL,
@@ -154,7 +155,7 @@ actor PlaybackSourceRepository {
       let source = try await playbackRepository.playbackSource(
         for: contentID,
         episode: descriptor.episodeID,
-        translation: nil)
+        translation: translation)
       // Subtitles are materialized off the critical path so a slow subtitle fetch never delays
       // playback start (see `materializeSubtitle`).
       return .remote(RemotePlaybackSource(
@@ -192,6 +193,12 @@ actor PlaybackSourceRepository {
 
     let url = try await remote.signedURL(file: path, type: source.rawValue)
     return .remote(RemotePlaybackSource(url: url, recovery: source, subtitleURL: nil, audioLanguage: nil))
+  }
+
+  /// The provider's selectable translations (empty for single-source providers).
+  func availableTranslations(for contentID: ContentID) async -> [ProviderTranslationOption] {
+    guard let playbackRepository else { return [] }
+    return (try? await playbackRepository.availableTranslations(for: contentID)) ?? []
   }
 
   /// Fetches the provider's subtitle file and writes it to a local temp file. Called off the

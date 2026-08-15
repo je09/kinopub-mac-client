@@ -256,7 +256,8 @@ struct PlayerView: View {
         .help("Audio".localized)
       }
 
-      if !playerManager.subtitleOptions.isEmpty || playerManager.externalSubtitleAvailable {
+      if !playerManager.subtitleOptions.isEmpty || playerManager.externalSubtitleAvailable
+        || playerManager.translationOptions.contains(where: \.isSubtitled) {
         Menu {
           Button {
             playerManager.selectSubtitle(nil)
@@ -277,6 +278,18 @@ struct PlayerView: View {
                 Label("Subtitles".localized, systemImage: "checkmark")
               } else {
                 Text("Subtitles".localized)
+              }
+            }
+          }
+          // Provider subtitled renditions (Anime365): one entry per translation language.
+          ForEach(playerManager.translationOptions.filter(\.isSubtitled)) { option in
+            Button {
+              playerManager.selectTranslation(option.id)
+            } label: {
+              if playerManager.selectedTranslationID == option.id {
+                Label(subtitleTranslationTitle(option), systemImage: "checkmark")
+              } else {
+                Text(subtitleTranslationTitle(option))
               }
             }
           }
