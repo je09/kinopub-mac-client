@@ -7,7 +7,7 @@
 
 import Foundation
 import SwiftUI
-import KinoPubBackend
+import KinoPubDomain
 
 struct SidebarNavigationDetail: View {
   @Environment(\.featureFactories) private var injectedFeatures
@@ -34,7 +34,7 @@ struct SidebarNavigationDetail: View {
     case .new:
       home
     case .category(let type):
-      mainCatalog(contentType: type, shortcut: .hot)
+      mainCatalog(kind: type.kind ?? .movie)
         .id("library-\(type.rawValue)")
     case .preset(let preset):
       FilteredCatalogView(
@@ -87,19 +87,18 @@ struct SidebarNavigationDetail: View {
       })
   }
   
-  /// The pending deep-link filter if it targets this content type.
-  private func categoryFilter(for type: MediaType) -> MediaItemsFilter? {
-    navigationState.pendingCategoryFilter?.contentType == type ? navigationState.pendingCategoryFilter : nil
+  /// The pending deep-link filter if it targets this content kind.
+  private func categoryFilter(for kind: MediaKind) -> MediaQuery? {
+    guard let pending = navigationState.pendingCategoryFilter, pending.contentType.kind == kind else { return nil }
+    return KinoPubFilterMapping.query(from: pending)
   }
   
-  func mainCatalog(contentType: MediaType, shortcut: MediaShortcut) -> some View {
+  func mainCatalog(kind: MediaKind) -> some View {
+    let contentType = KinoPubFilterMapping.mediaType(from: kind)
     let key = SidebarItem.category(contentType)
     return MainView(
       catalog: screenCache.model(for: key) {
-        features.browse.makeCatalog(
-          contentType: contentType,
-          shortcut: shortcut,
-          filter: categoryFilter(for: contentType))
+        features.browse.makeCatalog(kind: kind, filter: categoryFilter(for: kind))
       })
   }
   

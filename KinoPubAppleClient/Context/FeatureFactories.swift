@@ -109,6 +109,18 @@ struct BrowseFeatureFactory {
   }
 
   @MainActor
+  func makeCatalog(kind: MediaKind? = .movie, filter: MediaQuery? = nil) -> MediaCatalog {
+    MediaCatalog(
+      catalogRepository: catalogRepository,
+      searchRepository: searchRepository,
+      authState: authState,
+      errorHandler: errorHandler,
+      clock: clock,
+      kind: filter?.kind ?? kind,
+      filter: filter)
+  }
+
+  @MainActor
   func makeFilterModel(kind: MediaKind = .movie, initialFilter: MediaQuery? = nil) -> FilterModel {
     FilterModel(
       kind: kind,
