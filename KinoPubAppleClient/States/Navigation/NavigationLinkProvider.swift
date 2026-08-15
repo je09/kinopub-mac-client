@@ -16,8 +16,6 @@ protocol NavigationLinkProvider {
   func player(for item: any PlayableItem) -> any Hashable
   func episodePlayer(for episode: Episode, queue: [Episode]) -> any Hashable
   func trailerPlayer(for item: any PlayableItem) -> any Hashable
-  func seasons(for seasons: [Season]) -> any Hashable
-  func season(for season: Season) -> any Hashable
   /// A filtered catalog (genre/country/year/etc.) opened from a detail page.
   func filteredCatalog(filter: MediaItemsFilter, title: String) -> (any Hashable)?
   /// A person search (actor/director) opened from a detail page.
@@ -32,8 +30,6 @@ struct RouteLinkProvider: NavigationLinkProvider {
     Route.episodePlayer(episode, queue)
   }
   func trailerPlayer(for item: any PlayableItem) -> any Hashable { Route.trailerPlayer(item) }
-  func seasons(for seasons: [Season]) -> any Hashable { Route.seasons(seasons) }
-  func season(for season: Season) -> any Hashable { Route.season(season) }
   func filteredCatalog(filter: MediaItemsFilter, title: String) -> (any Hashable)? {
     Route.filteredCatalog(filter, title)
   }
@@ -66,10 +62,6 @@ struct RouteDestinationView: View {
     switch route {
     case .content(let id):
       providerMediaItem(id: id)
-    case .seasons(let seasons):
-      SeasonsView(model: SeasonsModel(seasons: seasons, linkProvider: RouteLinkProvider()))
-    case .season(let season):
-      SeasonView(model: features.media.makeSeasonModel(season))
     case .player(let item):
       player(item, mode: .media)
     case .episodePlayer(let episode, let queue):

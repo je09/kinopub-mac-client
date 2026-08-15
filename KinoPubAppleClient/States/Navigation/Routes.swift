@@ -19,8 +19,6 @@ import KinoPubDomain
 enum Route: Hashable {
   /// Provider-qualified detail route used by migrated features.
   case content(ContentID)
-  case seasons([Season])
-  case season(Season)
   case player(any PlayableItem)
   /// An episode player with its in-order queue, used for next/previous and autoplay.
   case episodePlayer(Episode, [Episode])
@@ -55,10 +53,6 @@ enum Route: Hashable {
     switch self {
     case .content(let id):
       hasher.combine(24); hasher.combine(id)
-    case .seasons(let seasons):
-      hasher.combine(2); hasher.combine(seasons)
-    case .season(let season):
-      hasher.combine(3); hasher.combine(season)
     case .player(let item):
       hasher.combine(4); hasher.combine(item.id)
     case .episodePlayer(let episode, _):

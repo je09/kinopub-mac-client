@@ -271,12 +271,6 @@ struct MediaFeatureFactory {
     CommentsStore(mediaID: mediaID, repository: commentsRepository)
   }
 
-  @MainActor func makeSeasonModel(_ season: Season) -> SeasonModel {
-    SeasonModel(
-      season: season,
-      linkProvider: RouteLinkProvider(),
-      downloadManager: downloadManager)
-  }
 
   @MainActor
   func makePlayerManager(

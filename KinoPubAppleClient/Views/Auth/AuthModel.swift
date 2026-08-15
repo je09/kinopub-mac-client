@@ -7,7 +7,6 @@
 
 import Foundation
 import SwiftUI
-import KinoPubBackend
 import KinoPubLogging
 import OSLog
 
@@ -24,7 +23,7 @@ final class AuthModel: ObservableObject {
   @Published var verificationURL: String = ""
   @Published private(set) var phase: DeviceAuthorizationCoordinator.State = .idle
 
-  private var tempVerificationResponse: VerificationResponse?
+  private var verificationURI: String = ""
 
   init(
     authService: AuthorizationService,
@@ -71,9 +70,7 @@ final class AuthModel: ObservableObject {
   }
 
   func openActivationURL() {
-    guard let urlString = tempVerificationResponse?.verificationUri,
-          let url = URL(string: urlString)
-    else { return }
+    guard let url = URL(string: verificationURI) else { return }
 
     Logger.app.debug("open activation url: \(url)")
     platform.openURL(url)
@@ -86,7 +83,7 @@ final class AuthModel: ObservableObject {
     case .codeReceived(let response):
       deviceCode = response.userCode
       verificationURL = response.verificationUri
-      tempVerificationResponse = response
+      verificationURI = response.verificationUri
       Logger.app.debug("receive device code: \(response.userCode)")
     case .authorized:
       await authState.activate()

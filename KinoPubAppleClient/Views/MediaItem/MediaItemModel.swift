@@ -547,7 +547,7 @@ class MediaItemModel: ObservableObject {
               director: directorNames.first,
               actor: castNames.first)
           }
-          extras.load(for: mediaItem)
+          extras.load(filmId: mediaItem.kinopoisk ?? 0)
         }
       } catch {
         errorHandler.setError(error)

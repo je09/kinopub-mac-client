@@ -48,10 +48,6 @@ final class ScreenHierarchyTests: XCTestCase {
     _ = features.profile.makeDevicesModel()
     _ = features.media.makeMediaItemModel(id: 1)
     _ = features.media.makeCommentsStore(mediaID: 1)
-    let seasonJSON = Data(
-      #"{"id":1,"title":"Fixture","number":1,"watching":{"status":0},"episodes":[]}"#.utf8)
-    let season = try JSONDecoder().decode(Season.self, from: seasonJSON)
-    _ = features.media.makeSeasonModel(season)
     _ = features.media.makePlayerManager(item: MediaItem.mock(), mode: .media)
 
     let remoteURL = try XCTUnwrap(URL(string: "https://production.invalid/poster.jpg"))
