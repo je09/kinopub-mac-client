@@ -47,35 +47,28 @@ public actor Anime365WatchingRepository: WatchingRepository {
     let wanted: Set<Anime365AnimelistStatus> = [.watching, .planned]
     var entries: [WatchingEntry] = []
     for (seriesID, row) in rows where wanted.contains(row.status) {
+      guard let entry = try? await Self.entry(seriesID: seriesID, row: row, client: client),
+            // Only series with genuinely unwatched episodes belong in "new episodes".
+            entry.newCount != nil
+      else { continue }
+      entries.append(entry)
+    }
+    return entries
+  }
+
+  /// The user's animelist series (watching + planned) that are airing — the "new episodes" feed
+  /// analog. Only the user's own titles appear, like the kino.pub subscribed feed.
+  public func newEpisodes() async throws -> [WatchingEntry] {
+    let rows = try await rows()
+    let wanted: Set<Anime365AnimelistStatus> = [.watching, .planned]
+    var entries: [WatchingEntry] = []
+    for (seriesID, row) in rows where wanted.contains(row.status) {
       guard let entry = try? await Self.entry(seriesID: seriesID, row: row, client: client) else {
         continue
       }
       entries.append(entry)
     }
     return entries
-  }
-
-  /// Airing series with recent episodes (the "new episodes" feed analog).
-  public func newEpisodes() async throws -> [WatchingEntry] {
-    let series = try await airing()
-    let rows = try? await rows()
-    return series.compactMap { item -> WatchingEntry? in
-      let row = rows?[item.id]
-      return WatchingEntry(
-        contentID: ContentID(provider: .anime365, integerValue: item.id)
-          ?? ContentID(uncheckedProvider: .anime365, rawValue: String(item.id)),
-        kind: Self.watchingKind(from: item.type),
-        localizedTitle: Anime365Mapper.title(of: item) ?? "",
-        originalTitle: Anime365Mapper.romajiTitle(of: item) ?? "",
-        posterURL: URL(string: item.posterUrlSmall ?? ""),
-        totalEpisodes: item.numberOfEpisodes,
-        watchedEpisodes: row?.watchedEpisodes,
-        newCount: row.map { row in
-          let watched = row.watchedEpisodes ?? 0
-          let total = item.numberOfEpisodes ?? 0
-          return total > watched ? total - watched : nil
-        } ?? nil)
-    }
   }
 
   public func movies() async throws -> [WatchingEntry] { [] }
@@ -104,6 +97,12 @@ public actor Anime365WatchingRepository: WatchingRepository {
       posterURL: URL(string: series.posterUrlSmall ?? ""),
       totalEpisodes: series.numberOfEpisodes,
       watchedEpisodes: row.watchedEpisodes,
-      newCount: nil)
+      newCount: Self.newCount(total: series.numberOfEpisodes, watched: row.watchedEpisodes))
+  }
+
+  /// Unwatched episodes for the user, when the animelist reports the watched count.
+  private static func newCount(total: Int?, watched: Int?) -> Int? {
+    guard let total, let watched, total > watched else { return nil }
+    return total - watched
   }
 }
