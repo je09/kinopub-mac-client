@@ -492,6 +492,17 @@ struct MediaDetailsRepositoryStub: MediaDetailsRepository {
   }
 }
 
+/// Empty catalog repository for SwiftUI previews.
+struct CatalogRepositoryStub: CatalogRepository {
+  func mediaSummaries(query: MediaQuery, forceRefresh: Bool) async throws -> CatalogPage<MediaSummary> {
+    CatalogPage(items: [], offset: query.offset, total: 0, hasMore: false)
+  }
+
+  func mediaDetails(contentID: ContentID) async throws -> MediaDetails {
+    throw MediaError.notFound(contentID)
+  }
+}
+
 /// Empty history repository for SwiftUI previews.
 struct HistoryRepositoryStub: HistoryRepository {
   func history(page: Int?) async throws -> HistoryPage {

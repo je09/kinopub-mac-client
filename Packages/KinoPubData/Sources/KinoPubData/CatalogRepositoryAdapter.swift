@@ -14,7 +14,7 @@ public struct CatalogRepositoryAdapter: CatalogRepository {
     self.client = client
   }
 
-  public func mediaSummaries(query: MediaQuery) async throws -> CatalogPage<MediaSummary> {
+  public func mediaSummaries(query: MediaQuery, forceRefresh: Bool) async throws -> CatalogPage<MediaSummary> {
     let page = query.offset > 0 ? (query.offset / Self.pageSize) + 1 : nil
     let request: any Endpoint
     if let text = query.query, !text.isEmpty {
@@ -40,7 +40,7 @@ public struct CatalogRepositoryAdapter: CatalogRepository {
     let response = try await client.performRequest(
       with: request,
       decodingType: PaginatedData<MediaItem>.self,
-      forceRefresh: false)
+      forceRefresh: forceRefresh)
     let items = Self.applyClientSideFacets(response.items, query: query)
     return CatalogPage(
       items: items.compactMap(MediaSummaryMapper.map),

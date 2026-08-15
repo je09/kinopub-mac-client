@@ -68,6 +68,7 @@ struct BrowseFeatureFactory {
   let epgService: EPGService
   let collectionsRepository: any CollectionsRepository
   let searchRepository: any SearchRepository
+  let catalogRepository: any CatalogRepository
   let recentsRepository: any RecentSearchRepository
   let localProgressStore: LocalWatchProgressStore
   let authState: AuthState
@@ -97,13 +98,13 @@ struct BrowseFeatureFactory {
     filter: MediaItemsFilter? = nil
   ) -> MediaCatalog {
     MediaCatalog(
-      itemsService: contentService,
+      catalogRepository: catalogRepository,
+      searchRepository: searchRepository,
       authState: authState,
       errorHandler: errorHandler,
       clock: clock,
-      contentType: contentType,
-      shortcut: shortcut,
-      filter: filter)
+      kind: (filter?.contentType ?? contentType).kind,
+      filter: filter.map(KinoPubFilterMapping.query(from:)))
   }
 
   @MainActor

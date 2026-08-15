@@ -12,7 +12,7 @@ final class CatalogRepositoryAdapterTests: XCTestCase {
       kind: .serial,
       genre: "7",
       year: "2024",
-      sort: "created-"))
+      sort: "created-"), forceRefresh: false)
 
     XCTAssertEqual(page.items.map(\.title), ["Item 1", "Item 2"])
     XCTAssertEqual(
@@ -28,7 +28,7 @@ final class CatalogRepositoryAdapterTests: XCTestCase {
     let client = ScriptedCatalogClient()
     let adapter = CatalogRepositoryAdapter(client: client)
 
-    let page = try await adapter.mediaSummaries(query: MediaQuery(query: "matrix"))
+    let page = try await adapter.mediaSummaries(query: MediaQuery(query: "matrix"), forceRefresh: false)
 
     XCTAssertEqual(page.items.map(\.title), ["Item 1", "Item 2"])
     XCTAssertTrue(client.paths.contains("/v1/items/search"))
@@ -38,7 +38,7 @@ final class CatalogRepositoryAdapterTests: XCTestCase {
     let client = ScriptedCatalogClient()
     let adapter = CatalogRepositoryAdapter(client: client)
 
-    let page = try await adapter.mediaSummaries(query: MediaQuery(offset: 50))
+    let page = try await adapter.mediaSummaries(query: MediaQuery(offset: 50), forceRefresh: false)
 
     XCTAssertEqual(page.offset, 50)
     XCTAssertEqual(client.lastFilterPage, 2)
@@ -57,7 +57,7 @@ final class CatalogRepositoryAdapterTests: XCTestCase {
     let page = try await adapter.mediaSummaries(query: MediaQuery(
       kind: .movie,
       qualityMin: 2160,
-      requiresAC3: true))
+      requiresAC3: true), forceRefresh: false)
 
     XCTAssertEqual(page.items.map(\.title), ["4K AC3"])
     // The transport drops the best-effort quality/conditions params (server ignores them).

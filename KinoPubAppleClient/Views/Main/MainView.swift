@@ -63,10 +63,12 @@ struct MainView: View {
         content: {
           FilterView(
             model: features.browse.makeFilterModel(
-              contentType: catalog.contentType,
-              initialFilter: catalog.activeFilter),
+              contentType: KinoPubFilterMapping.mediaType(from: catalog.kind),
+              initialFilter: catalog.activeFilter.map {
+                KinoPubFilterMapping.filter(from: $0, contentType: KinoPubFilterMapping.mediaType(from: catalog.kind))
+              }),
             onApply: { filter in
-              catalog.apply(filter: filter)
+              catalog.apply(filter: KinoPubFilterMapping.query(from: filter))
             },
             onClear: {
               catalog.clearFilter()
@@ -94,8 +96,8 @@ struct MainView: View {
           await catalog.refresh()
         },
         navigationLinkProvider: { item in
-          RouteLinkProvider().link(for: item)
-        }, statusOverlay: { MediaCardStatusBadge(item: $0) })
+          Route.content(item.id)
+        }, statusOverlay: { MediaCardStatusBadge(summary: $0) })
     }
   }
   
@@ -131,19 +133,16 @@ struct FilteredCatalogView: View {
   private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   @StateObject private var catalog: MediaCatalog
   private let title: String
-  private let linkProvider: NavigationLinkProvider
   private let genreID: Int?
   @State private var showFilterPicker: Bool = false
   
   init(
     catalog: @autoclosure @escaping () -> MediaCatalog,
     title: String,
-    linkProvider: NavigationLinkProvider,
     genreID: Int? = nil
   ) {
     _catalog = StateObject(wrappedValue: catalog())
     self.title = title
-    self.linkProvider = linkProvider
     self.genreID = genreID
   }
   
@@ -158,14 +157,13 @@ struct FilteredCatalogView: View {
       if genreID != nil {
         FilterChipBar(
           items: [
-            FilterChipItem(id: MediaType.movie.rawValue, title: "Movies".localized),
-            FilterChipItem(id: MediaType.serial.rawValue, title: "TV Shows".localized)
+            FilterChipItem(id: "movie", title: "Movies".localized),
+            FilterChipItem(id: "serial", title: "TV Shows".localized)
           ],
           selection: Binding(
-            get: { catalog.contentType.rawValue },
+            get: { catalog.kind == .serial ? "serial" : "movie" },
             set: { value in
-              guard let type = MediaType(rawValue: value) else { return }
-              catalog.select(contentType: type)
+              catalog.select(kind: MediaKind(rawType: value))
             }))
         .padding(.bottom, 4)
         .accessibilityIdentifier("genre.content-type")
@@ -181,8 +179,8 @@ struct FilteredCatalogView: View {
             await catalog.refresh()
           },
           navigationLinkProvider: { item in
-            linkProvider.link(for: item)
-          }, statusOverlay: { MediaCardStatusBadge(item: $0) })
+            Route.content(item.id)
+          }, statusOverlay: { MediaCardStatusBadge(summary: $0) })
       }
     }
     .searchable(text: $catalog.query, placement: .automatic)
@@ -205,10 +203,12 @@ struct FilteredCatalogView: View {
       // on Cartoons/Stand-up shows that genre selected instead of "Any".
       FilterView(
         model: features.browse.makeFilterModel(
-          contentType: catalog.contentType,
-          initialFilter: catalog.activeFilter),
+          contentType: KinoPubFilterMapping.mediaType(from: catalog.kind),
+          initialFilter: catalog.activeFilter.map {
+            KinoPubFilterMapping.filter(from: $0, contentType: KinoPubFilterMapping.mediaType(from: catalog.kind))
+          }),
         onApply: { filter in
-          catalog.apply(filter: filter)
+          catalog.apply(filter: KinoPubFilterMapping.query(from: filter))
         },
         onClear: {
           catalog.clearFilter()

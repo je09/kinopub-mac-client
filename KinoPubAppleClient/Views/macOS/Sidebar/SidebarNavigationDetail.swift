@@ -41,8 +41,7 @@ struct SidebarNavigationDetail: View {
         catalog: screenCache.model(for: .preset(preset)) {
           features.browse.makeCatalog(filter: preset.filter)
         },
-        title: preset.title.localized,
-        linkProvider: RouteLinkProvider()
+        title: preset.title.localized
       )
       .id("preset-\(preset.rawValue)")
     case .sport:

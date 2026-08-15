@@ -9,7 +9,6 @@
 //
 
 import SwiftUI
-import KinoPubBackend
 import KinoPubDomain
 import KinoPubUI
 
@@ -20,13 +19,6 @@ struct MediaCardStatusBadge: View {
   private let serverWatched: Bool
   /// Whether to show the "watched" check (hidden on Continue Watching, where it's redundant).
   var showsWatched: Bool
-
-  init(item: MediaItem, showsWatched: Bool = true) {
-    contentID = item.contentID
-    isSeries = item.isSeries
-    serverWatched = item.videos?.first?.isWatched ?? false
-    self.showsWatched = showsWatched
-  }
 
   init(summary: MediaSummary, showsWatched: Bool = true) {
     contentID = summary.id

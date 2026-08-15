@@ -79,19 +79,16 @@ struct RouteDestinationView: View {
     case .filteredCatalog(let filter, let title):
       FilteredCatalogView(
         catalog: features.browse.makeCatalog(filter: filter),
-        title: title,
-        linkProvider: RouteLinkProvider())
+        title: title)
     case .filteredCatalogQuery(let query, let title):
       FilteredCatalogView(
         catalog: features.browse.makeCatalog(filter: MediaItemsFilter(query: query)),
-        title: title,
-        linkProvider: RouteLinkProvider())
+        title: title)
     case .genreCatalog(let genreID, let title):
       FilteredCatalogView(
         catalog: features.browse.makeCatalog(
           filter: MediaItemsFilter(contentType: .movie, genres: [genreID], countries: [])),
         title: title,
-        linkProvider: RouteLinkProvider(),
         genreID: genreID)
     case .personSearch(let query, let field, let title):
       PersonSearchView(
@@ -111,8 +108,7 @@ struct RouteDestinationView: View {
     case .catalog(let filter, let title):
       FilteredCatalogView(
         catalog: features.browse.makeCatalog(filter: filter),
-        title: title,
-        linkProvider: RouteLinkProvider())
+        title: title)
     case .watching(let tab):
       WatchingView(model: features.browse.makeWatchingModel(tab: tab))
         .environment(\.sectionEmbedded, true)

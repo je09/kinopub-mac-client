@@ -6,60 +6,75 @@
 //
 
 import Foundation
-import KinoPubBackend
+import KinoPubDomain
 import OSLog
 import KinoPubLogging
 import Combine
 
 @MainActor
 class MediaCatalog: ObservableObject {
-  
+
   private let authState: AuthState
   private let errorHandler: ErrorHandler
-  private let itemsService: VideoContentService
   private let clock: AppClock
+  private let catalogRepository: any CatalogRepository
+  private let searchRepository: any SearchRepository
   private var bag = Set<AnyCancellable>()
   private var loadGeneration = 0
   private var pagesInFlight = Set<String>()
-  
-  @Published public var items: [MediaItem] = MediaItem.skeletonMock()
-  @Published public var pagination: Pagination?
-  @Published public var contentType: MediaType = .movie
-  @Published public var shortcut: MediaShortcut = .hot
+  private var didLoadInitial = false
+
+  @Published public var items: [MediaSummary] = MediaSummary.skeletonMock()
+  /// Whether more pages exist (drives the load-more anchor).
+  @Published public private(set) var hasMore = false
+  /// Section kind (movie/serial/…); nil for "all"-style presets.
+  @Published public var kind: MediaKind?
   /// Top-level sort control (moved out of the filter modal). Layers on top of any active filter.
   @Published public var sort: SortOption = .updated
   @Published public var query: String = ""
-  @Published public var activeFilter: MediaItemsFilter?
-  
+  /// Domain projection of the active filter; the modal's `MediaItemsFilter` is bridged at the sheet.
+  @Published public var activeFilter: MediaQuery?
+
   var title: String {
-    contentType.title
+    (kind?.catalogTitle ?? "Catalog").localized
   }
-  
+
   /// Number of active filter facets (drives the toolbar filter badge).
   var activeFilterCount: Int {
-    activeFilter?.activeCount ?? 0
+    guard let filter = activeFilter else { return 0 }
+    var count = 0
+    if filter.genre != nil { count += 1 }
+    if filter.country != nil { count += 1 }
+    if filter.year != nil { count += 1 }
+    if filter.period != nil { count += 1 }
+    if (filter.imdbMin ?? 0) > 0 { count += 1 }
+    if (filter.kinopoiskMin ?? 0) > 0 { count += 1 }
+    if filter.qualityMin != nil { count += 1 }
+    if filter.qualityMax != nil { count += 1 }
+    if filter.requiresAC3 == true { count += 1 }
+    return count
   }
-  
+
   /// Whether the sort differs from the section default (drives the sort dot).
   var isSortNonDefault: Bool {
     sort != .updated
   }
-  
+
   init(
-    itemsService: VideoContentService,
+    catalogRepository: any CatalogRepository,
+    searchRepository: any SearchRepository,
     authState: AuthState,
     errorHandler: ErrorHandler,
     clock: AppClock,
-    contentType: MediaType = .movie,
-    shortcut: MediaShortcut = .hot,
-    filter: MediaItemsFilter? = nil
+    kind: MediaKind? = .movie,
+    filter: MediaQuery? = nil
   ) {
-    self.itemsService = itemsService
+    self.catalogRepository = catalogRepository
+    self.searchRepository = searchRepository
     self.authState = authState
     self.errorHandler = errorHandler
     self.clock = clock
-    self.contentType = filter?.contentType ?? contentType
-    self.shortcut = shortcut
+    self.kind = filter?.kind ?? kind
     self.activeFilter = filter
     // Seed the top-level sort from the incoming filter (e.g. a Home shelf opened via "see all"), so the
     // expanded catalog keeps the shelf's order instead of resetting to the default — fetchItems()
@@ -69,14 +84,14 @@ class MediaCatalog: ObservableObject {
     }
     subscribe()
     // Load on creation, not via the view's `.task` (unreliable in a compact split view / nested stack).
-    // `initialFetch` is idempotent (guards on `pagination`).
+    // `initialFetch` is idempotent (guards on `didLoadInitial`).
     Task { await initialFetch() }
   }
-  
+
   func fetchItems() async {
     await fetchItems(fillBurst: 0, forceRefresh: false)
   }
-  
+
   /// `fillBurst` bounds how many extra pages we auto-pull in one call to backfill the grid after a
   /// client-side facet trims a page (see below). `forceRefresh` bypasses the response cache (used by
   /// pull-to-refresh and filter/sort changes so the user always gets fresh data).
@@ -85,39 +100,32 @@ class MediaCatalog: ObservableObject {
       subscribeForAuth()
       return
     }
-    
+
     let generation = loadGeneration
-    let page = pagination.map { $0.current + 1 }
-    let pageKey = "\(generation):\(page ?? 1)"
+    let offset = loadedItemCount
+    let pageKey = "\(generation):\(offset)"
     guard pagesInFlight.insert(pageKey).inserted else { return }
     defer { pagesInFlight.remove(pageKey) }
-    
+
     do {
       if !query.isEmpty {
-        let data = try await itemsService.search(query: query, contentType: nil, field: nil, page: page)
+        let data = try await searchRepository.search(
+          query: query, field: .title, page: pageNumber(for: offset))
         guard generation == loadGeneration else { return }
-        handleData(items: data.items, pagination: data.pagination)
+        handleData(items: data.items, hasMore: data.hasMore)
         return
       }
       // Sort is a top-level control now (was inside the filter modal): always go through the
-      // filter endpoint with the chosen sort, layered on top of any active facet filter.
-      var f =
-      activeFilter
-      ?? MediaItemsFilter(contentType: contentType, genres: [], countries: [], year: nil, age: nil, sort: nil)
-      f.sort = (sort == .updated) ? nil : sort.rawValue
-      let data = try await itemsService.filter(filter: f, page: page, forceRefresh: forceRefresh)
-      // Apply the facets the mobile API ignores (rating/HD/4K/AC3/period) on the results, so the
-      // in-app filter matches the website (see MediaItemsFilter.clientSideMatches).
-      let now = clock.now().timeIntervalSince1970
-      let incoming = f.hasClientSideFacets ? data.items.filter { f.clientSideMatches($0, now: now) } : data.items
+      // catalog endpoint with the chosen sort, layered on top of any active facet filter.
+      let domainQuery = buildQuery(offset: offset)
+      let data = try await catalogRepository.mediaSummaries(
+        query: domainQuery, forceRefresh: forceRefresh)
       guard generation == loadGeneration else { return }
-      handleData(items: incoming, pagination: data.pagination)
-      
-      // A page can shrink to a few matches once facets are applied; pull more pages (bounded) so the
-      // grid isn't left empty and load-more still has an anchor item to trigger the next fetch.
-      if f.hasClientSideFacets, fillBurst < 6, loadedItemCount < 20,
-         let p = pagination, p.current < p.total
-      {
+      handleData(items: data.items, hasMore: data.hasMore)
+
+      // A page can shrink to a few matches once the client-side facets are applied; pull more pages
+      // (bounded) so the grid isn't left empty and load-more still has an anchor item.
+      if activeQueryHasClientSideFacets, fillBurst < 6, loadedItemCount < 20, data.hasMore {
         await fetchItems(fillBurst: fillBurst + 1, forceRefresh: forceRefresh)
       }
     } catch {
@@ -126,66 +134,94 @@ class MediaCatalog: ObservableObject {
       errorHandler.setError(error)
     }
   }
-  
+
   private var loadedItemCount: Int {
-    items.filter { !($0.skeleton ?? false) }.count
+    items.filter { !$0.isSkeleton }.count
   }
-  
+
+  /// kino.pub pages are 1-based with a fixed page size; the domain offset is 0-based.
+  private func pageNumber(for offset: Int) -> Int? {
+    offset > 0 ? (offset / 50) + 1 : nil
+  }
+
+  /// Whether the active filter needs the client-side-only facet trimming (which can shrink a page).
+  private var activeQueryHasClientSideFacets: Bool {
+    guard let filter = activeFilter else { return false }
+    return (filter.imdbMin ?? 0) > 0
+      || (filter.kinopoiskMin ?? 0) > 0
+      || filter.qualityMin != nil
+      || filter.qualityMax != nil
+      || filter.requiresAC3 == true
+  }
+
+  /// The domain query for the current page: the active filter (or an empty one for the section
+  /// kind) with the top-level sort layered on top.
+  private func buildQuery(offset: Int) -> MediaQuery {
+    let base = activeFilter ?? MediaQuery(kind: kind)
+    return MediaQuery(
+      kind: base.kind,
+      genre: base.genre,
+      country: base.country,
+      year: base.year,
+      period: base.period,
+      sort: (sort == .updated) ? nil : sort.rawValue,
+      imdbMin: base.imdbMin,
+      kinopoiskMin: base.kinopoiskMin,
+      qualityMin: base.qualityMin,
+      qualityMax: base.qualityMax,
+      requiresAC3: base.requiresAC3,
+      offset: offset)
+  }
+
   /// Initial appearance load. Once the catalog already holds a page, this returns immediately,
   /// so returning from a pushed detail neither refetches (losing scroll) nor appends a page.
   @MainActor
   func initialFetch() async {
-    guard pagination == nil else { return }
+    guard !didLoadInitial else { return }
+    didLoadInitial = true
     await fetchItems()
   }
-  
-  private func handleData(items incoming: [MediaItem], pagination newPagination: Pagination?) {
-    if items.first(where: { $0.skeleton ?? false }) != nil {
+
+  private func handleData(items incoming: [MediaSummary], hasMore: Bool) {
+    if items.first(where: { $0.isSkeleton }) != nil {
       items = incoming
     } else {
       items.append(contentsOf: incoming)
     }
-    pagination = newPagination
+    self.hasMore = hasMore
   }
-  
-  func loadMoreContent(after item: MediaItem) {
-    guard let pagination = pagination else {
-      return
-    }
-    
-    if self.items.last == item, pagination.current < pagination.total {
-      Logger.app.debug("load more content after item: \(item.id)")
-      Task {
-        await fetchItems()
-      }
+
+  func loadMoreContent(after item: MediaSummary) {
+    guard hasMore, item == items.last, !item.isSkeleton else { return }
+    Task {
+      await fetchItems()
     }
   }
-  
+
   func refresh() async {
     loadGeneration &+= 1
     pagesInFlight.removeAll()
-    items = MediaItem.skeletonMock()
-    pagination = nil
+    items = MediaSummary.skeletonMock()
+    hasMore = false
     errorHandler.reset()
     Logger.app.debug("refetch items")
     await fetchItems(fillBurst: 0, forceRefresh: true)
   }
-  
+
   @MainActor
-  func apply(filter: MediaItemsFilter) {
-    let typeChanged = contentType != filter.contentType
+  func apply(filter: MediaQuery) {
+    let kindChanged = kind != filter.kind
     activeFilter = filter
-    contentType = filter.contentType
-    // A content-type change is already observed by `subscribe()`; otherwise trigger the reload here.
-    if !typeChanged { Task { await refresh() } }
+    kind = filter.kind
+    // A kind change is already observed by `subscribe()`; otherwise trigger the reload here.
+    if !kindChanged { Task { await refresh() } }
   }
-  
+
   @MainActor
-  func select(contentType: MediaType) {
-    guard self.contentType != contentType else { return }
-    let filter = (activeFilter
-      ?? MediaItemsFilter(contentType: contentType, genres: [], countries: []))
-      .replacingContentType(with: contentType)
+  func select(kind: MediaKind) {
+    guard self.kind != kind else { return }
+    let filter = (activeFilter ?? MediaQuery(kind: kind))
+      .replacingKind(with: kind)
     apply(filter: filter)
   }
 
@@ -195,15 +231,15 @@ class MediaCatalog: ObservableObject {
     activeFilter = nil
     Task { await refresh() }
   }
-  
+
   private func subscribe() {
-    $contentType
+    $kind
       .dropFirst()
       .removeDuplicates()
       .sink { [weak self] _ in
         Task { await self?.refresh() }
       }.store(in: &bag)
-    
+
     $sort
       .dropFirst()
       .removeDuplicates()
@@ -211,7 +247,7 @@ class MediaCatalog: ObservableObject {
         // Sort combines with the active filter (unlike the old shortcut, which cleared it).
         Task { await self?.refresh() }
       }.store(in: &bag)
-    
+
     $query
       .dropFirst()
       .removeDuplicates()
@@ -220,7 +256,7 @@ class MediaCatalog: ObservableObject {
         Task { await self?.refresh() }
       }.store(in: &bag)
   }
-  
+
   private func subscribeForAuth() {
     authState.$userState.filter({ $0 == .authorized })
       .first()
@@ -229,5 +265,22 @@ class MediaCatalog: ObservableObject {
         Task { await self?.refresh() }
       }.store(in: &bag)
   }
-  
+
 }
+
+extension MediaKind {
+  /// Section title for the catalog navigation bar (presentation-only, no transport types).
+  var catalogTitle: String {
+    switch self {
+    case .movie: return "Movie"
+    case .serial: return "Serial"
+    case .threeD: return "3D"
+    case .concert: return "Concert"
+    case .documovie: return "Documental"
+    case .docuserial: return "Documental Series"
+    case .tvshow: return "TV Show"
+    case .unknown: return "Catalog"
+    }
+  }
+}
+

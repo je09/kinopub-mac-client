@@ -74,10 +74,30 @@ public struct MediaQuery: Equatable, Sendable {
     self.limit = limit
     self.offset = offset
   }
+
+  /// Returns a copy whose section kind is replaced (keeps every other facet, mirroring the
+  /// catalog's movie/serial switch).
+  public func replacingKind(with newKind: MediaKind?) -> MediaQuery {
+    MediaQuery(
+      query: query,
+      kind: newKind,
+      genre: genre,
+      country: country,
+      year: year,
+      period: period,
+      sort: sort,
+      imdbMin: imdbMin,
+      kinopoiskMin: kinopoiskMin,
+      qualityMin: qualityMin,
+      qualityMax: qualityMax,
+      requiresAC3: requiresAC3,
+      limit: limit,
+      offset: offset)
+  }
 }
 
 public protocol CatalogRepository: Sendable {
-  func mediaSummaries(query: MediaQuery) async throws -> CatalogPage<MediaSummary>
+  func mediaSummaries(query: MediaQuery, forceRefresh: Bool) async throws -> CatalogPage<MediaSummary>
   func mediaDetails(contentID: ContentID) async throws -> MediaDetails
 }
 
