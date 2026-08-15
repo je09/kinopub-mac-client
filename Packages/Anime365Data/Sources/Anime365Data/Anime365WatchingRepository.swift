@@ -2,15 +2,15 @@ import Foundation
 import Anime365Backend
 import KinoPubDomain
 
-/// One franchise season (the Shikimori-derived watch order): the anime365 series id + its title.
+/// One franchise season (the Shikimori-derived watch order): the anime365 series id + its number.
 public struct Anime365WatchOrderEntry: Equatable, Sendable {
   public let seriesID: Int
-  public let title: String
+  public let seasonNumber: Int
   public let episodeCount: Int?
 
-  public init(seriesID: Int, title: String, episodeCount: Int?) {
+  public init(seriesID: Int, seasonNumber: Int, episodeCount: Int?) {
     self.seriesID = seriesID
-    self.title = title
+    self.seasonNumber = seasonNumber
     self.episodeCount = episodeCount
   }
 }
@@ -94,15 +94,66 @@ public actor Anime365WatchingRepository: WatchingRepository {
   public func watchOrder(seriesID: Int) async throws -> [Anime365WatchOrderEntry] {
     guard let malID = try await self.myAnimeListID(seriesID: seriesID) else { return [] }
     let chain = try await Self.franchiseChain(malID: malID)
-    var entries: [Anime365WatchOrderEntry] = []
+    // Collapse parts/specials into their season: the roman numeral (or "N сезон"/"Season N") in
+    // the romaji/ru title gives the season; entries without a marker are season 1. Keep the
+    // fullest series of each distinct season (the special before the real season has 1 episode),
+    // ordered by the season number so the franchise shows Сезон 1..N.
+    var bestBySeason: [Int: (seriesID: Int, episodes: Int)] = [:]
+    var baseBySeason: [Int: Int] = [:]   // the part/special-free series of each season
     for id in chain {
       guard let series = try? await self.series(malID: id) else { continue }
-      entries.append(Anime365WatchOrderEntry(
-        seriesID: series.id,
-        title: Anime365Mapper.title(of: series) ?? "",
-        episodeCount: series.numberOfEpisodes))
+      let season = Self.seasonNumber(of: series)
+      let episodes = series.numberOfEpisodes ?? 0
+      let isBase = !Self.isPartOrSpecial(series)
+      if isBase && baseBySeason[season] == nil {
+        baseBySeason[season] = series.id
+      }
+      if let existing = bestBySeason[season] {
+        if episodes > existing.episodes {
+          bestBySeason[season] = (series.id, episodes)
+        }
+      } else {
+        bestBySeason[season] = (series.id, episodes)
+      }
     }
-    return entries
+    return bestBySeason.keys.sorted().compactMap { season in
+      guard let best = bestBySeason[season] else { return nil }
+      // The base series of the season wins; the fullest fallback covers seasons without one.
+      let winnerID = baseBySeason[season] ?? best.seriesID
+      let episodes = winnerID == best.seriesID ? best.episodes : (bestBySeason[season]?.episodes ?? 0)
+      return Anime365WatchOrderEntry(
+        seriesID: winnerID,
+        seasonNumber: season,
+        episodeCount: episodes > 0 ? episodes : nil)
+    }
+  }
+
+  /// "Part 2" / "Special" continuations are not the season's base entry. Specials carry a
+  /// distinct type (`tv_special`/`special`); parts keep `tv` but name "Part N" in the title.
+  static func isPartOrSpecial(_ series: Series) -> Bool {
+    if let type = series.type, type != "tv" { return true }
+    let title = ((series.titles?["en"] ?? "") + " " + (series.titles?["romaji"] ?? "")).lowercased()
+    return title.contains("part ") || title.contains("part-") || title.contains(" special")
+  }
+
+  /// Season number from the romaji roman numeral / RU "N сезон" / "Season N"; no marker = 1.
+  static func seasonNumber(of series: Series) -> Int {
+    let romaji = series.titles?["romaji"] ?? series.titles?["en"] ?? ""
+    if let match = romaji.range(of: #"\b(IV|IX|V?I{1,3}|X)\b"#, options: .regularExpression) {
+      let map: [String: Int] = ["I": 1, "II": 2, "III": 3, "IV": 4, "V": 5,
+                                "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10]
+      if let number = map[romaji[match].uppercased()] { return number }
+    }
+    let ru = series.titles?["ru"] ?? ""
+    if let match = ru.range(of: #"(\d+)\s*сезон"#, options: .regularExpression),
+       let number = Int(ru[match].filter(\.isNumber)), number > 0 {
+      return number
+    }
+    if let match = romaji.range(of: #"(?i)season\s+(\d+)"#, options: .regularExpression),
+       let number = Int(romaji[match].filter(\.isNumber)), number > 0 {
+      return number
+    }
+    return 1
   }
 
   private func myAnimeListID(seriesID: Int) async throws -> Int? {

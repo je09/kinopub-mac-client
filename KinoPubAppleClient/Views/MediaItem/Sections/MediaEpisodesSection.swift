@@ -151,7 +151,7 @@ struct MediaEpisodesSection: View {
                 model.selectedFranchiseID = entry.seriesID == model.contentID.integerValue ? nil : entry.seriesID
               }
             } label: {
-              SeasonChip(title: entry.title, selected: selected)
+              SeasonChip(title: "\(("Season".localized)) \(entry.seasonNumber)", selected: selected)
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])

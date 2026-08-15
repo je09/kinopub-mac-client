@@ -177,9 +177,9 @@ class MediaItemModel: ObservableObject {
   /// series lists its own seasons. Empty for movies / series without seasons.
   func episodesDisplay() -> [MediaSeasonDisplay] {
     if franchiseSeasons.count > 1 {
-      // The picker id is the series id of each franchise entry.
+      // The picker id is the series id of each franchise entry; the label is the season number.
       return franchiseSeasons.map {
-        MediaSeasonDisplay(number: $0.seriesID, title: $0.title)
+        MediaSeasonDisplay(number: $0.seriesID, title: "\(("Season".localized)) \($0.seasonNumber)")
       }
     }
     guard let details, details.kind.isSeries, !details.seasons.isEmpty else { return [] }
