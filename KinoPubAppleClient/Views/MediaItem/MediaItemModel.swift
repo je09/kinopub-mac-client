@@ -361,7 +361,8 @@ class MediaItemModel: ObservableObject {
     resolvedIMDbID = imdbID
     extras.loadIMDbStills(imdbID: imdbID)
     await loadEpisodeThumbnails(imdbID: imdbID)
-    if let provider = trailerProvider {
+    if let provider = trailerProvider, imdbTrailerURL == nil {
+      // Only the provider's own trailer (or nothing) so far — the IMDb video is the fallback.
       if let url = await provider.trailerURL(imdbID: imdbID) {
         imdbTrailerURL = url
         if let thumb = await provider.trailerThumbnailURL(imdbID: imdbID) {
@@ -392,12 +393,10 @@ class MediaItemModel: ObservableObject {
   private func resolveTrailerFallback(for details: MediaDetails) async {
     guard details.trailerURL == nil else { return }
     // The provider's own trailer entry (Anime365 preview episode) plays through the episode
-    // pipeline; only fall back to IMDb when the provider has none.
-    if let trailerEpisodeID = details.trailerEpisodeID, let trailerResolver {
-      if let url = await trailerResolver(details.contentID, trailerEpisodeID) {
-        imdbTrailerURL = url
-        return
-      }
+    // pipeline; IMDb still enriches images/stills/cast/ratings regardless.
+    if let trailerEpisodeID = details.trailerEpisodeID, let trailerResolver,
+       let url = await trailerResolver(details.contentID, trailerEpisodeID) {
+      imdbTrailerURL = url
     }
     if let imdb = details.metadata.externalIDs.imdb {
       await resolveIMDbEnrichment(imdbID: imdb)
