@@ -150,9 +150,10 @@ class MediaItemModel: ObservableObject {
         toggleWatched: { [weak self] in
           self?.toggleEpisodeWatched(episode: episode, season: season.number)
         },
-        downloadMenu: { AnyView(MediaDownloadMenu(model: self).downloadMenu(for: episode, in: season)) },
-        preview: { AnyView(MediaDownloadMenu(model: self).episodePreview(
-          episode, in: season, progress: self.episodeProgress(episode, in: season))) }
+        downloadMenu: { AnyView(self.episodeDownloadMenu(seasonNumber: season.number, episodeNumber: episode.number)) },
+        preview: { AnyView(self.episodePreviewContent(
+          seasonNumber: season.number, episodeNumber: episode.number,
+          progress: self.episodeProgress(episode, in: season))) }
       )
     }
   }
@@ -717,6 +718,140 @@ class MediaItemModel: ObservableObject {
       } catch {
         errorHandler.setError(error)
       }
+    }
+  }
+
+  // MARK: - Download menu (transport DTOs stay inside the model)
+
+  /// Long-press download submenu for one episode.
+  func episodeDownloadMenu(seasonNumber: Int, episodeNumber: Int) -> some View {
+    guard let season = mediaItem.seasons?.first(where: { $0.number == seasonNumber }),
+          let episode = season.episodes.first(where: { $0.number == episodeNumber })
+    else { return AnyView(EmptyView()) }
+    return AnyView(Self.episodeDownloadMenu(episode, in: season, model: self))
+  }
+
+  /// Long-press preview card for one episode.
+  func episodePreviewContent(seasonNumber: Int, episodeNumber: Int, progress: Double?) -> some View {
+    guard let season = mediaItem.seasons?.first(where: { $0.number == seasonNumber }),
+          let episode = season.episodes.first(where: { $0.number == episodeNumber })
+    else { return AnyView(EmptyView()) }
+    return AnyView(
+      EpisodeCard(
+        imageURL: episode.thumbnail,
+        overline: "\(("Episode".localized)) \(episode.number)",
+        title: episode.fixedTitle,
+        footnote: Swift.Duration.seconds(max(episode.duration, 60)).formatted(
+          .units(allowed: [.minutes], width: .abbreviated)),
+        progress: progress
+      )
+      .padding(14)
+      .background(Color.KinoPub.background))
+  }
+
+  /// Hero download menu: per-season episode lists with per-quality choices for series, plain
+  /// quality buttons for movies.
+  func heroDownloadMenu() -> some View {
+    if mediaItem.isSeries, let seasons = mediaItem.seasons, !seasons.isEmpty {
+      return AnyView(
+        ForEach(seasons, id: \.number) { season in
+          Menu("\(("Season".localized)) \(season.number)") {
+            Self.seasonDownloadMenu(season, model: self)
+            ForEach(season.episodes, id: \.id) { episode in
+              Self.episodeDownloadSubmenu(episode, in: season, model: self)
+            }
+          }
+        })
+    }
+    return AnyView(
+      Group {
+        switch downloadStatus(video: nil, season: nil) {
+        case .downloaded:
+          Label("Downloaded".localized, systemImage: "checkmark.circle.fill")
+        case .downloading:
+          Label("Downloading…".localized, systemImage: "arrow.down.circle")
+        case .none:
+          Self.qualityButtons(for: Self.movieDownloadable(model: self), model: self)
+        }
+      })
+  }
+
+  private func downloadStatus(video: Int?, season: Int?) -> LibraryViewState.DownloadStatus {
+    libraryState.downloadStatus(itemId: mediaItem.id, video: video, season: season) ?? .none
+  }
+
+  private static func episodeDownloadSubmenu(_ episode: Episode, in season: Season, model: MediaItemModel) -> some View {
+    let title = Self.episodeMenuTitle(episode, in: season)
+    switch model.downloadStatus(video: episode.number, season: season.number) {
+    case .downloaded:
+      return AnyView(Label(title, systemImage: "checkmark.circle.fill"))
+    case .downloading:
+      return AnyView(Label(title, systemImage: "arrow.down.circle"))
+    case .none:
+      return AnyView(Menu(title) {
+        Self.qualityButtons(for: Self.episodeDownloadable(episode, in: season, model: model), model: model)
+      })
+    }
+  }
+
+  private static func episodeMenuTitle(_ episode: Episode, in season: Season) -> String {
+    let code = "S\(season.number)E\(episode.number)"
+    let name = episode.title.trimmingCharacters(in: .whitespaces)
+    return name.isEmpty ? code : "\(code) · \(name)"
+  }
+
+  private static func seasonDownloadMenu(_ season: Season, model: MediaItemModel) -> some View {
+    let qualities = SeasonDownloadManager.availableQualities(in: season)
+    return Menu {
+      Button("Best quality".localized) {
+        model.downloadSeason(season, quality: nil)
+      }
+      ForEach(qualities, id: \.self) { quality in
+        Button(quality) {
+          model.downloadSeason(season, quality: quality)
+        }
+      }
+    } label: {
+      Label("Download whole season".localized, systemImage: "square.and.arrow.down.on.square")
+    }
+  }
+
+  private static func movieDownloadable(model: MediaItemModel) -> DownloadableMediaItem {
+    DownloadableMediaItem(
+      name: model.mediaItem.title,
+      files: model.mediaItem.files,
+      mediaItem: model.mediaItem,
+      watchingMetadata: WatchingMetadata(id: model.mediaItem.id, video: nil, season: nil))
+  }
+
+  private static func episodeDownloadable(_ episode: Episode, in season: Season, model: MediaItemModel) -> DownloadableMediaItem {
+    DownloadableMediaItem(
+      name: "S\(season.number)E\(episode.number)",
+      files: episode.files,
+      mediaItem: model.mediaItem,
+      watchingMetadata: WatchingMetadata(id: episode.id, video: episode.number, season: season.number))
+  }
+
+  private static func qualityButtons(for item: DownloadableMediaItem, model: MediaItemModel) -> some View {
+    ForEach(item.files.dedupedByQuality) { file in
+      Button(file.quality) {
+        model.startDownload(item: item, file: file)
+      }
+    }
+  }
+
+  private static func episodeDownloadMenu(_ episode: Episode, in season: Season, model: MediaItemModel) -> some View {
+    switch model.downloadStatus(video: episode.number, season: season.number) {
+    case .downloaded:
+      return AnyView(Label("Downloaded".localized, systemImage: "checkmark.circle.fill"))
+    case .downloading:
+      return AnyView(Label("Downloading…".localized, systemImage: "arrow.down.circle"))
+    case .none:
+      return AnyView(Menu {
+        Self.qualityButtons(for: Self.episodeDownloadable(episode, in: season, model: model), model: model)
+      } label: {
+        Label("Download".localized, systemImage: "arrow.down.circle")
+      })
     }
   }
 

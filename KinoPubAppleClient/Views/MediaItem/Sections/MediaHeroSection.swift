@@ -313,7 +313,7 @@ struct MediaHeroSection: View {
 
   private var downloadButton: some View {
     Menu {
-      MediaDownloadMenu(model: model)
+      model.heroDownloadMenu()
     } label: {
       circleIcon(movieDownloadGlyph)
     }
