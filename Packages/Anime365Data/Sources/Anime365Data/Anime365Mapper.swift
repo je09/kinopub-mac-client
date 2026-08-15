@@ -85,7 +85,11 @@ public nonisolated enum Anime365Mapper {
   // MARK: - Video → PlaybackFile
 
   public static func playbackFiles(from video: Video) -> [PlaybackFile] {
-    (video.urlList ?? []).enumerated().compactMap { index, url in
+    // The urlList also carries torrent magnets; only http(s) URLs are streamable.
+    let urls = (video.urlList ?? []).filter {
+      $0.hasPrefix("http://") || $0.hasPrefix("https://")
+    }
+    return urls.enumerated().compactMap { index, url in
       PlaybackFile(
         quality: video.filename ?? "video-\(index)",
         qualityID: index,

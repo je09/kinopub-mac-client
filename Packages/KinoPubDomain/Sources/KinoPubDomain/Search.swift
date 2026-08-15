@@ -290,3 +290,20 @@ public protocol SearchRepository: Sendable {
   func filter(_ query: CatalogQuery, page: Int?) async throws -> Page<MediaSummary>
   func genres() async throws -> [Genre]
 }
+
+// MARK: - Recommendations
+
+/// Provider-neutral recommendation contract. Each provider decides its own related/people semantics
+/// (kino.pub uses genre + director/cast filters; Anime365 uses its own catalog and has no person
+/// search). Presentation never builds provider-specific filter queries for these shelves.
+public protocol RecommendationRepository: Sendable {
+  /// Titles similar to the given one (the provider decides how to match).
+  func related(to item: MediaSummary) async throws -> [MediaSummary]
+  /// More by the same director / with the same actor (may be empty when the provider has no
+  /// person search).
+  func moreLike(
+    item: MediaSummary,
+    director: String?,
+    actor: String?
+  ) async throws -> (director: [MediaSummary], actor: [MediaSummary])
+}

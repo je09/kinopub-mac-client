@@ -96,3 +96,25 @@ private extension MediaSummary {
     )!
   }
 }
+
+// MARK: - RecommendationRepository
+
+final class RecommendationRepositoryTests: XCTestCase {
+  private struct Stub: RecommendationRepository {
+    func related(to item: MediaSummary) async throws -> [MediaSummary] { [item] }
+    func moreLike(item: MediaSummary, director: String?, actor: String?) async throws
+      -> (director: [MediaSummary], actor: [MediaSummary]) { ([], []) }
+  }
+
+  func testContractIsProviderNeutral() async throws {
+    let repo = Stub()
+    let item = MediaSummary(
+      id: ContentID(uncheckedProvider: .anime365, rawValue: "1"),
+      title: "Nana", year: 2006, type: "anime", cast: "", director: "",
+      genres: [], posters: PosterSet(small: "", medium: ""))!
+    let related = try await repo.related(to: item)
+    XCTAssertEqual(related.count, 1)
+    let people = try await repo.moreLike(item: item, director: nil, actor: nil)
+    XCTAssertTrue(people.director.isEmpty)
+  }
+}

@@ -208,6 +208,7 @@ enum MediaDetailRoute {
 struct MediaFeatureFactory {
   let contentService: VideoContentService
   let searchRepository: any SearchRepository
+  let kinoSearchAdapter: any SearchRepository
   let mediaDetailsRepository: any MediaDetailsRepository
   /// Anime365 catalog (details + favorites); nil for previews without the provider.
   let anime365Catalog: Anime365CatalogAdapter?
@@ -215,6 +216,8 @@ struct MediaFeatureFactory {
   let anime365Animelist: Anime365AnimelistRepository?
   /// Anime365 playback resolver; nil for previews without the provider.
   let anime365Playback: Anime365PlaybackAdapter?
+  /// Anime365 recommendations; nil for previews without the provider.
+  let anime365Recommendations: Anime365RecommendationAdapter?
   /// IMDb trailer fallback for Anime365 (no own trailers); nil for previews without it.
   let imdbTrailerProvider: (any TrailerProviding)?
   let actionsService: UserActionsService
@@ -233,11 +236,16 @@ struct MediaFeatureFactory {
   let makeNotificationCenter: () -> NotificationCenter
   let errorHandler: ErrorHandler
 
+  /// kino.pub recommendation semantics (genre + director/cast filters).
+  private nonisolated var kinoRecommendationAdapter: KinoPubRecommendationAdapter {
+    KinoPubRecommendationAdapter(search: kinoSearchAdapter)
+  }
+
   @MainActor func makeMediaItemModel(id: Int) -> MediaItemModel {
     MediaItemModel(
       mediaItemId: id,
       detailsLoader: kinoDetailsLoader,
-      searchRepository: searchRepository,
+      recommendationsRepository: kinoRecommendationAdapter,
       downloadManager: downloadManager,
       linkProvider: RouteLinkProvider(),
       errorHandler: errorHandler,
@@ -275,7 +283,7 @@ struct MediaFeatureFactory {
         guard let catalog else { throw MediaError.invalidContent(contentID) }
         return try await catalog.mediaDetails(contentID: contentID)
       },
-      searchRepository: searchRepository,
+      recommendationsRepository: anime365Recommendations ?? kinoRecommendationAdapter,
       downloadManager: downloadManager,
       linkProvider: RouteLinkProvider(),
       errorHandler: errorHandler,

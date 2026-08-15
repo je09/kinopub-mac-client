@@ -29,7 +29,7 @@ class MediaItemModel: ObservableObject {
   private let watchStateSyncer: (@Sendable (ContentID, Bool) async -> Void)?
   /// Optional IMDb trailer fallback for providers without their own trailers (Anime365).
   private let trailerProvider: (any TrailerProviding)?
-  private let searchRepository: any SearchRepository
+  private let recommendationsRepository: any RecommendationRepository
   private let downloadManager: DownloadManager<DownloadMeta>
   private let errorHandler: ErrorHandler
   private let libraryState: LibraryViewState
@@ -257,7 +257,7 @@ class MediaItemModel: ObservableObject {
     detailsLoader: @escaping @Sendable (ContentID) async throws -> MediaDetails,
     watchStateSyncer: (@Sendable (ContentID, Bool) async -> Void)? = nil,
     trailerProvider: (any TrailerProviding)? = nil,
-    searchRepository: any SearchRepository,
+    recommendationsRepository: any RecommendationRepository,
     downloadManager: DownloadManager<DownloadMeta>,
     linkProvider: NavigationLinkProvider,
     errorHandler: ErrorHandler,
@@ -271,7 +271,7 @@ class MediaItemModel: ObservableObject {
     self.detailsLoader = detailsLoader
     self.watchStateSyncer = watchStateSyncer
     self.trailerProvider = trailerProvider
-    self.searchRepository = searchRepository
+    self.recommendationsRepository = recommendationsRepository
     self.mediaItemId = mediaItemId
     self.contentID = contentID ?? LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId)
     self.linkProvider = linkProvider
@@ -282,7 +282,7 @@ class MediaItemModel: ObservableObject {
     self.seasonDownloadManager = seasonDownloadManager
     self.episodeRatingsService = episodeRatingsService
     self.recommendations = MediaRecommendationsLoader(
-      searchRepository: searchRepository,
+      repository: recommendationsRepository,
       errorHandler: errorHandler)
     self.extras = MediaExtrasLoader(extrasService: extrasService)
     self.preferences = preferences

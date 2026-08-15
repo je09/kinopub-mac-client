@@ -24,7 +24,8 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
       throw MediaError.unavailable(contentID)
     }
     do {
-      let files = try await resolveFiles(episodeID: episodeID, translation: translation)
+      let files = try await resolveFiles(
+        episodeID: episodeID, contentID: contentID, translation: translation)
       guard let first = files.first, let url = URL(string: first.httpURL) else {
         throw MediaError.unavailable(contentID)
       }
@@ -40,18 +41,33 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
     }
   }
 
-  /// Resolves the rendition list, preferring the chosen translation's embed payload.
-  private func resolveFiles(episodeID: Int, translation: TranslationID?) async throws -> [PlaybackFile] {
-    if let translationID = translation?.integerValue {
-      let embed = try await client.performRequest(
-        with: TranslationEmbedRequest(id: translationID),
-        decodingType: Envelope<GenericData>.self).data
-      return Anime365PlaybackAdapter.files(from: embed)
+  /// Resolves the rendition list from a translation's embed payload. When no translation is
+  /// chosen, the first active translation for the series is used (a translation picker is a
+  /// player-level concern). `/videos/{id}` is not used for playback — its urlList carries
+  /// torrent magnets, not streams.
+  private func resolveFiles(
+    episodeID: Int,
+    contentID: ContentID,
+    translation: TranslationID?
+  ) async throws -> [PlaybackFile] {
+    let translationID: Int
+    if let chosen = translation?.integerValue {
+      translationID = chosen
+    } else if let seriesID = contentID.integerValue {
+      let translations = try await client.performRequest(
+        with: TranslationsListRequest(seriesId: seriesID),
+        decodingType: ListEnvelope<Translation>.self).data
+      guard let defaultID = translations.first(where: { $0.isActive == 1 })?.id else {
+        throw MediaError.unavailable(contentID)
+      }
+      translationID = defaultID
+    } else {
+      throw MediaError.unavailable(contentID)
     }
-    let video = try await client.performRequest(
-      with: VideoDetailRequest(id: episodeID),
-      decodingType: Envelope<Video>.self).data
-    return Anime365Mapper.playbackFiles(from: video)
+    let embed = try await client.performRequest(
+      with: TranslationEmbedRequest(id: translationID),
+      decodingType: Envelope<GenericData>.self).data
+    return Anime365PlaybackAdapter.files(from: embed)
   }
 
   // MARK: - Tolerant embed decoding

@@ -97,9 +97,10 @@ struct AppDependencies {
       credentialRefresher: credentialRefresher)
     let actionsService = UserActionsServiceImpl(apiClient: apiClient)
     let contentService = VideoContentServiceImpl(apiClient: apiClient)
+    let kinoSearchAdapter = SearchRepositoryAdapter(client: apiClient)
     let aggregatingSearchRepository = AggregatingSearchRepository(
       providers: [
-        SearchRepositoryAdapter(client: apiClient),
+        kinoSearchAdapter,
         Anime365SearchRepository(catalog: anime365Provider.catalog),
       ],
       ranking: providerPreferenceStore.ranking)
@@ -193,6 +194,7 @@ struct AppDependencies {
       watchingRepository: WatchingRepositoryAdapter(client: apiClient),
       homeFeedRepository: HomeFeedRepositoryAdapter(client: apiClient),
       searchRepository: aggregatingSearchRepository,
+      kinoSearchAdapter: kinoSearchAdapter,
       catalogRepository: CatalogRepositoryAdapter(client: apiClient),
       filterOptions: KinoPubFilterOptionsProvider(contentService: contentService),
       mediaDetailsRepository: MediaDetailsRepositoryAdapter(client: apiClient),
@@ -336,6 +338,7 @@ struct AppDependencies {
       watchingRepository: WatchingRepositoryStub(),
       homeFeedRepository: HomeFeedRepositoryStub(),
       searchRepository: SearchRepositoryStub(),
+      kinoSearchAdapter: SearchRepositoryStub(),
       catalogRepository: CatalogRepositoryStub(),
       filterOptions: KinoPubFilterOptionsProvider(contentService: contentService),
       mediaDetailsRepository: MediaDetailsRepositoryStub(),
@@ -421,6 +424,7 @@ struct AppDependencies {
     watchingRepository: any WatchingRepository,
     homeFeedRepository: any HomeFeedRepository,
     searchRepository: any SearchRepository,
+    kinoSearchAdapter: any SearchRepository,
     catalogRepository: any CatalogRepository,
     filterOptions: any FilterOptionsProviding,
     mediaDetailsRepository: any MediaDetailsRepository,
@@ -495,10 +499,13 @@ struct AppDependencies {
       media: MediaFeatureFactory(
         contentService: contentService,
         searchRepository: searchRepository,
+        kinoSearchAdapter: kinoSearchAdapter,
         mediaDetailsRepository: mediaDetailsRepository,
         anime365Catalog: anime365Provider.catalog,
         anime365Animelist: anime365Provider.animelist,
         anime365Playback: anime365Provider.playback,
+        anime365Recommendations: Anime365RecommendationAdapter(
+          catalog: anime365Provider.catalog),
         imdbTrailerProvider: IMDbTrailerProvider(
           session: URLSession(configuration: .default)),
         actionsService: actionsService,
