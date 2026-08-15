@@ -31,7 +31,15 @@ final class LibraryViewState: ObservableObject {
   @Published private(set) var bookmarkFolders: [Bookmark] = []
   private var bookmarkFoldersLoaded = false
   private var bookmarkFoldersLoading = false
-  private var bookmarkFoldersProviderID: ProviderID?
+  /// The provider whose folder list is cached (the bookmark-folder session is kino.pub-only today;
+  /// Anime365 bookmarks are local-first and will get their own session with the WorkKey layer).
+  var bookmarkFoldersProviderID: ProviderID?
+
+  /// Qualifies a numeric folder id with the cached session's provider. The session is kino.pub-only
+  /// today; when the local-first Anime365 session lands this becomes provider-agnostic.
+  func bookmarkFolderID(for folderId: Int) -> BookmarkFolderID? {
+    BookmarkFolderID(provider: bookmarkFoldersProviderID ?? .kinoPub, integerValue: folderId)
+  }
   @Published private var bookmarkFolderIdsByItem: [ContentID: [BookmarkFolderID]] = [:]
   private var snapshotRevision = 0
   @Published private var inWatchlistByItem: [ContentID: Bool] = [:]

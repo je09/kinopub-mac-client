@@ -282,8 +282,8 @@ struct MediaHeroSection: View {
   private var bookmarkMenu: some View {
     Menu {
       ForEach(libraryState.bookmarkFolders) { folder in
-        let folderID = BookmarkFolderID(provider: model.contentID.provider, integerValue: folder.id)
-        let isOn = folderID.map { libraryState.isBookmarked(itemId: model.contentID, folderId: $0) } ?? false
+        let isOn = libraryState.bookmarkFolderID(for: folder.id)
+          .map { libraryState.isBookmarked(itemId: model.contentID, folderId: $0) } ?? false
         Button {
           model.toggleBookmark(folderId: folder.id, folderTitle: folder.title)
         } label: {

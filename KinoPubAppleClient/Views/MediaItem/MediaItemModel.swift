@@ -609,13 +609,15 @@ class MediaItemModel: ObservableObject {
 
   func loadBookmarkFolders() {
     // Cached once per session in the library store; no refetch on every detail-screen appearance.
-    Task { await libraryState.loadBookmarkFoldersIfNeeded(providerID: contentID.provider) }
+    // The bookmark-folder session supports kino.pub today; Anime365 items reuse it until the
+    // local-first (WorkKey-keyed) folder session lands.
+    Task { await libraryState.loadBookmarkFoldersIfNeeded() }
   }
 
   func toggleBookmark(folderId: Int, folderTitle: String) {
     Task {
       do {
-        guard let qualifiedFolderID = BookmarkFolderID(provider: contentID.provider, integerValue: folderId) else { return }
+        guard let qualifiedFolderID = libraryState.bookmarkFolderID(for: folderId) else { return }
         let nowIn = try await libraryState.toggleBookmark(itemId: contentID, folderId: qualifiedFolderID)
         toastMessage =
         nowIn
@@ -686,8 +688,9 @@ class MediaItemModel: ObservableObject {
     guard !title.isEmpty else { return }
     Task {
       do {
-        let folderID = try await libraryState.createBookmarkFolder(title: title, providerID: contentID.provider)
-        try await libraryState.setBookmark(itemId: contentID, folderId: folderID, isOn: true)
+        let folderID = try await libraryState.createBookmarkFolder(title: title)
+        guard let qualifiedFolderID = libraryState.bookmarkFolderID(for: folderID) else { return }
+        try await libraryState.setBookmark(itemId: contentID, folderId: qualifiedFolderID, isOn: true)
         toastMessage = .success(String(format: "Saved to %@".localized, title))
       } catch {
         errorHandler.setError(error)
