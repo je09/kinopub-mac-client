@@ -61,13 +61,13 @@ actor IMDbSearchProvider: IMDbSearchProviding {
     if let year {
       // TV series within ±1 year of the reference year is the strongest signal.
       if let best = Self.tvSeriesWithin(year: year, in: candidates) {
-        return best.id
+        return Self.normalizedID(best.id)
       }
       if let best = Self.anyWithin(year: year, in: candidates) {
-        return best.id
+        return Self.normalizedID(best.id)
       }
     }
-    return candidates.first(where: { $0.kind == "TV series" })?.id
+    return Self.normalizedID(candidates.first(where: { $0.kind == "TV series" })?.id)
   }
 
   private nonisolated static func isUsable(_ item: ResultItem) -> Bool {
@@ -85,6 +85,13 @@ actor IMDbSearchProvider: IMDbSearchProviding {
   private nonisolated static func year(_ candidate: Int?, near reference: Int) -> Bool {
     guard let candidate else { return false }
     return abs(candidate - reference) <= 1
+  }
+
+  /// Suggestion ids come back as "tt123456"; consumers (the IMDb trailer provider) prepend "tt",
+  /// so strip the prefix once here.
+  private nonisolated static func normalizedID(_ id: String?) -> String? {
+    guard let id else { return nil }
+    return id.hasPrefix("tt") ? String(id.dropFirst(2)) : id
   }
 
   private nonisolated static func normalize(_ term: String) -> String {

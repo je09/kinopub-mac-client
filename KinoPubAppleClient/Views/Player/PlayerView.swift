@@ -250,17 +250,6 @@ struct PlayerView: View {
             }
           }
           Divider()
-          if playerManager.externalSubtitleAvailable {
-            Button {
-              playerManager.setExternalSubtitlesEnabled(true)
-            } label: {
-              if playerManager.externalSubtitlesEnabled {
-                Label("Subtitles".localized, systemImage: "checkmark")
-              } else {
-                Text("Subtitles".localized)
-              }
-            }
-          }
           // Provider subtitled renditions (Anime365): one entry per translation language.
           ForEach(playerManager.translationOptions.filter(\.isSubtitled)) { option in
             Button {
