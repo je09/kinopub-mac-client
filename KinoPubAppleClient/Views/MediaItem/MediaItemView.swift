@@ -10,8 +10,8 @@
 
 import Foundation
 import SwiftUI
+import KinoPubDomain
 import KinoPubUI
-import KinoPubBackend
 import KinoPubKit
 
 struct MediaItemView: View {
@@ -43,7 +43,6 @@ struct MediaItemView: View {
     _itemModel = StateObject(wrappedValue: model())
   }
   
-  private var mediaItem: MediaItem { itemModel.mediaItem }
   private var isSkeleton: Bool { !itemModel.itemLoaded }
 
   /// Deep-links a filtered catalog into the sidebar Library category (shared by facet sections).
@@ -67,12 +66,11 @@ struct MediaItemView: View {
 
   private var windowBackdropMedia: WindowHeroMedia? {
     guard !usesNativeBackgroundExtension, heroIsVisible else { return nil }
-    let poster = mediaItem.posters.wide ?? mediaItem.posters.big
-    let trailerURL = mediaItem.trailer?.url
-    let trailer = (!reduceMotion && !(trailerURL?.isEmpty ?? true)) ? trailerURL : nil
-    guard !poster.isEmpty || trailer != nil else { return nil }
+    let hero = itemModel.heroDisplay
+    let trailer = (!reduceMotion && hero.trailerURL != nil) ? hero.trailerURL : nil
+    guard !hero.posterURL.isEmpty || trailer != nil else { return nil }
     return WindowHeroMedia(
-      posterURL: poster,
+      posterURL: hero.posterURL,
       videoURL: trailer,
       revealVideo: trailer != nil,
       videoMuted: heroVideoMuted,
@@ -105,7 +103,7 @@ struct MediaItemView: View {
     .preference(key: WindowHeroMediaPreferenceKey.self, value: windowBackdropMedia)
     .sheet(isPresented: $showComments) {
       CommentsView(
-        store: features.media.makeCommentsStore(mediaID: mediaItem.id)
+        store: features.media.makeCommentsStore(mediaID: itemModel.mediaItemId)
       )
     }
     .sheet(
@@ -151,7 +149,7 @@ struct MediaItemView: View {
     .heroScreenChrome()
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
-        if heroIsVisible, mediaItem.trailer?.url?.isEmpty == false {
+        if heroIsVisible, itemModel.heroDisplay.trailerURL != nil {
           HeroMuteButton(isMuted: $heroVideoMuted)
         }
       }
@@ -259,7 +257,7 @@ struct MediaItemView_Previews: PreviewProvider {
     return NavigationStack {
       MediaItemView(
         model: dependencies.featureFactories.media.makeMediaItemModel(
-          id: MediaItem.mock().id))
+          id: 1))
     }
     .appPreviewEnvironment(dependencies)
   }
