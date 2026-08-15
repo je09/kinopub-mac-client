@@ -18,13 +18,18 @@ nonisolated struct PlaybackSourceDescriptor: Sendable {
 
 nonisolated enum ResolvedPlaybackSource: Equatable, Sendable {
   case local(URL)
-  case remote(URL, PlaybackRecoverySource)
+  case remote(URL, PlaybackRecoverySource, subtitleURL: URL? = nil)
   case trailer(URL)
 
   var url: URL {
     switch self {
-    case .local(let url), .remote(let url, _), .trailer(let url): return url
+    case .local(let url), .remote(let url, _, _), .trailer(let url): return url
     }
+  }
+
+  var subtitleURL: URL? {
+    if case .remote(_, _, let subtitleURL) = self { return subtitleURL }
+    return nil
   }
 
   var isRemoteMedia: Bool {
@@ -131,7 +136,7 @@ actor PlaybackSourceRepository {
         for: contentID,
         episode: descriptor.episodeID,
         translation: nil)
-      return .remote(source.url, .hls4)
+      return .remote(source.url, .hls4, subtitleURL: source.subtitleURL)
     }
 
     throw PlaybackSourceError.unavailable

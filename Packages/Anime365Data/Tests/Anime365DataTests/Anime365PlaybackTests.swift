@@ -71,6 +71,26 @@ final class Anime365PlaybackTests: XCTestCase {
     XCTAssertEqual(source.url.absoluteString, "https://cdn.test/flat.mp4")
   }
 
+  func testLiveEmbedStreamShapeMapsUrls() async throws {
+    let client = ScriptedPlaybackClient()
+    client.behavior = .embed(Data("""
+      {"data": {
+        "embedUrl": "https://smotret-anime.org/translations/embed/1",
+        "download": [{"height": 1080, "url": "https://smotret-anime.org/translations/mp4/1?download=1&height=1080"}],
+        "stream": [{"height": 1080, "urls": ["https://cdn.test/1080.mp4"]},
+                   {"height": 720, "urls": ["https://cdn.test/720.mp4"]}],
+        "subtitlesUrl": null
+      }}
+      """.utf8))
+    let adapter = Anime365PlaybackAdapter(client: client)
+
+    let source = try await adapter.playbackSource(
+      for: contentID, episode: episodeID, translation: translationID)
+
+    XCTAssertEqual(source.url.absoluteString, "https://cdn.test/1080.mp4")
+    XCTAssertTrue(source.isRemote)
+  }
+
   func testNoTranslationResolvesFirstActiveViaEmbed() async throws {
     let client = ScriptedPlaybackClient()
     client.behavior = .translations(

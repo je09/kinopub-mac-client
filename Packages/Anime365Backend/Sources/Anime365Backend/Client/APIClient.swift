@@ -18,6 +18,14 @@ public protocol HTTPClient: Sendable {
   /// Executes a request and returns the raw body (used by flows that exchange HTML forms, e.g. the
   /// site login). Status mapping and cookie handling are identical to JSON requests.
   func performRawRequest(with requestData: Endpoint) async throws -> Data
+
+  /// The session access token, when the client authenticates with one. Used to sign URLs that
+  /// AVFoundation fetches directly (e.g. subtitle files), which bypass the client itself.
+  func accessToken() async throws -> String?
+}
+
+public extension HTTPClient {
+  func accessToken() async throws -> String? { nil }
 }
 
 /// Cancellation-aware HTTP client for the Anime365 API.

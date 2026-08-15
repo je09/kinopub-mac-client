@@ -45,7 +45,7 @@ final class PlayerManager: ObservableObject {
   }
   var offersStreamQualitySelection: Bool {
     guard watchMode == .media, !is3D, currentSource?.isRemoteMedia == true else { return false }
-    if case .remote(_, .http) = currentSource { return false }
+    if case .remote(_, .http, _) = currentSource { return false }
     return true
   }
   var maximumStreamResolution: Int? {
@@ -355,7 +355,8 @@ final class PlayerManager: ObservableObject {
     _ = playerController.replaceCurrentItem(
       url: source.url,
       maximumResolution: watchMode == .media ? streamQuality.maxResolution : nil,
-      videoComposition: composition)
+      videoComposition: composition,
+      subtitleURL: source.subtitleURL)
   }
 
   private func handlePlaybackFailure(_ item: AVPlayerItem) {

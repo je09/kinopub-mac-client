@@ -24,12 +24,12 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
       throw MediaError.unavailable(contentID)
     }
     do {
-      let files = try await resolveFiles(
+      let resolved = try await resolveFiles(
         episodeID: episodeID, contentID: contentID, translation: translation)
-      guard let first = files.first, let url = URL(string: first.httpURL) else {
+      guard let first = resolved.files.first, let url = URL(string: first.httpURL) else {
         throw MediaError.unavailable(contentID)
       }
-      return PlaybackSource(url: url, isRemote: true)
+      return PlaybackSource(url: url, isRemote: true, subtitleURL: resolved.subtitleURL)
     } catch let error as MediaError {
       throw error
     } catch is CancellationError {
@@ -49,7 +49,7 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
     episodeID: Int,
     contentID: ContentID,
     translation: TranslationID?
-  ) async throws -> [PlaybackFile] {
+  ) async throws -> (files: [PlaybackFile], subtitleURL: URL?) {
     let translationID: Int
     if let chosen = translation?.integerValue {
       translationID = chosen
@@ -68,16 +68,40 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
     let embed = try await client.performRequest(
       with: TranslationEmbedRequest(id: translationID),
       decodingType: Envelope<GenericData>.self).data
-    return Anime365PlaybackAdapter.files(from: embed)
+    let subtitleURL = try await Anime365PlaybackAdapter.subtitleURL(from: embed, client: client)
+    return (Anime365PlaybackAdapter.files(from: embed), subtitleURL)
+  }
+
+  /// The embed carries a WebVTT subtitle endpoint (`subtitlesVttUrl`); AVFoundation fetches it
+  /// directly, so the access token must be embedded in the URL.
+  static func subtitleURL(
+    from payload: GenericData,
+    client: any HTTPClient
+  ) async throws -> URL? {
+    guard let value = payload.string(keyPath: "subtitlesVttUrl"),
+          let base = value.hasPrefix("http")
+            ? URL(string: value)
+            : URL(string: "https://smotret-anime.com")?.appendingPathComponent(value)
+    else { return nil }
+    guard var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
+      return base
+    }
+    if let token = try await client.accessToken(), !token.isEmpty {
+      components.queryItems = (components.queryItems ?? []) + [URLQueryItem(name: "access_token", value: token)]
+    }
+    return components.url
   }
 
   // MARK: - Tolerant embed decoding
 
   /// The embed payload is an opaque object; extract URL lists from the common shapes:
-  /// `{ video: { urlList: [...] } }`, `{ urlList: [...] }`, `{ videos: [{ urlList: [...] }] }`.
+  /// `{ video: { urlList: [...] } }`, `{ urlList: [...] }`, `{ videos: [{ urlList: [...] }] }`
+  /// (older/assumed), and the live shape `{ stream: [{ height, urls: [...] }], download: [{ height, url }] }`.
   static func files(from payload: GenericData) -> [PlaybackFile] {
-    let urlLists: [[String]] = payload.stringList(keyPaths: ["video.urlList", "urlList", "videos.urlList"])
+    let urlLists: [[String]] = payload.stringList(
+      keyPaths: ["video.urlList", "urlList", "videos.urlList", "stream.urls", "download.url"])
     let urls = urlLists.flatMap { $0 }
+    // The live `stream` list is quality-ordered (height); dedupe + keep the first URL per entry.
     return urls.enumerated().map { index, url in
       PlaybackFile(
         quality: "video-\(index)",
@@ -99,7 +123,20 @@ public struct GenericData: Decodable, Sendable {
     storage = try decoder.singleValueContainer().decode([String: JSONValue].self)
   }
 
-  /// Extracts string arrays along dotted key paths (e.g. "video.urlList").
+  /// Extracts a single string along a dotted key path (e.g. "subtitlesVttUrl").
+  func string(keyPath: String) -> String? {
+    let keys = keyPath.split(separator: ".")
+    guard let node = keys.first, let value = storage[String(node)] else { return nil }
+    let final = keys.dropFirst().reduce(value) { partial, key in
+      guard case .object(let dict) = partial else { return partial }
+      return dict[String(key)] ?? partial
+    }
+    guard case .string(let string) = final else { return nil }
+    return string
+  }
+
+  /// Extracts string arrays along dotted key paths (e.g. "video.urlList"). Supports two shapes:
+  /// a direct array of strings (`stream[].urls` → for each object, its `urls`), and a plain array.
   func stringList(keyPaths: [String]) -> [[String]] {
     keyPaths.compactMap { keyPath in
       let keys = keyPath.split(separator: ".")
@@ -109,10 +146,32 @@ public struct GenericData: Decodable, Sendable {
         guard case .object(let dict) = partial else { return partial }
         return dict[String(key)] ?? partial
       }
-      guard case .array(let items) = final else { return nil }
-      return items.compactMap { item in
-        guard case .string(let string) = item else { return nil }
-        return string
+      switch final {
+      case .array(let items):
+        // Plain `["a", "b"]`.
+        let strings = items.compactMap { item -> String? in
+          guard case .string(let string) = item else { return nil }
+          return string
+        }
+        if !strings.isEmpty || items.isEmpty { return strings }
+        // Array of objects: `[{ "urls": ["a"] }, ...]` (stream) or `[{ "url": "a" }, ...]` (download).
+        return items.compactMap { item -> String? in
+          guard case .object(let dict) = item else { return nil }
+          for value in dict.values {
+            if case .array(let urls) = value {
+              let urlStrings = urls.compactMap { url -> String? in
+                guard case .string(let string) = url else { return nil }
+                return string
+              }
+              if !urlStrings.isEmpty { return urlStrings.first }
+            } else if case .string(let string) = value {
+              return string
+            }
+          }
+          return nil
+        }
+      default:
+        return nil
       }
     }
   }

@@ -53,10 +53,19 @@ final class AVPlayerController {
   func replaceCurrentItem(
     url: URL,
     maximumResolution: CGSize?,
-    videoComposition: AVVideoComposition? = nil
+    videoComposition: AVVideoComposition? = nil,
+    subtitleURL: URL? = nil
   ) -> AVPlayerItem {
     removeItemObservers()
-    let item = AVPlayerItem(url: url)
+    let item: AVPlayerItem
+    if let subtitleURL {
+      // Attach the external WebVTT file as a text track so the existing legible-selection UI
+      // (subtitle menu + overlay) works unchanged.
+      item = Self.makeItemWithSubtitles(videoURL: url, subtitleURL: subtitleURL)
+      item.videoComposition = videoComposition
+    } else {
+      item = AVPlayerItem(url: url)
+    }
     item.preferredMaximumResolution = maximumResolution ?? .zero
     item.videoComposition = videoComposition
     player.replaceCurrentItem(with: item)
@@ -131,5 +140,26 @@ final class AVPlayerController {
       notificationCenter.removeObserver(playbackEndObserver)
       self.playbackEndObserver = nil
     }
+  }
+
+  /// Builds an AVComposition combining the video/audio with a WebVTT subtitle track, so external
+  /// subtitles surface through the standard legible media selection (the subtitle menu).
+  private static func makeItemWithSubtitles(videoURL: URL, subtitleURL: URL) -> AVPlayerItem {
+    let composition = AVMutableComposition()
+    let videoAsset = AVURLAsset(url: videoURL)
+    if let track = videoAsset.tracks(withMediaType: .video).first,
+       let target = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) {
+      try? target.insertTimeRange(track.timeRange, of: track, at: .zero)
+    }
+    if let track = videoAsset.tracks(withMediaType: .audio).first,
+       let target = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+      try? target.insertTimeRange(track.timeRange, of: track, at: .zero)
+    }
+    let subtitleAsset = AVURLAsset(url: subtitleURL)
+    if let track = subtitleAsset.tracks(withMediaType: .text).first,
+       let target = composition.addMutableTrack(withMediaType: .text, preferredTrackID: kCMPersistentTrackID_Invalid) {
+      try? target.insertTimeRange(track.timeRange, of: track, at: .zero)
+    }
+    return AVPlayerItem(asset: composition)
   }
 }

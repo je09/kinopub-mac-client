@@ -342,9 +342,12 @@ public struct MediaWatchProgress: Equatable, Hashable, Sendable {
 public struct PlaybackSource: Equatable, Sendable {
   public let url: URL
   public let isRemote: Bool
+  /// External subtitle file (WebVTT) to attach to the player item; nil when the provider has none.
+  public let subtitleURL: URL?
 
-  public init(url: URL, isRemote: Bool) {
+  public init(url: URL, isRemote: Bool, subtitleURL: URL? = nil) {
     self.url = url
     self.isRemote = isRemote
+    self.subtitleURL = subtitleURL
   }
 }
