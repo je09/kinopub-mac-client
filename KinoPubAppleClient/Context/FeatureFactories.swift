@@ -231,6 +231,7 @@ struct MediaFeatureFactory {
   let reviewsProvider: any ReviewsProviding
   let imagesProvider: any IMDbImagesProviding
   let episodesProvider: any IMDbEpisodesProviding
+  let creditsProvider: any IMDbCreditsProviding
   let imdbSearchProvider: any IMDbSearchProviding
   let episodeRatingsService: any EpisodeRatingsService
   let preferences: any UserPreferences
@@ -302,6 +303,7 @@ struct MediaFeatureFactory {
       reviewsProvider: reviewsProvider,
       imagesProvider: imagesProvider,
       episodesProvider: episodesProvider,
+      creditsProvider: creditsProvider,
       preferences: preferences)
   }
 

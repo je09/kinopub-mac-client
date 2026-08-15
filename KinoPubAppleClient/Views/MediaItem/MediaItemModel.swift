@@ -31,6 +31,7 @@ class MediaItemModel: ObservableObject {
   private let trailerProvider: (any TrailerProviding)?
   private let imdbSearchProvider: (any IMDbSearchProviding)?
   private let episodesProvider: any IMDbEpisodesProviding
+  private let creditsProvider: any IMDbCreditsProviding
   private let recommendationsRepository: any RecommendationRepository
   private let downloadManager: DownloadManager<DownloadMeta>
   private let errorHandler: ErrorHandler
@@ -49,6 +50,11 @@ class MediaItemModel: ObservableObject {
   @Published public private(set) var imdbTrailerURL: URL?
   /// IMDb id resolved by search (Anime365 has none natively); also the cross-provider WorkKey ref.
   @Published public private(set) var resolvedIMDbID: String?
+  /// The IMDb video thumbnail for the trailer card (fallback: the poster).
+  @Published public private(set) var imdbTrailerThumbnailURL: URL?
+  /// IMDb principal cast/director names (Anime365 carries none).
+  @Published private var imdbCastNames: [String] = []
+  @Published private var imdbDirectorNames: [String] = []
   /// IMDb episode stills keyed by episode number (Anime365 has no per-episode art).
   @Published private var episodeThumbnails: [Int: URL] = [:]
   @Published public var itemLoaded: Bool = false
@@ -215,12 +221,16 @@ class MediaItemModel: ObservableObject {
 
   /// Actor names parsed from the comma-separated `cast` field (trimmed, non-empty).
   public var castNames: [String] {
-    MediaMetadataDisplay.names(from: details?.metadata.cast)
+    imdbCastNames.isEmpty
+      ? MediaMetadataDisplay.names(from: details?.metadata.cast)
+      : imdbCastNames
   }
 
   /// Director names parsed from the comma-separated `director` field.
   public var directorNames: [String] {
-    MediaMetadataDisplay.names(from: details?.metadata.director)
+    imdbDirectorNames.isEmpty
+      ? MediaMetadataDisplay.names(from: details?.metadata.director)
+      : imdbDirectorNames
   }
 
   // MARK: - Tappable metadata routes
@@ -277,6 +287,7 @@ class MediaItemModel: ObservableObject {
     reviewsProvider: any ReviewsProviding = NoopReviewsProvider(),
     imagesProvider: any IMDbImagesProviding = NoopIMDbImagesProvider(),
     episodesProvider: any IMDbEpisodesProviding = NoopIMDbEpisodesProvider(),
+    creditsProvider: any IMDbCreditsProviding = NoopIMDbCreditsProvider(),
     preferences: any UserPreferences
   ) {
     self.detailsLoader = detailsLoader
@@ -284,6 +295,7 @@ class MediaItemModel: ObservableObject {
     self.trailerProvider = trailerProvider
     self.imdbSearchProvider = imdbSearchProvider
     self.episodesProvider = episodesProvider
+    self.creditsProvider = creditsProvider
     self.recommendationsRepository = recommendationsRepository
     self.mediaItemId = mediaItemId
     self.contentID = contentID ?? LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId)
@@ -312,7 +324,10 @@ class MediaItemModel: ObservableObject {
   }
 
   func setEpisodeRatingsVisible(_ visible: Bool) {
-    guard visible, let imdbID = details?.metadata.externalIDs.imdb.flatMap(Int.init) else {
+    guard visible,
+          let rawID = resolvedIMDbID ?? details?.metadata.externalIDs.imdb,
+          let imdbID = Int(rawID)
+    else {
       episodeRatings = [:]
       return
     }
@@ -334,6 +349,30 @@ class MediaItemModel: ObservableObject {
     return MediaHeroDisplay(details: base.withTrailer(effectiveTrailerURL))
   }
 
+  /// Resolves everything IMDb-backed for an Anime365 title once its id is known: the trailer
+  /// video + thumbnail, the photo shelf, episode stills, principal cast/director and episode
+  /// ratings. All best-effort; runs before the screen publishes (see `fetchData`).
+  private func resolveIMDbEnrichment(imdbID: String) async {
+    resolvedIMDbID = imdbID
+    extras.loadIMDbStills(imdbID: imdbID)
+    await loadEpisodeThumbnails(imdbID: imdbID)
+    if let provider = trailerProvider {
+      if let url = await provider.trailerURL(imdbID: imdbID) {
+        imdbTrailerURL = url
+        if let thumb = await provider.trailerThumbnailURL(imdbID: imdbID) {
+          imdbTrailerThumbnailURL = thumb
+        }
+      }
+    }
+    let credits = await creditsProvider.credits(imdbID: imdbID)
+    imdbCastNames = credits.cast
+    imdbDirectorNames = credits.directors
+    // Per-episode IMDb ratings (the kino.pub flow keys off the native imdb id).
+    if let numericID = Int(imdbID) {
+      episodeRatings = (try? await episodeRatingsService.ratings(imdbID: numericID)) ?? [:]
+    }
+  }
+
   /// Fetches IMDb episode stills and stores them keyed by episode number.
   private func loadEpisodeThumbnails(imdbID: String) async {
     let images = await episodesProvider.episodeImages(imdbID: imdbID)
@@ -348,13 +387,7 @@ class MediaItemModel: ObservableObject {
   private func resolveTrailerFallback(for details: MediaDetails) async {
     guard details.trailerURL == nil else { return }
     if let imdb = details.metadata.externalIDs.imdb {
-      resolvedIMDbID = imdb
-      extras.loadIMDbStills(imdbID: imdb)
-      await loadEpisodeThumbnails(imdbID: imdb)
-      if let provider = trailerProvider,
-         let url = await provider.trailerURL(imdbID: imdb) {
-        imdbTrailerURL = url
-      }
+      await resolveIMDbEnrichment(imdbID: imdb)
       return
     }
     // Providers without a native IMDb id (Anime365): search by title (romaji first, then local).
@@ -363,17 +396,17 @@ class MediaItemModel: ObservableObject {
       .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
       .filter { !$0.isEmpty }
     guard let imdb = await search.imdbID(terms: terms, year: details.metadata.year) else { return }
-    resolvedIMDbID = imdb
-    extras.loadIMDbStills(imdbID: imdb)
-    await loadEpisodeThumbnails(imdbID: imdb)
-    if let url = await provider.trailerURL(imdbID: imdb) {
-      imdbTrailerURL = url
-    }
+    await resolveIMDbEnrichment(imdbID: imdb)
   }
 
   /// Effective trailer URL: the provider's own first, then the IMDb fallback.
   var effectiveTrailerURL: URL? {
     details?.trailerURL ?? imdbTrailerURL
+  }
+
+  /// Trailer card thumbnail: the IMDb video frame when available, else the poster.
+  var trailerThumbnailURL: String? {
+    (imdbTrailerThumbnailURL ?? details?.artwork.medium)?.absoluteString
   }
 
   /// Whether the provider exposes HTTP files for offline download. Anime365 returns torrent
@@ -500,9 +533,11 @@ class MediaItemModel: ObservableObject {
     Task {
       do {
         let details = try await detailsLoader(contentID)
+        // Resolve the IMDb trailer/thumbnails/credits/ratings before publishing, so the screen
+        // renders complete instead of popping sections in.
+        await resolveTrailerFallback(for: details)
         self.details = details
         itemLoaded = true
-        await resolveTrailerFallback(for: details)
         seedVoteCounts()
         // Reconcile optimistic watched overrides against fresh server data: drop the ones the
         // server now confirms (keeps any still-in-flight toggle), so the server can drive again.

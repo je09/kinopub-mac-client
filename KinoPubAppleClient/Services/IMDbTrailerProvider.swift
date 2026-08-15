@@ -11,6 +11,11 @@ import Foundation
 /// Resolves a trailer URL for an IMDb id (e.g. "123456").
 protocol TrailerProviding: Sendable {
   func trailerURL(imdbID: String) async -> URL?
+  func trailerThumbnailURL(imdbID: String) async -> URL?
+}
+
+extension TrailerProviding {
+  func trailerThumbnailURL(imdbID: String) async -> URL? { nil }
 }
 
 nonisolated struct NoopTrailerProvider: TrailerProviding {
@@ -20,6 +25,7 @@ nonisolated struct NoopTrailerProvider: TrailerProviding {
 actor IMDbTrailerProvider: TrailerProviding {
   private let session: URLSession
   private var cache: [String: URL?] = [:]
+  private var thumbnailCache: [String: URL?] = [:]
 
   private nonisolated static let query = """
   query Trailer($id: ID!) {
@@ -28,6 +34,7 @@ actor IMDbTrailerProvider: TrailerProviding {
         edges {
           node {
             playbackURLs { url }
+            thumbnail { url }
           }
         }
       }
@@ -35,6 +42,7 @@ actor IMDbTrailerProvider: TrailerProviding {
         edges {
           node {
             playbackURLs { url }
+            thumbnail { url }
           }
         }
       }
@@ -65,12 +73,22 @@ actor IMDbTrailerProvider: TrailerProviding {
     let payload = try? JSONDecoder().decode(ResponseBody.self, from: data)
     let url = payload?.trailerURL
     cache[imdbID] = url
+    thumbnailCache[imdbID] = payload?.thumbnailURL
     return url
+  }
+
+  /// The video thumbnail for the trailer card (fallback: the poster).
+  func trailerThumbnailURL(imdbID: String) async -> URL? {
+    if let cached = thumbnailCache[imdbID] { return cached }
+    _ = await trailerURL(imdbID: imdbID)
+    return thumbnailCache[imdbID] ?? nil
   }
 
   private struct VideoNode: Decodable {
     struct PlaybackURL: Decodable { let url: String? }
+    struct Thumbnail: Decodable { let url: String? }
     let playbackURLs: [PlaybackURL]?
+    let thumbnail: Thumbnail?
   }
 
   private struct RequestBody: Encodable {
@@ -101,6 +119,12 @@ actor IMDbTrailerProvider: TrailerProviding {
       // Prefer an mp4 rendition; fall back to any first URL.
       let mp4 = urls.first { $0.contains(".mp4") }
       return (mp4 ?? urls.first).flatMap(URL.init(string:))
+    }
+
+    var thumbnailURL: URL? {
+      let primary = data?.title?.primaryVideos?.edges?.compactMap { $0.node.thumbnail?.url } ?? []
+      let strip = data?.title?.videoStrip?.edges?.compactMap { $0.node.thumbnail?.url } ?? []
+      return (primary + strip).first.flatMap(URL.init(string:))
     }
   }
 }

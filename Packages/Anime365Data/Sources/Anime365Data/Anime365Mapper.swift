@@ -58,6 +58,9 @@ public nonisolated enum Anime365Mapper {
         year: series.year,
         plot: series.descriptions?.first?.value?.trimmingCharacters(in: .whitespacesAndNewlines),
         genres: series.genres?.compactMap { $0.title } ?? [],
+        // The live API signals completion via `isAiring` (0 = finished); when unknown, an aired
+        // episode count at/over the declared total also implies completion.
+        finished: Self.isFinished(series: series, episodeCount: episodes.count),
         rating: series.worldArtScore,
         malRating: series.myAnimeListScore,
         externalIDs: ExternalMediaIDs(
@@ -120,6 +123,14 @@ public nonisolated enum Anime365Mapper {
   }
 
   /// Prefers the Russian title, then the original, then any other language, then the type title.
+  /// Whether the series has concluded. `isAiring: 0` is the reliable signal; when missing, a
+  /// non-zero declared episode count met by the actual episode list also marks it finished.
+  static func isFinished(series: Series, episodeCount: Int) -> Bool? {
+    if let isAiring = series.isAiring { return isAiring == 0 }
+    if let total = series.numberOfEpisodes, total > 0, episodeCount >= total { return true }
+    return nil
+  }
+
   /// The romaji/English title — the key used for external lookups (IMDb search, AniList). The live
   /// API stores it under `titles["romaji"]` (older entries may use "original"/"en").
   static func romajiTitle(of series: Series) -> String? {

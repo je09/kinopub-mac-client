@@ -519,6 +519,7 @@ struct AppDependencies {
         reviewsProvider: AniListReviewsProvider(session: .shared),
         imagesProvider: IMDbImagesProvider(session: .shared),
         episodesProvider: IMDbEpisodesProvider(session: .shared),
+        creditsProvider: IMDbCreditsProvider(session: .shared),
         imdbSearchProvider: IMDbSearchProvider(session: .shared),
         episodeRatingsService: episodeRatingsService,
         preferences: preferences,

@@ -18,7 +18,7 @@ struct MediaTrailersSection: View {
       MediaShelf(title: "Trailers".localized, showsChevron: false) {
         NavigationLink(value: route) {
           EpisodeCard(
-            imageURL: model.heroDisplay.posterURL,
+            imageURL: model.trailerThumbnailURL,
             title: "Trailer",
             width: 290)
         }
