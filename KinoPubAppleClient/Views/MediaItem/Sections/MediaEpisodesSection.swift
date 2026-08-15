@@ -148,14 +148,14 @@ struct MediaEpisodesSection: View {
       let currentSeason = model.currentFranchiseSeason
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 8) {
-          ForEach(entries, id: \.seasonNumber) { entry in
-            let selected = entry.seasonNumber == (model.selectedFranchiseID ?? currentSeason)
+          ForEach(entries, id: \.number) { entry in
+            let selected = entry.number == (model.selectedFranchiseID ?? currentSeason)
             Button {
               withAnimation(.easeInOut(duration: 0.18)) {
-                model.selectedFranchiseID = entry.seasonNumber == currentSeason ? nil : entry.seasonNumber
+                model.selectedFranchiseID = entry.number == currentSeason ? nil : entry.number
               }
             } label: {
-              SeasonChip(title: "\(("Season".localized)) \(entry.seasonNumber)", selected: selected)
+              SeasonChip(title: "\(("Season".localized)) \(entry.number)", selected: selected)
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])

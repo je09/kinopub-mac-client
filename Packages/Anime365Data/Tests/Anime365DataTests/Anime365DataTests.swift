@@ -319,3 +319,20 @@ final class Anime365FranchiseMergerTests: XCTestCase {
       bookmarkFolderIDs: [])
   }
 }
+
+// MARK: - Franchise adapter: provider gate + neutral mapping
+
+final class Anime365FranchiseAdapterTests: XCTestCase {
+  func testFranchiseIsEmptyForNonAnime365Content() async {
+    let client = ScriptedAnimeClient()
+    let watching = Anime365WatchingRepository(
+      client: client, siteClient: client, animelist: Anime365AnimelistRepository(siteClient: client))
+    let catalog = Anime365CatalogAdapter(client: client)
+    let adapter = Anime365FranchiseAdapter(watching: watching, catalog: catalog)
+    // A kino.pub content id must never resolve an anime365 chain (id spaces overlap).
+    let kinoID = ContentID(provider: .kinoPub, integerValue: 20930)!
+    let seasons = await adapter.franchise(for: kinoID)
+    XCTAssertTrue(seasons.isEmpty)
+    XCTAssertTrue(client.paths.isEmpty, "no anime365 requests for a non-anime365 id")
+  }
+}

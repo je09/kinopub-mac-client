@@ -228,6 +228,13 @@ struct MediaFeatureFactory {
   let anime365Recommendations: Anime365RecommendationAdapter?
   /// IMDb trailer fallback for Anime365 (no own trailers); nil for previews without it.
   let imdbTrailerProvider: (any TrailerProviding)?
+
+  /// The domain franchise provider (anime365 chain → neutral seasons); nil when the provider is
+  /// not configured. The gate lives inside the adapter: only anime365 content resolves a chain.
+  private var anime365Franchise: (any FranchiseProviding)? {
+    guard let anime365Catalog, let anime365Watching else { return nil }
+    return Anime365FranchiseAdapter(watching: anime365Watching, catalog: anime365Catalog)
+  }
   let actionsService: UserActionsService
   let downloadManager: DownloadManager<DownloadMeta>
   let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
@@ -320,23 +327,9 @@ struct MediaFeatureFactory {
         return try? await playback.playbackSource(
           for: contentID, episode: episodeID, translation: nil).url
       },
-      watchOrderLoader: { [secondaryWatching = anime365Watching] contentID in
-        // Anime365-only: the anime365 series ids overlap the kino.pub id space, so a kino.pub id
-        // would resolve to an unrelated anime365 series.
-        guard contentID.provider == .anime365, let secondaryWatching,
-              let seriesID = contentID.integerValue
-        else { return [] }
-        return (try? await secondaryWatching.watchOrder(seriesID: seriesID)) ?? []
-      },
-      franchiseDetailsLoader: { [catalog = anime365Catalog] seriesID in
-        guard let catalog,
-              let contentID = ContentID(provider: .anime365, integerValue: seriesID)
-        else { throw MediaError.invalidContent(ContentID(uncheckedProvider: .anime365, rawValue: String(seriesID))) }
-        return try await catalog.mediaDetails(contentID: contentID)
-      },
-      franchiseSeasonRouteProvider: { seriesID in
-        guard let contentID = ContentID(provider: .anime365, integerValue: seriesID) else { return nil }
-        return Route.content(contentID) as any Hashable
+      franchiseProvider: anime365Franchise,
+      franchiseSeasonRouteProvider: { contentID in
+        Route.content(contentID) as any Hashable
       },
       recommendationsRepository: anime365Recommendations ?? kinoRecommendationAdapter,
       downloadManager: downloadManager,
