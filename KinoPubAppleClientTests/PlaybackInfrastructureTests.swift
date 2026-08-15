@@ -54,9 +54,11 @@ final class PlaybackSessionTests: XCTestCase {
     XCTAssertEqual(navigator.availability(for: 20).next, true)
   }
 
-  func testResumeUsesNewestAvailablePosition() {
+  func testResumeIsLocalFirstWithServerFallback() {
+    // The device's own history is the source of truth; the server fills in only when local is empty.
     XCTAssertEqual(PlaybackResumePosition.best(remote: 40, local: 75), 75)
-    XCTAssertEqual(PlaybackResumePosition.best(remote: 90, local: 30), 90)
+    XCTAssertEqual(PlaybackResumePosition.best(remote: 90, local: 30), 30)
+    XCTAssertEqual(PlaybackResumePosition.best(remote: 90, local: 0), 90)
     XCTAssertNil(PlaybackResumePosition.best(remote: 0, local: 0))
   }
 }
@@ -69,8 +71,10 @@ private struct QueueItem: Identifiable, Equatable {
 final class WatchProgressSyncTests: XCTestCase {
   func testFinalWatchMarkIsDelivered() async {
     let service = ControlledUserActionsService()
-    let sync = WatchProgressSync(actionsService: service)
-    let finalMark = WatchProgressMark(id: 42, video: 3, season: 2, time: 3_600)
+    let sync = WatchProgressSync(
+      actionsService: service, supportedProvider: ProviderID(rawValue: "kino.pub")!)
+    let finalMark = WatchProgressMark(
+      id: 42, provider: ProviderID(rawValue: "kino.pub")!, video: 3, season: 2, time: 3_600)
 
     await sync.enqueue(finalMark)
     await service.waitForCallCount(1)

@@ -24,6 +24,8 @@ final class PlayerWatchMarkTests: XCTestCase {
       watchMode: .trailer,
       downloadedFilesDatabase: database,
       actionsService: service,
+      watchProgressSync: WatchProgressSync(
+        actionsService: service, supportedProvider: ProviderID(rawValue: "kino.pub")!),
       contentService: VideoContentServiceMock(),
       localProgressStore: LocalWatchProgressStore(inMemoryWith: Date.init),
       libraryState: makePreviewLibrary(database: database, actionsService: service),

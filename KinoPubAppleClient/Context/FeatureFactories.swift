@@ -349,6 +349,7 @@ struct MediaFeatureFactory {
       watchMode: mode,
       downloadedFilesDatabase: downloadedFilesDatabase,
       actionsService: actionsService,
+      watchProgressSync: WatchProgressSync(actionsService: actionsService, supportedProvider: .kinoPub),
       contentService: contentService,
       localProgressStore: localProgressStore,
       libraryState: libraryState,

@@ -62,8 +62,10 @@ struct PlaybackQueueNavigator<Item: Identifiable> where Item.ID: Equatable {
 }
 
 enum PlaybackResumePosition {
+  /// Local-first: the device's own watch history is the source of truth; the server value only
+  /// fills in when this device has never watched (e.g. a fresh install or another device).
   static func best(remote: TimeInterval, local: TimeInterval) -> TimeInterval? {
-    let position = max(remote, local)
+    let position = local > 0 ? local : remote
     return position > 0 ? position : nil
   }
 }

@@ -100,6 +100,7 @@ final class PlayerManager: ObservableObject {
     watchMode: WatchMode,
     downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
     actionsService: UserActionsService,
+    watchProgressSync: WatchProgressSync,
     contentService: VideoContentService,
     localProgressStore: LocalWatchProgressStore,
     libraryState: LibraryViewState,
@@ -125,7 +126,7 @@ final class PlayerManager: ObservableObject {
       fileMetadata: fileMetadata,
       playbackRepository: playbackRepository,
       subtitleMaterializer: SystemSubtitleFileMaterializer())
-    self.watchProgressSync = WatchProgressSync(actionsService: actionsService)
+    self.watchProgressSync = watchProgressSync
     self.playerController = AVPlayerController(notificationCenter: notificationCenter)
     self.streamQuality = preferences.streamQuality
 
@@ -249,6 +250,15 @@ final class PlayerManager: ObservableObject {
   func fetchWatchMark() async {
     guard watchMode == .media else { return }
     var remoteTime: TimeInterval = 0
+    // Anime365 has no server watch-mark endpoint: resumes are local-only.
+    guard await watchProgressSync.canSyncResume(for: playItem.contentID) else {
+      let localTime = localProgressStore.entry(
+        for: playItem.contentID,
+        season: playItem.seasonNumber,
+        episode: playItem.episodeNumber)?.position ?? 0
+      continueTime = PlaybackResumePosition.best(remote: 0, local: localTime)
+      return
+    }
     do {
       let mark = try await watchProgressSync.fetchResumeTime(
         id: playItem.contentID.integerValue ?? 0,
@@ -658,6 +668,7 @@ final class PlayerManager: ObservableObject {
   private func submitWatchMark(time: Int) {
     let mark = WatchProgressMark(
       id: playItem.contentID.integerValue ?? 0,
+      provider: playItem.contentID.provider,
       video: playItem.episodeNumber,
       season: playItem.seasonNumber,
       time: time)
@@ -665,6 +676,7 @@ final class PlayerManager: ObservableObject {
       let pending = pendingWatchMarks[index]
       pendingWatchMarks[index] = WatchProgressMark(
         id: pending.id,
+        provider: pending.provider,
         video: pending.video,
         season: pending.season,
         time: max(pending.time, mark.time))
