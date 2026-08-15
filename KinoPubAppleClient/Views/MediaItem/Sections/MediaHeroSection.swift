@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import KinoPubDomain
 import KinoPubUI
 
 /// Hero + action row. The download menu's content lives in `MediaDownloadMenu`.
@@ -281,7 +282,8 @@ struct MediaHeroSection: View {
   private var bookmarkMenu: some View {
     Menu {
       ForEach(libraryState.bookmarkFolders) { folder in
-        let isOn = libraryState.isBookmarked(itemId: model.mediaItemId, folderId: folder.id)
+        let folderID = BookmarkFolderID(provider: model.contentID.provider, integerValue: folder.id)
+        let isOn = folderID.map { libraryState.isBookmarked(itemId: model.contentID, folderId: $0) } ?? false
         Button {
           model.toggleBookmark(folderId: folder.id, folderTitle: folder.title)
         } label: {

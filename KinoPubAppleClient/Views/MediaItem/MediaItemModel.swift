@@ -39,7 +39,8 @@ class MediaItemModel: ObservableObject {
   public let linkProvider: NavigationLinkProvider
   public let mediaItemId: Int
   /// The qualified content identity (provider dispatch stays in the composition).
-  private let contentID: ContentID
+  /// Provider-qualified identity of this item; views use it for provider-aware library intents.
+  public let contentID: ContentID
 
   /// Provider-neutral projection of the loaded item; drives every section input.
   @Published public private(set) var details: MediaDetails?
@@ -69,7 +70,7 @@ class MediaItemModel: ObservableObject {
   /// Effective watched state for an episode (client optimistic override first, then server data).
   public func isEpisodeWatched(_ episode: MediaEpisode, season: Int) -> Bool {
     let locallyFinished = localProgressStore.entry(
-      forId: mediaItemId,
+      for: contentID,
       season: season,
       episode: episode.number)?.finished == true
     return libraryState.episodeWatched(
@@ -80,7 +81,7 @@ class MediaItemModel: ObservableObject {
   /// Effective watched state for a movie (client optimistic override first, then server data).
   public var isMovieWatched: Bool {
     libraryState.movieWatched(
-      itemId: LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId),
+      itemId: contentID,
       serverWatched: details?.videos.first?.watched ?? false)
   }
 
@@ -105,13 +106,13 @@ class MediaItemModel: ObservableObject {
   /// Locally recorded resume position (seconds) for a specific video/episode of this item, or 0.
   /// Movie matches by id (season nil); an episode requires an exact `(season, episode)` match.
   public func localResumeSeconds(season: Int?, episode: Int?) -> Int {
-    guard let entry = localProgressStore.entry(forId: mediaItemId, season: season, episode: episode) else { return 0 }
+    guard let entry = localProgressStore.entry(for: contentID, season: season, episode: episode) else { return 0 }
     return Int(entry.position)
   }
 
   /// Local progress fraction [0,1] for a specific video/episode, or nil if nothing recorded.
   public func localProgressFraction(season: Int?, episode: Int?) -> Double? {
-    localProgressStore.entry(forId: mediaItemId, season: season, episode: episode)?.progress
+    localProgressStore.entry(for: contentID, season: season, episode: episode)?.progress
   }
 
   /// For a series with no server-side continue point yet, the (season, episode) to resume based on
@@ -317,15 +318,14 @@ class MediaItemModel: ObservableObject {
 
   func cacheLoadedItem() {
     guard itemLoaded else { return }
-    localProgressStore.register(LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId))
+    localProgressStore.register(contentID)
   }
 
   // MARK: - Hero display (DTO-free read path)
 
   /// Pure display reads for the hero; the placeholder shell carries the skeleton state before load.
   var heroDisplay: MediaHeroDisplay {
-    let base = details ?? MediaDetails.placeholder(
-      contentID: LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId))
+    let base = details ?? MediaDetails.placeholder(contentID: contentID)
     return MediaHeroDisplay(details: base.withTrailer(effectiveTrailerURL))
   }
 
@@ -559,7 +559,7 @@ class MediaItemModel: ObservableObject {
     let newState = !isMovieWatched
     Task {
       do {
-        try await libraryState.setMovieWatched(itemId: mediaItemId, value: newState)
+        try await libraryState.setMovieWatched(itemId: contentID, value: newState)
         toastMessage = newState ? .success("Marked as watched".localized) : .info("Marked as unwatched".localized)
         // Mirror the local state to the provider's server-side status (best-effort).
         if let syncer = watchStateSyncer, let contentID = details?.contentID {
@@ -578,7 +578,7 @@ class MediaItemModel: ObservableObject {
     Task {
       do {
         try await libraryState.setEpisodeWatched(
-          itemId: LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId),
+          itemId: contentID,
           episodeId: episode.id,
           video: episode.number,
           season: season,
@@ -593,11 +593,11 @@ class MediaItemModel: ObservableObject {
   }
 
   func toggleWatchlist() {
-    let current = libraryState.inWatchlist(itemId: mediaItemId) ?? (details?.isInWatchlist == true)
+    let current = libraryState.inWatchlist(itemId: contentID) ?? (details?.isInWatchlist == true)
     let newState = !current
     Task {
       do {
-        try await libraryState.setWatchlist(itemId: mediaItemId, value: newState)
+        try await libraryState.setWatchlist(itemId: contentID, value: newState)
         toastMessage = newState ? .success("Added to watchlist".localized) : .info("Removed from watchlist".localized)
       } catch is CancellationError {
         // Optimistic state already rolled back by the repository; nothing to do.
@@ -609,13 +609,14 @@ class MediaItemModel: ObservableObject {
 
   func loadBookmarkFolders() {
     // Cached once per session in the library store; no refetch on every detail-screen appearance.
-    Task { await libraryState.loadBookmarkFoldersIfNeeded() }
+    Task { await libraryState.loadBookmarkFoldersIfNeeded(providerID: contentID.provider) }
   }
 
   func toggleBookmark(folderId: Int, folderTitle: String) {
     Task {
       do {
-        let nowIn = try await libraryState.toggleBookmark(itemId: mediaItemId, folderId: folderId)
+        guard let qualifiedFolderID = BookmarkFolderID(provider: contentID.provider, integerValue: folderId) else { return }
+        let nowIn = try await libraryState.toggleBookmark(itemId: contentID, folderId: qualifiedFolderID)
         toastMessage =
         nowIn
         ? .success(String(format: "Saved to %@".localized, folderTitle))
@@ -632,7 +633,7 @@ class MediaItemModel: ObservableObject {
   /// separate like/dislike counts, so derive them for the initial display. A real vote refreshes them.
   /// Also restores the user's own remembered vote so their like/dislike stays visible on revisits.
   private func seedVoteCounts() {
-    myVote = libraryState.userVote(itemId: mediaItemId).map { $0 ? .up : .down } ?? .none
+    myVote = libraryState.userVote(itemId: contentID).map { $0 ? .up : .down } ?? .none
     let total = details?.metadata.ratingVotes ?? 0
     guard total > 0 else { likeCount = 0; dislikeCount = 0; return }
     // kinopubRating is the percentage (0-10) / 10, so percentage = kinopubRating * 10.
@@ -655,7 +656,7 @@ class MediaItemModel: ObservableObject {
     if up { likeCount += 1 } else { dislikeCount += 1 }
     Task {
       do {
-        let result = try await libraryState.vote(itemId: mediaItemId, up: up)
+        let result = try await libraryState.vote(itemId: contentID, up: up)
         if result.voted {
           // Server counted it — trust its fresh totals.
           if let p = result.positive.flatMap({ Int($0) }) { likeCount = p }
@@ -685,8 +686,8 @@ class MediaItemModel: ObservableObject {
     guard !title.isEmpty else { return }
     Task {
       do {
-        let folderId = try await libraryState.createBookmarkFolder(title: title)
-        try await libraryState.setBookmark(itemId: mediaItemId, folderId: folderId, isOn: true)
+        let folderID = try await libraryState.createBookmarkFolder(title: title, providerID: contentID.provider)
+        try await libraryState.setBookmark(itemId: contentID, folderId: folderID, isOn: true)
         toastMessage = .success(String(format: "Saved to %@".localized, title))
       } catch {
         errorHandler.setError(error)
@@ -718,7 +719,7 @@ class MediaItemModel: ObservableObject {
   }
 
   private func downloadStatus(video: Int?, season: Int?) -> LibraryViewState.DownloadStatus {
-    libraryState.downloadStatus(itemId: mediaItemId, video: video, season: season)
+    libraryState.downloadStatus(itemId: contentID, video: video, season: season)
   }
 
 }
