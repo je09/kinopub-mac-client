@@ -287,6 +287,8 @@ struct MediaFeatureFactory {
         guard let catalog else { throw MediaError.invalidContent(contentID) }
         return try await catalog.mediaDetails(contentID: contentID)
       },
+      trailerProvider: imdbTrailerProvider,
+      imdbSearchProvider: imdbSearchProvider,
       recommendationsRepository: anime365Recommendations ?? kinoRecommendationAdapter,
       downloadManager: downloadManager,
       linkProvider: RouteLinkProvider(),
@@ -297,6 +299,7 @@ struct MediaFeatureFactory {
       episodeRatingsService: episodeRatingsService,
       extrasService: extrasService,
       reviewsProvider: reviewsProvider,
+      imagesProvider: imagesProvider,
       preferences: preferences)
   }
 

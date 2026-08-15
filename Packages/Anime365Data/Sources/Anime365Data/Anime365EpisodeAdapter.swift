@@ -19,7 +19,7 @@ public struct Anime365EpisodeAdapter: EpisodeRepository {
       let episodes = try await client.performRequest(
         with: EpisodesListRequest(seriesId: seriesID, isActive: true),
         decodingType: ListEnvelope<Episode>.self).data
-      let mapped = episodes.compactMap(Anime365Mapper.episode)
+      let mapped = episodes.compactMap { Anime365Mapper.episode(from: $0) }
       guard !mapped.isEmpty else { return [] }
       return [MediaSeason(id: 1, number: 1, title: "Episodes", episodes: mapped)]
     } catch is CancellationError {

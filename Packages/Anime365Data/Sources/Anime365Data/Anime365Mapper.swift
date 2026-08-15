@@ -33,11 +33,16 @@ public nonisolated enum Anime365Mapper {
     guard let contentID = ContentID(provider: .anime365, integerValue: series.id),
           let title = Self.title(of: series)
     else { return nil }
+    // The API has no per-episode thumbnails; the series poster fills the episode cards.
+    let poster = Self.url(series.posterUrl) ?? Self.url(series.posterUrlSmall)
     let season = MediaSeason(
       id: 1,
       number: 1,
       title: title,
-      episodes: episodes.compactMap { episode(from: $0) })
+      // The API returns episodes in an unspecified order; sort by episode number for the shelf.
+      episodes: episodes
+        .compactMap { episode(from: $0, posterURL: poster) }
+        .sorted { ($0.number, $0.title) < ($1.number, $1.title) })
     let kind = Self.kind(from: series.type)
     return MediaDetails(
       contentID: contentID,
@@ -66,7 +71,7 @@ public nonisolated enum Anime365Mapper {
 
   // MARK: - Episode → MediaEpisode
 
-  public static func episode(from episode: Episode) -> MediaEpisode? {
+  public static func episode(from episode: Episode, posterURL: URL? = nil) -> MediaEpisode? {
     guard let episodeID = EpisodeID(provider: .anime365, integerValue: episode.id) else { return nil }
     // The live API leaves episodeTitle empty and puts the label in episodeFull ("1 серия").
     let title = (episode.episodeTitle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -77,7 +82,7 @@ public nonisolated enum Anime365Mapper {
       number: Int(episode.episodeInt ?? 0),
       title: title.isEmpty ? label : title,
       durationSeconds: 0,
-      thumbnailURL: nil,
+      thumbnailURL: posterURL,
       watched: false,
       watching: MediaWatchProgress(position: 0, duration: 0),
       files: [])
