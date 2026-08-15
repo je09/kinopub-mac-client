@@ -112,19 +112,3 @@ public struct Series: Codable, Identifiable, Hashable, Sendable {
     links = try container.decodeIfPresent([SeriesLink].self, forKey: .links)
   }
 }
-
-/// Decodes a JSON number or a numeric string into a `Double`.
-private struct TolerantDouble: Decodable {
-  let value: Double?
-
-  init(from decoder: any Decoder) throws {
-    let container = try decoder.singleValueContainer()
-    if let number = try? container.decode(Double.self) {
-      value = number
-    } else if let string = try? container.decode(String.self) {
-      value = Double(string)
-    } else {
-      value = nil
-    }
-  }
-}

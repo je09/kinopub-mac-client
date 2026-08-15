@@ -12,6 +12,32 @@ public struct Episode: Codable, Identifiable, Hashable, Sendable {
   public let isActive: Int?
   public let isFirstUploaded: Int?
 
+  private enum CodingKeys: String, CodingKey {
+    case id
+    case seriesId = "seriesId"
+    case episodeFull = "episodeFull"
+    case episodeInt = "episodeInt"
+    case episodeTitle = "episodeTitle"
+    case episodeType = "episodeType"
+    case firstUploadedDateTime = "firstUploadedDateTime"
+    case isActive = "isActive"
+    case isFirstUploaded = "isFirstUploaded"
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(Int.self, forKey: .id)
+    seriesId = try container.decodeIfPresent(Int.self, forKey: .seriesId)
+    episodeFull = try container.decodeIfPresent(String.self, forKey: .episodeFull)
+    // The live API sends episode numbers as strings ("1").
+    episodeInt = try container.decodeIfPresent(TolerantDouble.self, forKey: .episodeInt)?.value
+    episodeTitle = try container.decodeIfPresent(String.self, forKey: .episodeTitle)
+    episodeType = try container.decodeIfPresent(String.self, forKey: .episodeType)
+    firstUploadedDateTime = try container.decodeIfPresent(String.self, forKey: .firstUploadedDateTime)
+    isActive = try container.decodeIfPresent(Int.self, forKey: .isActive)
+    isFirstUploaded = try container.decodeIfPresent(Int.self, forKey: .isFirstUploaded)
+  }
+
   public init(
     id: Int,
     seriesId: Int? = nil,

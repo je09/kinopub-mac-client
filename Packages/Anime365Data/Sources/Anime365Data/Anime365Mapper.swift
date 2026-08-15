@@ -64,12 +64,13 @@ public nonisolated enum Anime365Mapper {
 
   public static func episode(from episode: Episode) -> MediaEpisode? {
     guard let episodeID = EpisodeID(provider: .anime365, integerValue: episode.id) else { return nil }
-    let title = episode.episodeTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard let title, !title.isEmpty else { return nil }
+    // The live API leaves episodeTitle empty and puts the label in episodeFull ("1 серия").
+    let title = (episode.episodeTitle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let label = (episode.episodeFull ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     return MediaEpisode(
       id: episodeID,
       number: Int(episode.episodeInt ?? 0),
-      title: title,
+      title: title.isEmpty ? label : title,
       durationSeconds: 0,
       thumbnailURL: nil,
       watched: false,
