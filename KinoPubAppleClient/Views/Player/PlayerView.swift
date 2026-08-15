@@ -237,7 +237,7 @@ struct PlayerView: View {
       PlayerAudioMenu(manager: playerManager)
 
       if !playerManager.subtitleOptions.isEmpty || playerManager.externalSubtitleAvailable
-        || playerManager.translationOptions.contains(where: \.isSubtitled) {
+        || playerManager.translationOptions.contains(where: { $0.kind == .subtitles }) {
         Menu {
           Button {
             playerManager.selectSubtitle(nil)
@@ -251,7 +251,7 @@ struct PlayerView: View {
           }
           Divider()
           // Provider subtitled renditions (Anime365): one entry per translation language.
-          ForEach(playerManager.translationOptions.filter(\.isSubtitled)) { option in
+          ForEach(playerManager.translationOptions.filter { $0.kind == .subtitles }) { option in
             Button {
               playerManager.selectTranslation(option.id)
             } label: {

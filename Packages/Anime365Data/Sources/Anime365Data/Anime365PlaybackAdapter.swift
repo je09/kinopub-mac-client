@@ -134,9 +134,46 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
         guard let id = TranslationID(provider: .anime365, integerValue: translation.id) else { return nil }
         return ProviderTranslationOption(
           id: id,
-          type: translation.type,
-          typeLang: translation.typeLang)
+          kind: Self.kind(of: translation.type),
+          typeLang: translation.typeLang,
+          displayTitle: Self.displayTitle(for: translation))
       }
+  }
+
+  /// The API's own rendition name — the studio/fansub ("Оканэ", "NetFlix") — falling back to the
+  /// translation title and finally to a type-derived label.
+  static func displayTitle(for translation: Translation) -> String {
+    let authors = translation.authorsSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    if !authors.isEmpty { return authors }
+    let title = translation.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    if !title.isEmpty { return title }
+    return displayTitle(kind: kind(of: translation.type), typeLang: translation.typeLang)
+  }
+
+  /// Provider-neutral role from the anime365 type string ("sub*" / "voice*" / "raw").
+  static func kind(of type: String?) -> ProviderTranslationKind {
+    let type = type ?? ""
+    if type.hasPrefix("sub") { return .subtitles }
+    if type.hasPrefix("voice") { return .dubbing }
+    return .original
+  }
+
+  /// Human-readable rendition label ("Русские субтитры", "English dub", "Оригинал (Японский)").
+  static func displayTitle(kind: ProviderTranslationKind, typeLang: String?) -> String {
+    let language = Self.languageName(typeLang ?? "")
+    let suffix = language.map { " (\($0))" } ?? ""
+    switch kind {
+    case .subtitles:
+      if typeLang == "ru" { return "Русские субтитры" }
+      if typeLang == "en" { return "English subtitles" }
+      return "Субтитры" + suffix
+    case .dubbing:
+      if typeLang == "ru" { return "Русская озвучка" }
+      if typeLang == "en" { return "English dub" }
+      return "Озвучка" + suffix
+    case .original:
+      return "Оригинал" + suffix
+    }
   }
 
   public func subtitleData(for url: URL) async throws -> Data? {

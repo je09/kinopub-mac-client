@@ -110,21 +110,30 @@ public protocol EpisodeRepository: Sendable {
   func episodes(for contentID: ContentID) async throws -> [MediaSeason]
 }
 
+/// The playback role of a provider rendition: carries subtitles, a dubbed audio track, or the
+/// original audio. Provider-neutral — adapters map their own type strings onto it.
+public enum ProviderTranslationKind: String, Equatable, Sendable {
+  case dubbing
+  case subtitles
+  case original
+}
+
 /// A provider translation selectable in the player (rendition/audio/subtitle track).
 public struct ProviderTranslationOption: Equatable, Sendable, Identifiable {
   public let id: TranslationID
-  /// e.g. "voiceRu", "subRu", "subEn", "raw".
-  public let type: String?
+  /// Provider-neutral role (subtitles / dubbing / original audio).
+  public let kind: ProviderTranslationKind
+  /// ISO language code of the track ("ru", "en", "ja", ...).
   public let typeLang: String?
+  /// Human-readable label ("Русские субтитры", "English dub", ...) provided by the adapter.
+  public let displayTitle: String?
 
-  public init(id: TranslationID, type: String?, typeLang: String?) {
+  public init(id: TranslationID, kind: ProviderTranslationKind, typeLang: String?, displayTitle: String?) {
     self.id = id
-    self.type = type
+    self.kind = kind
     self.typeLang = typeLang
+    self.displayTitle = displayTitle
   }
-
-  /// Whether this rendition carries a subtitle track (type prefix "sub").
-  public var isSubtitled: Bool { (type ?? "").hasPrefix("sub") }
 }
 
 public protocol PlaybackRepository: Sendable {

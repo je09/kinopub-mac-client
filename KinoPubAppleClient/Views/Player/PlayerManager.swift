@@ -383,33 +383,34 @@ final class PlayerManager: ObservableObject {
   }
 
   private static func defaultTranslationID(in options: [ProviderTranslationOption]) -> TranslationID? {
-    if let subRu = options.first(where: { $0.type == "subRu" }) { return subRu.id }
-    if let sub = options.first(where: { $0.isSubtitled }) { return sub.id }
+    if let subtitledRu = options.first(where: { $0.kind == .subtitles && $0.typeLang == "ru" }) {
+      return subtitledRu.id
+    }
+    if let subtitled = options.first(where: { $0.kind == .subtitles }) { return subtitled.id }
     return options.first?.id
   }
 
-  /// Distinct audio choices from the provider translations: the original (raw/sub renditions
-  /// share the original audio) plus one entry per dubbing type (voiceRu/voiceEn/voiceOther).
-  var audioTranslationChoices: [(id: TranslationID, type: String?, title: String)] {
-    var seen = Set<String>()
-    var choices: [(TranslationID, String?, String)] = []
+  /// Distinct audio choices from the provider translations: the original plus one entry per
+  /// dubbing rendition. Subtitled renditions share the original audio.
+  var audioTranslationChoices: [(id: TranslationID, title: String)] {
+    var seenKinds = Set<String>()
+    var choices: [(TranslationID, String)] = []
     for option in translationOptions {
       let key: String
       let title: String
-      if option.type == "raw" {
-        key = "raw"
-        title = Self.originalAudioTitle(language: option.typeLang)
-      } else if (option.type ?? "").hasPrefix("sub") {
-        continue // subtitled renditions keep the original audio; covered by "raw"
-      } else if (option.type ?? "").hasPrefix("voice") {
-        key = option.type ?? "voice"
-        title = Self.dubTitle(type: option.type, language: option.typeLang)
-      } else {
-        continue
+      switch option.kind {
+      case .original:
+        key = "original"
+        title = option.displayTitle ?? "Оригинал"
+      case .dubbing:
+        key = "dubbing:" + (option.typeLang ?? "")
+        title = option.displayTitle ?? "Озвучка"
+      case .subtitles:
+        continue // subtitled renditions keep the original audio; covered by "original"
       }
-      guard !seen.contains(key) else { continue }
-      seen.insert(key)
-      choices.append((option.id, option.type, title))
+      guard !seenKinds.contains(key) else { continue }
+      seenKinds.insert(key)
+      choices.append((option.id, title))
     }
     return choices
   }
@@ -419,28 +420,11 @@ final class PlayerManager: ObservableObject {
     guard let selected = selectedTranslationID,
           let option = translationOptions.first(where: { $0.id == selected })
     else { return nil }
-    if (option.type ?? "").hasPrefix("sub") {
+    if option.kind == .subtitles {
       // Subtitled renditions count as the original audio.
-      return translationOptions.first(where: { $0.type == "raw" })?.id ?? selected
+      return translationOptions.first(where: { $0.kind == .original })?.id ?? selected
     }
     return selected
-  }
-
-  private static func originalAudioTitle(language: String?) -> String {
-    switch (language ?? "").lowercased() {
-    case "ru": return "Оригинал (Русский)"
-    case "ja": return "Оригинал (Японский)"
-    default: return "Оригинал"
-    }
-  }
-
-  private static func dubTitle(type: String?, language: String?) -> String {
-    switch type {
-    case "voiceRu": return "Русская озвучка"
-    case "voiceEn": return "English dub"
-    case "voiceOther": return "Другая озвучка"
-    default: return "Озвучка" + (language.map { " (\($0))" } ?? "")
-    }
   }
 
   /// Re-resolves the source with a chosen translation (new stream + its subtitles).

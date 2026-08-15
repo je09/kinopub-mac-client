@@ -8,6 +8,8 @@ public struct Translation: Codable, Identifiable, Hashable, Sendable {
   public let activeDateTime: String?
   public let updatedDateTime: String?
   public let authorsList: [String]?
+  /// Concise studio/fansub name ("Оканэ", "NetFlix").
+  public let authorsSummary: String?
   public let fansubsTranslationId: Int?
   public let isActive: Int?
   public let priority: Int?
@@ -28,6 +30,7 @@ public struct Translation: Codable, Identifiable, Hashable, Sendable {
     activeDateTime: String? = nil,
     updatedDateTime: String? = nil,
     authorsList: [String]? = nil,
+    authorsSummary: String? = nil,
     fansubsTranslationId: Int? = nil,
     isActive: Int? = nil,
     priority: Int? = nil,
@@ -45,6 +48,7 @@ public struct Translation: Codable, Identifiable, Hashable, Sendable {
     self.activeDateTime = activeDateTime
     self.updatedDateTime = updatedDateTime
     self.authorsList = authorsList
+    self.authorsSummary = authorsSummary
     self.fansubsTranslationId = fansubsTranslationId
     self.isActive = isActive
     self.priority = priority
@@ -64,6 +68,7 @@ public struct Translation: Codable, Identifiable, Hashable, Sendable {
     case activeDateTime = "activeDateTime"
     case updatedDateTime = "updatedDateTime"
     case authorsList = "authorsList"
+    case authorsSummary = "authorsSummary"
     case fansubsTranslationId = "fansubsTranslationId"
     case isActive = "isActive"
     case priority
@@ -84,6 +89,7 @@ public struct Translation: Codable, Identifiable, Hashable, Sendable {
     activeDateTime = try container.decodeIfPresent(String.self, forKey: .activeDateTime)
     updatedDateTime = try container.decodeIfPresent(String.self, forKey: .updatedDateTime)
     authorsList = try container.decodeIfPresent([String].self, forKey: .authorsList)
+    authorsSummary = try container.decodeIfPresent(String.self, forKey: .authorsSummary)
     fansubsTranslationId = try container.decodeIfPresent(Int.self, forKey: .fansubsTranslationId)
     isActive = try container.decodeIfPresent(Int.self, forKey: .isActive)
     priority = try container.decodeIfPresent(Int.self, forKey: .priority)
