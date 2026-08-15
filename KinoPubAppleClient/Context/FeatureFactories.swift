@@ -33,6 +33,7 @@ extension Optional where Wrapped == FeatureFactories {
 }
 
 struct FeatureFactories {
+  let providerPreferenceStore: ProviderPreferenceStore
   let auth: AuthFeatureFactory
   let browse: BrowseFeatureFactory
   let library: LibraryFeatureFactory

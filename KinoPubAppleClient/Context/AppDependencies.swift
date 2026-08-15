@@ -50,6 +50,7 @@ struct AppDependencies {
     let keychainStorage = KeychainStorageImpl(defaults: defaults)
     let accessTokenService = AccessTokenServiceImpl(storage: keychainStorage)
     let preferences = UserDefaultsPreferences(defaults: defaults)
+    let providerPreferenceStore = ProviderPreferenceStore(defaults: defaults)
     let homeBrowseSettings = HomeBrowseSettings(defaults: defaults)
     let fileMetadata = SystemFileMetadataReader()
     let imageCache = ImageCache.shared
@@ -186,6 +187,7 @@ struct AppDependencies {
       localProgressStore: localProgressStore,
       libraryState: libraryState,
       preferences: preferences,
+      providerPreferenceStore: providerPreferenceStore,
       homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
       fileReveal: .live,
@@ -226,6 +228,9 @@ struct AppDependencies {
   static func preview() -> AppDependencies {
     let accessTokenService = AccessTokenServiceMock()
     let preferences = InMemoryUserPreferences()
+    let providerPreferenceStore = ProviderPreferenceStore(
+      defaults: UserDefaults(suiteName: "KinoPubPreview.\(UUID().uuidString)") ?? .standard,
+      defaultOrder: [.kinoPub])
     guard let previewDefaults = UserDefaults(suiteName: "KinoPubPreview.\(UUID().uuidString)") else {
       preconditionFailure("Unable to create isolated preview preferences")
     }
@@ -309,6 +314,7 @@ struct AppDependencies {
       localProgressStore: localProgressStore,
       libraryState: libraryState,
       preferences: preferences,
+      providerPreferenceStore: providerPreferenceStore,
       homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
       fileReveal: .disabled,
@@ -389,6 +395,7 @@ struct AppDependencies {
     localProgressStore: LocalWatchProgressStore,
     libraryState: LibraryViewState,
     preferences: any UserPreferences,
+    providerPreferenceStore: ProviderPreferenceStore,
     homeBrowseSettings: HomeBrowseSettings,
     fileMetadata: any FileMetadataReading,
     fileReveal: FileRevealAction,
@@ -405,6 +412,7 @@ struct AppDependencies {
   ) -> FeatureFactories {
     let newEpisodesProvider = NewEpisodesProvider(contentService: contentService)
     return FeatureFactories(
+      providerPreferenceStore: providerPreferenceStore,
       auth: AuthFeatureFactory(
         authService: authService,
         authState: authState,

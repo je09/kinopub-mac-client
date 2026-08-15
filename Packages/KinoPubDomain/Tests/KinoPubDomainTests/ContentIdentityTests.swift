@@ -58,3 +58,69 @@ final class ContentIdentityTests: XCTestCase {
     XCTAssertThrowsError(try JSONDecoder().decode(ContentID.self, from: emptyItem))
   }
 }
+
+// MARK: - TitleIdentity / ProviderRanking / TitleMerger
+
+final class TitleIdentityTests: XCTestCase {
+  func testSameExternalIDIsEqualAcrossProviders() {
+    let a = TitleIdentity(mal: 5114, anilist: nil, imdb: nil, normalizedTitle: "nana", year: 2006)
+    let b = TitleIdentity(mal: 5114, anilist: nil, imdb: nil, normalizedTitle: "nana", year: nil)
+    XCTAssertEqual(a, b)
+  }
+
+  func testTitleYearFallbackMatches() {
+    let a = TitleIdentity(mal: nil, anilist: nil, imdb: nil, normalizedTitle: "naruto", year: 2002)
+    let b = TitleIdentity(mal: nil, anilist: nil, imdb: nil, normalizedTitle: "Naruto", year: 2002)
+    XCTAssertEqual(a, b)
+  }
+
+  func testDifferentTitlesDoNotMatch() {
+    let a = TitleIdentity(mal: nil, anilist: nil, imdb: nil, normalizedTitle: "a", year: 2000)
+    let b = TitleIdentity(mal: nil, anilist: nil, imdb: nil, normalizedTitle: "b", year: 2000)
+    XCTAssertNotEqual(a, b)
+  }
+
+  func testNormalizeCollapsesCaseAndWhitespace() {
+    XCTAssertEqual(TitleIdentity.normalize(title: "  Steins;Gate  "), "steins;gate")
+    XCTAssertEqual(TitleIdentity.normalize(title: "Attack   on Titan"), "attack on titan")
+  }
+}
+
+final class ProviderRankingTests: XCTestCase {
+  func testRankingOrdersProvidersAndKeepsUnrankedLast() {
+    let ranking = ProviderRanking(order: [.kinoPub, .anime365])
+    XCTAssertEqual(ranking.rank(.kinoPub), 0)
+    XCTAssertEqual(ranking.rank(.anime365), 1)
+    XCTAssertNil(ranking.rank(ProviderID(rawValue: "other")!))
+    XCTAssertEqual(ranking.preferredProvider(in: [.anime365, .kinoPub]), .kinoPub)
+    XCTAssertNil(ranking.preferredProvider(in: [ProviderID(rawValue: "other")!]))
+  }
+}
+
+final class TitleMergerTests: XCTestCase {
+  private func summary(_ provider: ProviderID, id: Int, title: String, year: Int) -> MediaSummary {
+    MediaSummary(
+      id: ContentID(provider: provider, rawValue: "\(id)")!,
+      title: title,
+      year: year,
+      type: "serial",
+      cast: "",
+      director: "",
+      genres: [],
+      posters: PosterSet(small: "", medium: ""))!
+  }
+
+  func testDuplicateTitleKeepsHighestRankedProvider() {
+    let kino = summary(.kinoPub, id: 1, title: "Naruto", year: 2002)
+    let anime = summary(.anime365, id: 2, title: "Naruto", year: 2002)
+    let merged = TitleMerger.merge([anime, kino], ranking: ProviderRanking(order: [.kinoPub, .anime365]))
+    XCTAssertEqual(merged.map(\.id), [kino.id])
+  }
+
+  func testDistinctTitlesSurvive() {
+    let kino = summary(.kinoPub, id: 1, title: "A", year: 2000)
+    let anime = summary(.anime365, id: 2, title: "B", year: 2001)
+    let merged = TitleMerger.merge([kino, anime], ranking: ProviderRanking(order: [.kinoPub, .anime365]))
+    XCTAssertEqual(merged.count, 2)
+  }
+}

@@ -114,3 +114,123 @@ extension ProviderQualifiedID: Comparable {
     return lhs.rawValue < rhs.rawValue
   }
 }
+
+// MARK: - Cross-provider title identity
+
+/// Logical identity of a title across providers, used as the dedup key when aggregating results.
+/// Strongest signal first: any shared external id (MAL / AniList / IMDb), else normalized title+year.
+public struct TitleIdentity: Equatable, Hashable, Sendable {
+  public let mal: Int?
+  public let anilist: Int?
+  public let imdb: String?
+  public let normalizedTitle: String
+  public let year: Int?
+
+  public init(mal: Int?, anilist: Int?, imdb: String?, normalizedTitle: String, year: Int?) {
+    self.mal = mal
+    self.anilist = anilist
+    self.imdb = imdb
+    self.normalizedTitle = normalizedTitle
+    self.year = year
+  }
+
+  /// Titles are the same when any external id intersects, or when the normalized title and year
+  /// both match (year nil on both sides is accepted — a title-only match).
+  public static func == (lhs: TitleIdentity, rhs: TitleIdentity) -> Bool {
+    if lhs.mal != nil, lhs.mal == rhs.mal { return true }
+    if lhs.anilist != nil, lhs.anilist == rhs.anilist { return true }
+    if lhs.imdb != nil, lhs.imdb == rhs.imdb { return true }
+    return lhs.normalizedTitle == rhs.normalizedTitle && lhs.year == rhs.year
+  }
+
+  public static func normalize(title: String) -> String {
+    title
+      .lowercased()
+      .split(whereSeparator: \.isWhitespace)
+      .joined(separator: " ")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+}
+
+public extension MediaSummary {
+  var titleIdentity: TitleIdentity {
+    TitleIdentity(
+      mal: nil, anilist: nil, imdb: nil,
+      normalizedTitle: TitleIdentity.normalize(title: title),
+      year: year > 0 ? year : nil)
+  }
+}
+
+public extension MediaDetails {
+  var titleIdentity: TitleIdentity {
+    TitleIdentity(
+      mal: metadata.externalIDs.mal,
+      anilist: metadata.externalIDs.anilist,
+      imdb: metadata.externalIDs.imdb,
+      normalizedTitle: TitleIdentity.normalize(title: localizedTitle),
+      year: metadata.year)
+  }
+}
+
+/// Ordered provider preference for duplicate titles (highest priority first). The default order is
+/// provided by the composition root; a future user setting may override it.
+public struct ProviderRanking: Equatable, Sendable {
+  public let order: [ProviderID]
+
+  public init(order: [ProviderID]) {
+    self.order = order
+  }
+
+  /// Rank of a provider (0 = highest). `nil` when the provider is unranked (kept after ranked ones).
+  public func rank(_ provider: ProviderID) -> Int? {
+    order.firstIndex(of: provider)
+  }
+
+  /// The highest-priority provider among the candidates, or `nil` when none are ranked.
+  public func preferredProvider(in candidates: [ProviderID]) -> ProviderID? {
+    candidates
+      .compactMap { provider -> (ProviderID, Int)? in
+        rank(provider).map { (provider, $0) }
+      }
+      .min { $0.1 < $1.1 }
+      .map { $0.0 }
+  }
+}
+
+/// Collapses provider results by `TitleIdentity`, keeping the highest-ranked provider's entry.
+/// Unranked providers keep their entries after ranked ones (never silently dropped).
+public enum TitleMerger {
+  public static func merge(_ items: [MediaSummary], ranking: ProviderRanking) -> [MediaSummary] {
+    var winnerByKey: [TitleIdentity: MediaSummary] = [:]
+    var order: [TitleIdentity] = []
+    for item in items {
+      let key = item.titleIdentity
+      if let existing = winnerByKey[key] {
+        if Self.isHigherPriority(item, than: existing, ranking: ranking) {
+          winnerByKey[key] = item
+        }
+      } else {
+        winnerByKey[key] = item
+        order.append(key)
+      }
+    }
+    return order.compactMap { winnerByKey[$0] }
+  }
+
+  private static func isHigherPriority(
+    _ candidate: MediaSummary,
+    than current: MediaSummary,
+    ranking: ProviderRanking
+  ) -> Bool {
+    switch (ranking.rank(candidate.id.provider), ranking.rank(current.id.provider)) {
+    case let (candidateRank?, currentRank?):
+      return candidateRank < currentRank
+    case (_?, nil):
+      return true
+    case (nil, _?):
+      return false
+    case (nil, nil):
+      return false // keep the first seen
+    }
+  }
+}
