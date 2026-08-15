@@ -369,6 +369,7 @@ final class PlayerManager: ObservableObject {
           let data = try? Data(contentsOf: url)
     else { return }
     let cues = SubtitleCueParser.parse(data)
+    Logger.app.debug("subtitle: parsed \(cues.count) cues from \(url.lastPathComponent)")
     externalSubtitleCues = cues
     externalSubtitlesEnabled = !cues.isEmpty
   }

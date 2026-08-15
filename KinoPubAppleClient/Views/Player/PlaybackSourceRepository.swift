@@ -2,6 +2,8 @@ import Foundation
 @preconcurrency import KinoPubKit
 import KinoPubData
 import KinoPubDomain
+import KinoPubLogging
+import OSLog
 
 nonisolated struct PlaybackSourceDescriptor: Sendable {
   /// Provider-qualified identity of the playable item (series for episodes, title for movies).
@@ -195,8 +197,15 @@ actor PlaybackSourceRepository {
   /// Fetches the provider's subtitle file and writes it to a local temp file. Called off the
   /// playback critical path; a failure simply leaves subtitles absent.
   func materializeSubtitle(for remoteURL: URL?) async -> URL? {
-    guard let remoteURL, let playbackRepository else { return nil }
-    guard let data = try? await playbackRepository.subtitleData(for: remoteURL), !data.isEmpty else { return nil }
+    guard let remoteURL, let playbackRepository else {
+      Logger.app.debug("subtitle: no remote url or repository")
+      return nil
+    }
+    guard let data = try? await playbackRepository.subtitleData(for: remoteURL), !data.isEmpty else {
+      Logger.app.debug("subtitle: fetch returned no data for \(remoteURL.absoluteString.prefix(60))")
+      return nil
+    }
+    Logger.app.debug("subtitle: fetched \(data.count) bytes, head \(String(data: data.prefix(12), encoding: .utf8) ?? "?")")
     return subtitleMaterializer.materialize(data, remoteURL: remoteURL)
   }
 
