@@ -219,12 +219,13 @@ public enum TitleMerger {
       }
     }
     // Franchise seasons ("... 3 сезон", "Mushoku Tensei III") collapse into one result so the
-    // search does not list every season separately.
+    // search does not list every season separately. The key is provider-scoped: a kino.pub entry
+    // with a similar base title must not replace an Anime365 release.
     var merged = order.compactMap { winnerByKey[$0] }
     var franchiseWinners: [String: MediaSummary] = [:]
     var franchiseOrder: [String] = []
     for item in merged {
-      let key = item.franchiseKey
+      let key = item.id.provider.rawValue + "|" + item.franchiseKey
       if let existing = franchiseWinners[key] {
         if Self.isHigherPriority(item, than: existing, ranking: ranking) {
           franchiseWinners[key] = item

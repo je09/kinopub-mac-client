@@ -109,6 +109,10 @@ struct MediaEpisodesSection: View {
 
   /// Default to the season holding the last watched episode; fall back to the first season.
   private func currentSeason(in seasons: [MediaSeasonDisplay]) -> MediaSeasonDisplay {
+    if let id = model.selectedFranchiseID,
+       let match = seasons.first(where: { $0.number == id }) {
+      return match
+    }
     if let number = model.selectedSeasonNumber,
        let match = seasons.first(where: { $0.number == number }) {
       return match
