@@ -153,7 +153,24 @@ final class LocalWatchProgressStore {
     persist()
   }
 
-  /// Transitional kino.pub boundary for player code that still exposes numeric transport IDs.
+  /// Provider-aware progress write; the preferred path for all providers.
+  func recordProgress(
+    contentID: ContentID,
+    position: Double,
+    duration: Double,
+    season: Int?,
+    episode: Int?
+  ) {
+    guard let record = PlaybackRecord(
+      contentID: contentID,
+      position: position,
+      duration: duration,
+      updatedAt: now())
+    else { return }
+    recordProgress(record, season: season, episode: episode)
+  }
+
+  /// Transitional kino.pub boundary for legacy callers that still expose numeric transport IDs.
   func recordProgress(mediaId: Int, position: Double, duration: Double, season: Int?, episode: Int?) {
     guard let contentID = ContentID(provider: .kinoPub, integerValue: mediaId),
           let record = PlaybackRecord(

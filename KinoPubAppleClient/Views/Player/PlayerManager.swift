@@ -234,7 +234,7 @@ final class PlayerManager: ObservableObject {
     if watchMode == .media {
       let duration = player.currentItem?.duration.seconds ?? 0
       localProgressStore.recordProgress(
-        mediaId: playItem.contentID.integerValue ?? 0,
+        contentID: playItem.contentID,
         position: time,
         duration: duration,
         season: playItem.seasonNumber,
@@ -699,7 +699,7 @@ final class PlayerManager: ObservableObject {
     guard watchMode == .media else { return }
     let duration = player.currentItem?.duration.seconds ?? 0
     guard duration.isFinite, duration > 0 else { return }
-    localProgressStore.clear(id: playItem.contentID.integerValue ?? 0)
+    localProgressStore.clear(playItem.contentID)
     libraryState.recordPlaybackFinished(
       itemId: playItem.contentID,
       episodeId: playItem.episodeID)

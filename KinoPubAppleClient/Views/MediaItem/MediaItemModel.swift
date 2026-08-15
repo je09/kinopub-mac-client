@@ -30,6 +30,7 @@ class MediaItemModel: ObservableObject {
   /// Optional IMDb trailer fallback for providers without their own trailers (Anime365).
   private let trailerProvider: (any TrailerProviding)?
   private let imdbSearchProvider: (any IMDbSearchProviding)?
+  private let imdbIDCache: (any IMDbIDCaching)?
   /// Resolves a provider trailer episode's stream (Anime365 preview entries); nil for providers
   /// with a direct trailer URL.
   private let trailerResolver: (@Sendable (ContentID, EpisodeID) async -> URL?)?
@@ -116,8 +117,7 @@ class MediaItemModel: ObservableObject {
   /// The locally recorded resume point for THIS item, if any. The store keeps one entry per item
   /// (the most-recently-watched video/episode), keyed by `(season, episode)`.
   private var localEntry: LocalWatchEntry? {
-    guard let contentID = LegacyMediaIdentity.contentID(for: mediaItemId) else { return nil }
-    return localProgressStore.allEntries().first { $0.id == contentID }
+    localProgressStore.allEntries().first { $0.id == contentID }
   }
 
   /// Locally recorded resume position (seconds) for a specific video/episode of this item, or 0.
@@ -295,6 +295,7 @@ class MediaItemModel: ObservableObject {
     trailerProvider: (any TrailerProviding)? = nil,
     imdbSearchProvider: (any IMDbSearchProviding)? = NoopIMDbSearchProvider(),
     trailerResolver: (@Sendable (ContentID, EpisodeID) async -> URL?)? = nil,
+    imdbIDCache: (any IMDbIDCaching)? = nil,
     recommendationsRepository: any RecommendationRepository,
     downloadManager: DownloadManager<DownloadMeta>,
     linkProvider: NavigationLinkProvider,
@@ -314,6 +315,7 @@ class MediaItemModel: ObservableObject {
     self.watchStateSyncer = watchStateSyncer
     self.trailerProvider = trailerProvider
     self.imdbSearchProvider = imdbSearchProvider
+    self.imdbIDCache = imdbIDCache
     self.trailerResolver = trailerResolver
     self.episodesProvider = episodesProvider
     self.creditsProvider = creditsProvider
@@ -418,12 +420,18 @@ class MediaItemModel: ObservableObject {
       await resolveIMDbEnrichment(imdbID: imdb)
       return
     }
-    // Providers without a native IMDb id (Anime365): search by title (romaji first, then local).
-    guard let search = imdbSearchProvider, let provider = trailerProvider else { return }
+    // Providers without a native IMDb id (Anime365): the resolved id is cached across sessions,
+    // so the romaji search runs once per title.
+    if let cached = await imdbIDCache?.cachedID(for: contentID) {
+      await resolveIMDbEnrichment(imdbID: cached)
+      return
+    }
+    guard let search = imdbSearchProvider else { return }
     let terms = [details.originalTitle, details.localizedTitle]
       .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
       .filter { !$0.isEmpty }
     guard let imdb = await search.imdbID(terms: terms, year: details.metadata.year) else { return }
+    await imdbIDCache?.store(imdb, for: contentID)
     await resolveIMDbEnrichment(imdbID: imdb)
   }
 

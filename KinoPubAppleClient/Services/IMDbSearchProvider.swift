@@ -107,6 +107,43 @@ actor IMDbSearchProvider: IMDbSearchProviding {
     return candidates.first(where: { $0.isSeries == true })?.id
   }
 
+  /// IMDb aggregate rating (0–10) for a resolved id.
+  func rating(imdbID: String) async -> Double? {
+    guard let endpoint = URL(string: "https://api.graphql.imdb.com/") else { return nil }
+    var request = URLRequest(url: endpoint)
+    request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.setValue("imdb-web-next-localized", forHTTPHeaderField: "x-imdb-client-name")
+    request.httpBody = try? JSONEncoder().encode(RatingBody(variables: ["id": "tt\(imdbID)"]))
+    guard let (data, response) = try? await session.data(for: request),
+          let http = response as? HTTPURLResponse, http.statusCode == 200,
+          let payload = try? JSONDecoder().decode(RatingResponse.self, from: data)
+    else { return nil }
+    return payload.rating
+  }
+
+  private struct RatingBody: Encodable {
+    let operationName = "Rating"
+    let query = """
+    query Rating($id: ID!) {
+      title(id: $id) { ratingsSummary { aggregateRating } }
+    }
+    """
+    let variables: [String: String]
+  }
+
+  private struct RatingResponse: Decodable {
+    struct Data: Decodable {
+      struct Title: Decodable {
+        struct RatingsSummary: Decodable { let aggregateRating: Double? }
+        let ratingsSummary: RatingsSummary?
+      }
+      let title: Title?
+    }
+    let data: Data?
+    var rating: Double? { data?.title?.ratingsSummary?.aggregateRating }
+  }
+
   private nonisolated static let graphQLQuery = """
   query Search($c: AdvancedTitleSearchConstraints!) {
     advancedTitleSearch(first: 6, constraints: $c) {
