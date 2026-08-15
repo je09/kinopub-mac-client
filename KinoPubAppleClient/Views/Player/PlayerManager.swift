@@ -567,6 +567,7 @@ final class PlayerManager: ObservableObject {
     PlaybackSourceDescriptor(
       contentID: playItem.contentID,
       mediaID: playItem.transportID,
+      episodeID: playItem.episodeID,
       files: playItem.files,
       trailerURL: playItem.trailerURL,
       isThreeDimensional: is3D)

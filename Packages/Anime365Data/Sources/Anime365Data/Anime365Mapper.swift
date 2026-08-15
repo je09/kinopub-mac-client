@@ -51,6 +51,7 @@ public nonisolated enum Anime365Mapper {
         wide: nil),
       metadata: MediaMetadata(
         year: series.year,
+        plot: series.descriptions?.first?.value?.trimmingCharacters(in: .whitespacesAndNewlines),
         genres: series.typeTitle.map { [$0] } ?? [],
         rating: series.worldArtScore,
         malRating: series.myAnimeListScore,

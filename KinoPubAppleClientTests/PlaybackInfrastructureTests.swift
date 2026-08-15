@@ -94,6 +94,7 @@ final class PlaybackSourceRepositoryTests: XCTestCase {
     let descriptor = PlaybackSourceDescriptor(
       contentID: ContentID(provider: .kinoPub, integerValue: 1),
       mediaID: 42,
+      episodeID: nil,
       files: [file],
       trailerURL: nil,
       isThreeDimensional: false)
@@ -129,12 +130,14 @@ final class PlaybackSourceRepositoryTests: XCTestCase {
     let kinoPub = PlaybackSourceDescriptor(
       contentID: ContentID(provider: .kinoPub, integerValue: 1),
       mediaID: 42,
+      episodeID: nil,
       files: [file],
       trailerURL: nil,
       isThreeDimensional: false)
     let anime365 = PlaybackSourceDescriptor(
       contentID: ContentID(provider: .anime365, integerValue: 1),
       mediaID: 42,
+      episodeID: nil,
       files: [file],
       trailerURL: nil,
       isThreeDimensional: false)

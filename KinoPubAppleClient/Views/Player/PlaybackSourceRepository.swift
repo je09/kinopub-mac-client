@@ -9,6 +9,8 @@ nonisolated struct PlaybackSourceDescriptor: Sendable {
   let contentID: ContentID?
   /// Transport media id used to mint fresh playback files (kino.pub media-links).
   let mediaID: Int
+  /// The episode being played (nil for whole-item playables); needed by provider playback resolvers.
+  let episodeID: EpisodeID?
   let files: [PlaybackFile]
   let trailerURL: String?
   let isThreeDimensional: Bool
@@ -127,7 +129,7 @@ actor PlaybackSourceRepository {
     if let playbackRepository, let contentID = descriptor.contentID {
       let source = try await playbackRepository.playbackSource(
         for: contentID,
-        episode: nil,
+        episode: descriptor.episodeID,
         translation: nil)
       return .remote(source.url, .hls4)
     }

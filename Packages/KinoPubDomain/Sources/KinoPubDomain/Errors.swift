@@ -20,3 +20,46 @@ public enum ProviderError: Error, Equatable, Sendable {
   case unauthorized
   case unknown
 }
+
+extension MediaError: LocalizedError {
+  public var errorDescription: String? {
+    switch self {
+    case .notFound:
+      return "Title not found."
+    case .unavailable:
+      return "Playback is unavailable for this title."
+    case .subscriptionRequired:
+      return "A subscription is required to watch this title."
+    case .invalidContent:
+      return "This content isn't available from this provider."
+    case .transport(let providerError):
+      return providerError.errorDescription
+    }
+  }
+}
+
+extension ProviderError: LocalizedError {
+  public var errorDescription: String? {
+    switch self {
+    case .offline:
+      return "You're offline. Check your connection."
+    case .timeout:
+      return "The request timed out. Try again."
+    case .httpStatus(let code):
+      return "The service returned an error (HTTP \(code))."
+    case .decoding:
+      return "The service returned unreadable data."
+    case .cancelled:
+      return "The request was cancelled."
+    case .rateLimited(let retryAfter):
+      if let retryAfter {
+        return "Too many requests. Try again in \(Int(retryAfter))s."
+      }
+      return "Too many requests. Try again shortly."
+    case .unauthorized:
+      return "The account session expired. Sign in again."
+    case .unknown:
+      return "An unexpected error occurred."
+    }
+  }
+}
