@@ -50,6 +50,11 @@ public actor Anime365WatchingRepository: WatchingRepository {
     return fresh
   }
 
+  /// The user's watched episode count per series (the site animelist "N / total" rows).
+  public func watchedCounts() async throws -> [Int: Int] {
+    try await rows().compactMapValues(\.watchedEpisodes)
+  }
+
   private func airing() async throws -> [Series] {
     if let cachedAiring, let cacheDate, Date().timeIntervalSince(cacheDate) < Self.cacheTTL {
       return cachedAiring

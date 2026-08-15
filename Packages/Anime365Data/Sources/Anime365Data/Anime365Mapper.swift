@@ -32,21 +32,44 @@ public nonisolated enum Anime365Mapper {
   public static func details(
     from series: Series,
     episodes: [Episode],
-    durationsByEpisode: [Int: TimeInterval] = [:]
+    durationsByEpisode: [Int: TimeInterval] = [:],
+    watchedCount: Int? = nil
   ) -> MediaDetails? {
     guard let contentID = ContentID(provider: .anime365, integerValue: series.id),
           let title = Self.title(of: series)
     else { return nil }
     // The API has no per-episode thumbnails; the series poster fills the episode cards.
     let poster = Self.url(series.posterUrl) ?? Self.url(series.posterUrlSmall)
+    // The site tracks the watched state as a per-series count ("N / total"): the first N episodes
+    // of the series (sorted by number) are watched. Per-series counts stay correct through the
+    // franchise part merge (each part keeps its own count).
+    let tvEpisodes = episodes.filter { $0.episodeType == nil || $0.episodeType == "tv" }
+    let ordered = tvEpisodes
+      .compactMap { episode(from: $0, posterURL: poster, duration: durationsByEpisode[$0.id]) }
+      .sorted { ($0.number, Self.leadingNumber($0.title)) < ($1.number, Self.leadingNumber($1.title)) }
+    let watchedEpisodeIDs: Set<Int> = {
+      guard let watchedCount, watchedCount > 0 else { return [] }
+      return Set(ordered.prefix(watchedCount).compactMap { $0.id.integerValue })
+    }()
     let season = MediaSeason(
       id: 1,
       number: Self.seasonNumber(of: series) ?? 1,
       title: title,
-      // The API returns episodes in an unspecified order; sort by episode number for the shelf.
-      episodes: episodes
-        .compactMap { episode(from: $0, posterURL: poster, duration: durationsByEpisode[$0.id]) }
-        .sorted { ($0.number, Self.leadingNumber($0.title)) < ($1.number, Self.leadingNumber($1.title)) })
+      episodes: ordered.map { episode in
+        guard let numericID = episode.id.integerValue, watchedEpisodeIDs.contains(numericID) else {
+          return episode
+        }
+        return MediaEpisode(
+          id: episode.id,
+          number: episode.number,
+          title: episode.title,
+          durationSeconds: episode.durationSeconds,
+          thumbnailURL: episode.thumbnailURL,
+          watched: true,
+          watching: episode.watching,
+          translations: episode.translations,
+          files: episode.files)
+      })
     // Preview entries ("Трейлер", episodeType "preview") are the provider's trailer: kept out of
     // the episode shelf but exposed as the trailer source (resolved through the episode pipeline).
     let trailerEpisode = episodes
@@ -99,7 +122,8 @@ public nonisolated enum Anime365Mapper {
   public static func episode(
     from episode: Episode,
     posterURL: URL? = nil,
-    duration: TimeInterval? = nil
+    duration: TimeInterval? = nil,
+    watched: Bool = false
   ) -> MediaEpisode? {
     guard let episodeID = EpisodeID(provider: .anime365, integerValue: episode.id) else { return nil }
     // The series carries the main episodes ("tv") plus OP/ED/preview extras ("opening", "ending",
@@ -115,7 +139,7 @@ public nonisolated enum Anime365Mapper {
       title: title.isEmpty ? label : title,
       durationSeconds: duration ?? 0,
       thumbnailURL: posterURL,
-      watched: false,
+      watched: watched,
       watching: MediaWatchProgress(position: 0, duration: 0),
       files: [])
   }

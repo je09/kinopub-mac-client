@@ -63,6 +63,8 @@ nonisolated struct Anime365Provider {
   let favorites: Anime365FavoritesRepository
   /// Animelist status sync (site form, uses the session cookie from /api/login).
   let animelist: Anime365AnimelistRepository
+  /// Watching feeds + the per-series watched counts (animelist-driven).
+  let watching: Anime365WatchingRepository
   let authentication: any ProviderAuthentication
   /// Transient site credentials for the login form.
   let credentialsBox: Anime365CredentialsBox
@@ -85,11 +87,16 @@ nonisolated struct Anime365Provider {
       tokenProvider: nil)
     self.client = client
     self.siteClient = siteClient
-    self.catalog = Anime365CatalogAdapter(client: client)
+    self.animelist = Anime365AnimelistRepository(siteClient: siteClient)
+    let watching = Anime365WatchingRepository(
+      client: client, siteClient: siteClient, animelist: animelist)
+    self.watching = watching
+    self.catalog = Anime365CatalogAdapter(
+      client: client,
+      watchedCounts: { [watching] in (try? await watching.watchedCounts()) ?? [:] })
     self.episodes = Anime365EpisodeAdapter(client: client)
     self.playback = Anime365PlaybackAdapter(client: client)
     self.favorites = Anime365FavoritesRepository(client: client)
-    self.animelist = Anime365AnimelistRepository(siteClient: siteClient)
     let credentialsBox = Anime365CredentialsBox()
     self.credentialsBox = credentialsBox
     self.authentication = Anime365AuthenticationAdapter(

@@ -839,13 +839,19 @@ class MediaItemModel: ObservableObject {
           season: season,
           value: newState)
         toastMessage = newState ? .success("Marked as watched".localized) : .info("Marked as unwatched".localized)
-        // Mirror the episode count to the provider's animelist (Anime365 tracks "N / total").
+        // Mirror the episode count to the provider's animelist (Anime365 tracks "N / total" per
+        // series). The merged franchise view toggles episodes of sibling series, so the count is
+        // scoped to the episode's own series, not the whole opened title.
         if let syncer = watchStateSyncer {
-          let seasonEpisodes = details?.seasons.flatMap { season in
+          let seriesDetails = franchiseDetails.first { candidate in
+            candidate.value.seasons.flatMap(\.episodes).contains { $0.id == episode.id }
+          }?.value ?? details
+          let targetID = seriesDetails?.contentID ?? contentID
+          let seasonEpisodes = seriesDetails?.seasons.flatMap { season in
             season.episodes.map { (season, $0) }
           } ?? []
           let watchedCount = seasonEpisodes.filter { isEpisodeWatched($0.1, season: $0.0.number) }.count
-          await syncer(contentID, watchedCount > 0, watchedCount, seasonEpisodes.count)
+          await syncer(targetID, watchedCount > 0, watchedCount, seasonEpisodes.count)
         }
       } catch is CancellationError {
         // Optimistic state already rolled back by the repository; nothing to do.

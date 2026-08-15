@@ -9,12 +9,19 @@ import KinoPubDomain
 /// the cursor can ride the domain query).
 public struct Anime365CatalogAdapter: CatalogRepository {
   private let client: any HTTPClient
+  /// The user's watched episode count per series (the animelist); nil when unavailable.
+  private let watchedCounts: (@Sendable () async -> [Int: Int])?
   /// Page size for local offset slicing.
   public var pageSize: Int
 
-  public init(client: any HTTPClient, pageSize: Int = 50) {
+  public init(
+    client: any HTTPClient,
+    pageSize: Int = 50,
+    watchedCounts: (@Sendable () async -> [Int: Int])? = nil
+  ) {
     self.client = client
     self.pageSize = pageSize
+    self.watchedCounts = watchedCounts
   }
 
   public func mediaSummaries(
@@ -55,8 +62,9 @@ public struct Anime365CatalogAdapter: CatalogRepository {
         with: TranslationsListRequest(seriesId: id),
         decodingType: ListEnvelope<Translation>.self).data
       let durations = Anime365Mapper.durationsByEpisode(from: translations)
+      let watchedCount = await watchedCounts?()[id]
       guard let details = Anime365Mapper.details(
-        from: series, episodes: episodes, durationsByEpisode: durations) else {
+        from: series, episodes: episodes, durationsByEpisode: durations, watchedCount: watchedCount) else {
         throw MediaError.invalidContent(contentID)
       }
       return details
