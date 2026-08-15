@@ -6019,40 +6019,6 @@
     "Copy" : {
 
     },
-    "Credits" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Credits"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Авторы"
-          }
-        }
-      }
-    },
-    "Current maintainer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Current maintainer"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Текущий мейнтейнер"
-          }
-        }
-      }
-    },
     "Couldn't load comments" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6554,6 +6520,40 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Yaratish"
+          }
+        }
+      }
+    },
+    "Credits" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credits"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Авторы"
+          }
+        }
+      }
+    },
+    "Current maintainer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current maintainer"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Текущий мейнтейнер"
           }
         }
       }
@@ -7537,6 +7537,23 @@
         }
       }
     },
+    "Developer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Developer"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разработчик"
+          }
+        }
+      }
+    },
     "Device" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7768,23 +7785,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Qurilma sozlamalari"
-          }
-        }
-      }
-    },
-    "Developer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Developer"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Разработчик"
           }
         }
       }
@@ -9637,6 +9637,9 @@
           }
         }
       }
+    },
+    "Email" : {
+
     },
     "English" : {
       "extractionState" : "stale",
@@ -20040,6 +20043,9 @@
           }
         }
       }
+    },
+    "Password" : {
+
     },
     "Pause" : {
 

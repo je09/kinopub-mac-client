@@ -19,7 +19,10 @@ public protocol CredentialsProviding: Sendable {
 ///
 /// `/api/login` (password in query) is intentionally never used.
 public struct Anime365AuthenticationAdapter: ProviderAuthentication {
+  /// API client (`/api/...`): accessToken + me.
   private let client: any HTTPClient
+  /// Site client (site root, no `/api` prefix): the login form lives on the site.
+  private let siteClient: any HTTPClient
   /// Reads the registered API-client id live (editable in Settings without restarting).
   private let appIDProvider: @Sendable () -> String
   /// Site credentials for the login form (transient).
@@ -33,11 +36,13 @@ public struct Anime365AuthenticationAdapter: ProviderAuthentication {
 
   public init(
     client: any HTTPClient,
+    siteClient: any HTTPClient,
     appIDProvider: @escaping @Sendable () -> String,
     credentials: any CredentialsProviding,
     tokens: any SessionTokenStoring
   ) {
     self.client = client
+    self.siteClient = siteClient
     self.appIDProvider = appIDProvider
     self.credentials = credentials
     self.tokens = tokens
@@ -59,13 +64,14 @@ public struct Anime365AuthenticationAdapter: ProviderAuthentication {
       throw AuthenticationError.cancelled
     }
     do {
-      // Site login form: GET the page for the CSRF token, then POST email+password. The session
-      // cookie lands in the client's cookie store and authenticates the /accessToken exchange.
-      let page = try await client.performRawRequest(with: LoginPageRequest())
+      // Site login form (site root, NOT /api): GET the page for the CSRF token, then POST
+      // email+password. The session cookie lands in the site client's cookie store and
+      // authenticates the /accessToken exchange on the API client.
+      let page = try await siteClient.performRawRequest(with: LoginPageRequest())
       guard let csrf = LoginPageParser.csrfToken(from: String(decoding: page, as: UTF8.self)) else {
         throw AuthenticationError.failed
       }
-      _ = try await client.performRawRequest(with: LoginFormRequest(
+      _ = try await siteClient.performRawRequest(with: LoginFormRequest(
         csrf: csrf,
         email: credentials.email,
         password: credentials.password))

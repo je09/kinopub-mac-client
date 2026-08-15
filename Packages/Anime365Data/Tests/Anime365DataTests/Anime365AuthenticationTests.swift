@@ -65,6 +65,7 @@ final class Anime365AuthenticationTests: XCTestCase {
   ) -> (Anime365AuthenticationAdapter, ScriptedAuthClient, ScriptedCredentials, TokenMemory) {
     (Anime365AuthenticationAdapter(
       client: client,
+      siteClient: client,
       appIDProvider: { "test-app" },
       credentials: credentials,
       tokens: tokens),

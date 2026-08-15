@@ -28,6 +28,8 @@ public struct LoginFormRequest: Endpoint {
 public enum LoginPageParser {
   public static func csrfToken(from html: String) -> String? {
     let patterns = [
+      // The site embeds csrf in the JS config (`"csrf":"..."`) and in the form input.
+      #""csrf":"([^"]+)""#,
       #"name=["']csrf["'][^>]*value=["']([^"']+)"#,
       #"value=["']([^"']+)["'][^>]*name=["']csrf["']"#,
     ]
