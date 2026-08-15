@@ -57,12 +57,8 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
       let translations = try await client.performRequest(
         with: TranslationsListRequest(seriesId: seriesID),
         decodingType: ListEnvelope<Translation>.self).data
-      // Prefer a Russian voiceover; fall back to any active translation (a translation picker is
-      // a player-level concern).
-      let active = translations.filter { $0.isActive == 1 }
-      let defaultID = active.first { $0.type == "voiceRu" && $0.typeLang == "ru" }?.id
-        ?? active.first?.id
-      guard let defaultID else {
+      // Any active translation (a translation picker is a player-level concern).
+      guard let defaultID = translations.first(where: { $0.isActive == 1 })?.id else {
         throw MediaError.unavailable(contentID)
       }
       translationID = defaultID
