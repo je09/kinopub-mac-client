@@ -223,13 +223,11 @@ final class PlayerManager: ObservableObject {
     var remoteTime: TimeInterval = 0
     do {
       let metadata = playItem.metadata
-      let mark = try await watchProgressSync.fetch(
+      let mark = try await watchProgressSync.fetchResumeTime(
         id: metadata.id,
         video: metadata.video,
         season: metadata.season)
-      remoteTime = mark.item.videos?.first?.time
-        ?? mark.item.seasons?.first?.episodes.first?.time
-        ?? 0
+      remoteTime = TimeInterval(mark)
     } catch is CancellationError {
       return
     } catch {

@@ -1,5 +1,4 @@
 import Foundation
-import KinoPubBackend
 import KinoPubLogging
 import OSLog
 
@@ -42,8 +41,14 @@ actor WatchProgressSync {
     worker = Task { await drain() }
   }
 
-  func fetch(id: Int, video: Int?, season: Int?) async throws -> WatchData {
-    try await actionsService.fetchWatchMark(id: id, video: video, season: season)
+  /// Server-recorded resume position (seconds) for a video/episode, or 0. The transport payload is
+  /// unwrapped here so the player never sees the mark DTO.
+  func fetchResumeTime(id: Int, video: Int?, season: Int?) async throws -> Int {
+    let data = try await actionsService.fetchWatchMark(id: id, video: video, season: season)
+    let seconds = data.item.videos?.first?.time
+      ?? data.item.seasons?.first?.episodes.first?.time
+      ?? 0
+    return Int(seconds)
   }
 
   func shutdown() {
