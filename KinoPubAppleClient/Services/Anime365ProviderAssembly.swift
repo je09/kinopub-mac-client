@@ -21,7 +21,7 @@ nonisolated enum Anime365Endpoint {
   /// API base: https://smotret-anime.com/api
   static let baseURL = URL(string: "https://smotret-anime.com/api")
     ?? URL(fileURLWithPath: "/")
-  /// Site root (no `/api` prefix) for animelist forms.
+  /// Site root (no `/api` prefix) for animelist forms and catalog pages.
   static let siteBaseURL = URL(string: "https://smotret-anime.com")
     ?? URL(fileURLWithPath: "/")
 }

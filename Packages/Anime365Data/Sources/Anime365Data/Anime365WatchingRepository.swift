@@ -78,7 +78,11 @@ public actor Anime365WatchingRepository: WatchingRepository {
   /// The franchise watch-order hierarchy from the series page (sibling seasons in order).
   public func watchOrder(seriesID: Int) async throws -> [Anime365WatchOrderEntry] {
     let page = try await siteClient.performRawRequest(with: CatalogPageRequest(seriesID: seriesID))
-    return Anime365WatchOrderParser.parse(from: String(decoding: page, as: UTF8.self))
+    let html = String(decoding: page, as: UTF8.self)
+    let isLogin = html.contains("users/login") || html.contains("Вход - Anime")
+    let marker = html.contains("Порядок просмотра")
+    NSLog("watchOrder catalog/\(seriesID): bytes=\(page.count) loginShell=\(isLogin) hasMarker=\(marker)")
+    return Anime365WatchOrderParser.parse(from: html)
   }
 
   /// The watching screen buckets series by kino.pub content types; anime series belong to the
