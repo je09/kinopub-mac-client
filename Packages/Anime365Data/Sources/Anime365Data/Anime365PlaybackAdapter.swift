@@ -107,8 +107,16 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
   // MARK: - PlaybackRepository
 
   public func subtitleData(for url: URL) async throws -> Data? {
-    // The VTT endpoint is session-cookie-protected: the token query param returns the login page.
-    return try await client.performSiteRequest(url: url)
+    // The VTT endpoint accepts the access token as a query param (verified live: it returns the
+    // WebVTT payload; the site session cookie is not required for the /translations/vtt endpoint).
+    let token = try await client.accessToken()
+    var finalURL = url
+    if let token, !token.isEmpty,
+       var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+      components.queryItems = (components.queryItems ?? []) + [URLQueryItem(name: "access_token", value: token)]
+      if let updated = components.url { finalURL = updated }
+    }
+    return try await client.performSiteRequest(url: finalURL)
   }
 
   /// Prefers an active Russian-subtitled rendition (the app UI is Russian), then any subtitled
