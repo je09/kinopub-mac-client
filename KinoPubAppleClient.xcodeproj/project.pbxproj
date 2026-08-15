@@ -107,6 +107,7 @@ E77624160114AA24E7CE6F3D /* ProviderSessionStore.swift in Sources */ = {isa = PB
 E5C4F84700BBF77BE7158115 /* Anime365ProviderAssembly.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0DDAE6A4741CDF9449395B3 /* Anime365ProviderAssembly.swift */; };
 C8B965C6C7429504E4E3B52D /* SessionTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031EF5C4ACC590F783F1DDBB /* SessionTokenStore.swift */; };
 FF948F8025E80AD3908CA13C /* ProviderAccounts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FAB87EC5789AF566DF8AEC1 /* ProviderAccounts.swift */; };
+42F63FE5BFF516DB0866C693 /* AggregatingSearchRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B789B2255C7B89CFF2A455AC /* AggregatingSearchRepository.swift */; };
 		AB1000000000000000000016 /* LegacyMediaIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000015 /* LegacyMediaIdentity.swift */; };
 		AB1000000000000000000018 /* MediaDetailsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000017 /* MediaDetailsModel.swift */; };
 		AB100000000000000000001A /* ProviderUnavailableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000019 /* ProviderUnavailableView.swift */; };
@@ -284,6 +285,7 @@ B6BA5C54863D603F8ECF7B99 /* ProviderSessionStore.swift */ = {isa = PBXFileRefere
 B0DDAE6A4741CDF9449395B3 /* Anime365ProviderAssembly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Anime365ProviderAssembly.swift; path = "KinoPubAppleClient/Services/Anime365ProviderAssembly.swift"; sourceTree = SOURCE_ROOT; };
 031EF5C4ACC590F783F1DDBB /* SessionTokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SessionTokenStore.swift; path = "KinoPubAppleClient/Services/SessionTokenStore.swift"; sourceTree = SOURCE_ROOT; };
 3FAB87EC5789AF566DF8AEC1 /* ProviderAccounts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderAccounts.swift; path = "KinoPubAppleClient/Services/ProviderAccounts.swift"; sourceTree = SOURCE_ROOT; };
+B789B2255C7B89CFF2A455AC /* AggregatingSearchRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AggregatingSearchRepository.swift; path = "KinoPubAppleClient/Services/AggregatingSearchRepository.swift"; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000015 /* LegacyMediaIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LegacyMediaIdentity.swift; path = KinoPubAppleClient/Services/Identity/LegacyMediaIdentity.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000017 /* MediaDetailsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDetailsModel.swift; path = KinoPubAppleClient/Views/MediaItem/MediaDetailsModel.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000019 /* ProviderUnavailableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderUnavailableView.swift; path = KinoPubAppleClient/Views/MediaItem/ProviderUnavailableView.swift; sourceTree = SOURCE_ROOT; };
@@ -518,6 +520,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				B0DDAE6A4741CDF9449395B3 /* Anime365ProviderAssembly.swift */,
 				031EF5C4ACC590F783F1DDBB /* SessionTokenStore.swift */,
 				3FAB87EC5789AF566DF8AEC1 /* ProviderAccounts.swift */,
+				B789B2255C7B89CFF2A455AC /* AggregatingSearchRepository.swift */,
 				AB1000000000000000000015 /* LegacyMediaIdentity.swift */,
 				AB1000000000000000000017 /* MediaDetailsModel.swift */,
 				AB1000000000000000000019 /* ProviderUnavailableView.swift */,
@@ -1282,6 +1285,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				E5C4F84700BBF77BE7158115 /* Anime365ProviderAssembly.swift in Sources */,
 				C8B965C6C7429504E4E3B52D /* SessionTokenStore.swift in Sources */,
 				FF948F8025E80AD3908CA13C /* ProviderAccounts.swift in Sources */,
+				42F63FE5BFF516DB0866C693 /* AggregatingSearchRepository.swift in Sources */,
 				AB1000000000000000000016 /* LegacyMediaIdentity.swift in Sources */,
 				AB1000000000000000000018 /* MediaDetailsModel.swift in Sources */,
 				AB100000000000000000001A /* ProviderUnavailableView.swift in Sources */,

@@ -314,3 +314,76 @@ private extension MediaSummary {
     )!
   }
 }
+
+// MARK: - Aggregated search
+
+@MainActor
+final class AggregatingSearchRepositoryTests: XCTestCase {
+  private final class ScriptedSearch: SearchRepository, @unchecked Sendable {
+    let providerID: ProviderID
+    var fails = false
+    var items: [MediaSummary] = []
+    init(providerID: ProviderID) { self.providerID = providerID }
+
+    func summary(_ id: Int, title: String, year: Int) -> MediaSummary {
+      MediaSummary(
+        id: ContentID(provider: providerID, rawValue: "\(id)")!,
+        title: title, year: year, type: "anime", cast: "", director: "",
+        genres: [], posters: PosterSet(small: "", medium: ""))!
+    }
+
+    func search(query: String, field: SearchField, page: Int?) async throws -> Page<MediaSummary> {
+      if fails { throw URLError(.notConnectedToInternet) }
+      return Page(items: items, total: items.count, current: page ?? 1, perPage: 50)
+    }
+
+    func filter(_ query: CatalogQuery, page: Int?) async throws -> Page<MediaSummary> {
+      Page(items: items, total: items.count, current: page ?? 1, perPage: 50)
+    }
+
+    func genres() async throws -> [Genre] { [] }
+  }
+
+  func testDuplicateTitleKeepsRankedProvider() async throws {
+    let kino = ScriptedSearch(providerID: .kinoPub)
+    kino.items = [kino.summary(1, title: "Naruto", year: 2002)]
+    let anime = ScriptedSearch(providerID: .anime365)
+    anime.items = [anime.summary(2, title: "Naruto", year: 2002)]
+    let aggregator = AggregatingSearchRepository(
+      providers: [kino, anime],
+      ranking: ProviderRanking(order: [.kinoPub, .anime365]))
+
+    let page = try await aggregator.search(query: "naruto", field: .title, page: 1)
+
+    XCTAssertEqual(page.items.count, 1)
+    XCTAssertEqual(page.items.first?.id.provider, .kinoPub)
+  }
+
+  func testFailingProviderIsSkipped() async throws {
+    let kino = ScriptedSearch(providerID: .kinoPub)
+    kino.items = [kino.summary(1, title: "A", year: 2000)]
+    let anime = ScriptedSearch(providerID: .anime365)
+    anime.fails = true
+    let aggregator = AggregatingSearchRepository(
+      providers: [kino, anime],
+      ranking: ProviderRanking(order: [.kinoPub, .anime365]))
+
+    let page = try await aggregator.search(query: "a", field: .title, page: 1)
+
+    XCTAssertEqual(page.items.map(\.id), [kino.items[0].id])
+  }
+
+  func testFilterDelegatesToFirstProviderOnly() async throws {
+    let kino = ScriptedSearch(providerID: .kinoPub)
+    kino.items = [kino.summary(1, title: "Related", year: 2000)]
+    let anime = ScriptedSearch(providerID: .anime365)
+    anime.items = [anime.summary(2, title: "Anime Dump", year: 2020)]
+    let aggregator = AggregatingSearchRepository(
+      providers: [kino, anime],
+      ranking: ProviderRanking(order: [.kinoPub, .anime365]))
+
+    let page = try await aggregator.filter(CatalogQuery(kind: .movie), page: 1)
+
+    XCTAssertEqual(page.items.map(\.id), [kino.items[0].id])
+  }
+}

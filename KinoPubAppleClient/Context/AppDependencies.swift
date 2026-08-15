@@ -16,6 +16,7 @@
 import AppKit
 import Foundation
 import CryptoKit
+import Anime365Data
 import KinoPubBackend
 import KinoPubData
 import KinoPubDomain
@@ -96,6 +97,12 @@ struct AppDependencies {
       credentialRefresher: credentialRefresher)
     let actionsService = UserActionsServiceImpl(apiClient: apiClient)
     let contentService = VideoContentServiceImpl(apiClient: apiClient)
+    let aggregatingSearchRepository = AggregatingSearchRepository(
+      providers: [
+        SearchRepositoryAdapter(client: apiClient),
+        Anime365SearchRepository(catalog: anime365Provider.catalog),
+      ],
+      ranking: providerPreferenceStore.ranking)
     let auxiliarySession = URLSession(configuration: .default)
     let epgService = EPGServiceImpl(session: auxiliarySession)
     let collectionsRepository = CollectionsRepositoryAdapter(client: apiClient)
@@ -182,7 +189,7 @@ struct AppDependencies {
       bookmarkItemsRepository: BookmarkItemsRepositoryAdapter(client: apiClient),
       watchingRepository: WatchingRepositoryAdapter(client: apiClient),
       homeFeedRepository: HomeFeedRepositoryAdapter(client: apiClient),
-      searchRepository: SearchRepositoryAdapter(client: apiClient),
+      searchRepository: aggregatingSearchRepository,
       catalogRepository: CatalogRepositoryAdapter(client: apiClient),
       filterOptions: KinoPubFilterOptionsProvider(contentService: contentService),
       mediaDetailsRepository: MediaDetailsRepositoryAdapter(client: apiClient),
