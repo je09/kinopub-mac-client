@@ -440,10 +440,12 @@ final class PlayerManager: ObservableObject {
     return selected
   }
 
-  /// Re-resolves the source with a chosen translation (new stream + its subtitles).
+  /// Re-resolves the source with a chosen translation (new stream + its subtitles), keeping the
+  /// current playback position.
   func selectTranslation(_ id: TranslationID) {
     guard id != selectedTranslationID else { return }
     selectedTranslationID = id
+    let resumePosition = currentTime
     Task { [weak self] in
       guard let self, let descriptor = self.currentDescriptor else { return }
       do {
@@ -451,6 +453,10 @@ final class PlayerManager: ObservableObject {
           for: descriptor, mode: self.watchMode, translation: id)
         self.install(source: source)
         self.player.play()
+        // The replacement item starts at zero; restore the position once it is ready.
+        if resumePosition > 0 {
+          self.seekToResume(resumePosition)
+        }
       } catch {
         self.presentFailure(error.localizedDescription)
       }
