@@ -517,6 +517,8 @@ struct AppDependencies {
         commentsRepository: commentsRepository,
         extrasService: extrasService,
         reviewsProvider: AniListReviewsProvider(session: .shared),
+        imagesProvider: IMDbImagesProvider(session: .shared),
+        imdbSearchProvider: IMDbSearchProvider(session: .shared),
         episodeRatingsService: episodeRatingsService,
         preferences: preferences,
         fileMetadata: fileMetadata,

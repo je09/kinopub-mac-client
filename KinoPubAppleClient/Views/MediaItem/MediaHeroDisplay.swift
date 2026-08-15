@@ -27,6 +27,7 @@ struct MediaHeroDisplay {
   let imdbRating: Double?
   let kinopoiskRating: Double?
   let kinopubRating: Double?
+  let malRating: Double?
   /// Server-side resume position of the first movie video (seconds).
   let firstVideoWatchingTime: Int
   /// Episode number of the first movie video (resume lookup).
@@ -55,6 +56,7 @@ struct MediaHeroDisplay {
     imdbRating = metadata.imdbRating
     kinopoiskRating = metadata.kinopoiskRating
     kinopubRating = metadata.kinopubRating
+    malRating = metadata.malRating
     firstVideoWatchingTime = Int(details.videos.first?.watching.position ?? 0)
     firstVideoNumber = details.videos.first?.number
   }

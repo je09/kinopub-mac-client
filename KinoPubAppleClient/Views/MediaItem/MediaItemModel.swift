@@ -29,6 +29,7 @@ class MediaItemModel: ObservableObject {
   private let watchStateSyncer: (@Sendable (ContentID, Bool) async -> Void)?
   /// Optional IMDb trailer fallback for providers without their own trailers (Anime365).
   private let trailerProvider: (any TrailerProviding)?
+  private let imdbSearchProvider: (any IMDbSearchProviding)?
   private let recommendationsRepository: any RecommendationRepository
   private let downloadManager: DownloadManager<DownloadMeta>
   private let errorHandler: ErrorHandler
@@ -44,6 +45,8 @@ class MediaItemModel: ObservableObject {
   @Published public private(set) var details: MediaDetails?
   /// Trailer resolved from IMDb when the provider has none (e.g. Anime365). Signed URLs expire.
   @Published public private(set) var imdbTrailerURL: URL?
+  /// IMDb id resolved by search (Anime365 has none natively); also the cross-provider WorkKey ref.
+  @Published public private(set) var resolvedIMDbID: String?
   @Published public var itemLoaded: Bool = false
   @Published public private(set) var episodeRatings: [EpisodeRatingKey: Double] = [:]
   /// The user's like/dislike for this title this session. kino.pub voting is ONE-TIME (you can't
@@ -257,6 +260,7 @@ class MediaItemModel: ObservableObject {
     detailsLoader: @escaping @Sendable (ContentID) async throws -> MediaDetails,
     watchStateSyncer: (@Sendable (ContentID, Bool) async -> Void)? = nil,
     trailerProvider: (any TrailerProviding)? = nil,
+    imdbSearchProvider: (any IMDbSearchProviding)? = NoopIMDbSearchProvider(),
     recommendationsRepository: any RecommendationRepository,
     downloadManager: DownloadManager<DownloadMeta>,
     linkProvider: NavigationLinkProvider,
@@ -267,11 +271,13 @@ class MediaItemModel: ObservableObject {
     episodeRatingsService: any EpisodeRatingsService,
     extrasService: any MediaExtrasProviding,
     reviewsProvider: any ReviewsProviding = NoopReviewsProvider(),
+    imagesProvider: any IMDbImagesProviding = NoopIMDbImagesProvider(),
     preferences: any UserPreferences
   ) {
     self.detailsLoader = detailsLoader
     self.watchStateSyncer = watchStateSyncer
     self.trailerProvider = trailerProvider
+    self.imdbSearchProvider = imdbSearchProvider
     self.recommendationsRepository = recommendationsRepository
     self.mediaItemId = mediaItemId
     self.contentID = contentID ?? LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId)
@@ -287,7 +293,8 @@ class MediaItemModel: ObservableObject {
       errorHandler: errorHandler)
     self.extras = MediaExtrasLoader(
       extrasService: extrasService,
-      reviewsProvider: reviewsProvider)
+      reviewsProvider: reviewsProvider,
+      imagesProvider: imagesProvider)
     self.preferences = preferences
     self.preferredThreeDMode = preferences.threeDMode
   }
@@ -327,10 +334,24 @@ class MediaItemModel: ObservableObject {
   /// Providers without their own trailer (Anime365) fall back to the IMDb video when the title has
   /// an IMDb id. Best-effort: no id, no provider, or a failed fetch leaves the trailer absent.
   private func resolveTrailerFallback(for details: MediaDetails) async {
-    guard details.trailerURL == nil,
-          let imdb = details.metadata.externalIDs.imdb,
-          let provider = trailerProvider
-    else { return }
+    guard details.trailerURL == nil else { return }
+    if let imdb = details.metadata.externalIDs.imdb {
+      resolvedIMDbID = imdb
+      extras.loadIMDbStills(imdbID: imdb)
+      if let provider = trailerProvider,
+         let url = await provider.trailerURL(imdbID: imdb) {
+        imdbTrailerURL = url
+      }
+      return
+    }
+    // Providers without a native IMDb id (Anime365): search by title (romaji first, then local).
+    guard let search = imdbSearchProvider, let provider = trailerProvider else { return }
+    let terms = [details.originalTitle, details.localizedTitle]
+      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { !$0.isEmpty }
+    guard let imdb = await search.imdbID(terms: terms, year: details.metadata.year) else { return }
+    resolvedIMDbID = imdb
+    extras.loadIMDbStills(imdbID: imdb)
     if let url = await provider.trailerURL(imdbID: imdb) {
       imdbTrailerURL = url
     }

@@ -24,11 +24,17 @@ final class MediaExtrasLoader: ObservableObject {
 
   private let extrasService: any MediaExtrasProviding
   private let reviewsProvider: any ReviewsProviding
+  private let imagesProvider: any IMDbImagesProviding
   private var loadTask: Task<Void, Never>?
 
-  init(extrasService: any MediaExtrasProviding, reviewsProvider: any ReviewsProviding = NoopReviewsProvider()) {
+  init(
+    extrasService: any MediaExtrasProviding,
+    reviewsProvider: any ReviewsProviding = NoopReviewsProvider(),
+    imagesProvider: any IMDbImagesProviding = NoopIMDbImagesProvider()
+  ) {
     self.extrasService = extrasService
     self.reviewsProvider = reviewsProvider
+    self.imagesProvider = imagesProvider
   }
 
   deinit {
@@ -64,6 +70,18 @@ final class MediaExtrasLoader: ObservableObject {
       self?.staff = staff
       self?.images = images
       self?.extrasLoaded = true
+    }
+  }
+
+  /// Loads the photo shelf from IMDb once a title's IMDb id is known (Anime365 resolves it by
+  /// search after the page loads). Best-effort: no id or a failed fetch leaves the shelf hidden.
+  func loadIMDbStills(imdbID: String?) {
+    guard let imdbID, !imdbID.isEmpty else { return }
+    let provider = imagesProvider
+    loadTask = Task { [weak self] in
+      let stills = await provider.stills(imdbID: imdbID)
+      guard !Task.isCancelled else { return }
+      self?.images = stills
     }
   }
 

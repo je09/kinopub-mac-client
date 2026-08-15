@@ -229,6 +229,8 @@ struct MediaFeatureFactory {
   let commentsRepository: any CommentsRepository
   let extrasService: any MediaExtrasProviding
   let reviewsProvider: any ReviewsProviding
+  let imagesProvider: any IMDbImagesProviding
+  let imdbSearchProvider: any IMDbSearchProviding
   let episodeRatingsService: any EpisodeRatingsService
   let preferences: any UserPreferences
   let fileMetadata: any FileMetadataReading

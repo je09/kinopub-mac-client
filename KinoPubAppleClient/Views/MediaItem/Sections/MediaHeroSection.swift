@@ -85,6 +85,7 @@ struct MediaHeroSection: View {
           imdbScore: heroDisplay.imdbRating,
           kinopoiskScore: heroDisplay.kinopoiskRating,
           kinopubScore: heroDisplay.kinopubRating,
+          malScore: heroDisplay.malRating,
           showsBackground: false)
         voteControl
       }

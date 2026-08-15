@@ -29,6 +29,7 @@ final class MediaHeroDisplayTests: XCTestCase {
     XCTAssertEqual(display.localizedTitle, details.localizedTitle)
     XCTAssertEqual(display.imdbRating, 8.1)
     XCTAssertEqual(display.kinopoiskRating, 8.3)
+    XCTAssertEqual(display.malRating, details.metadata.malRating)
     XCTAssertEqual(display.genreLine, "Comedy · Action · Fantastic · Adventure")
     XCTAssertFalse(display.plot.isEmpty)
   }

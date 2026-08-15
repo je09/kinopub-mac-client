@@ -35,4 +35,6 @@ struct MediaStill: Identifiable, Hashable {
   let id: String
   let imageUrl: String?
   let previewUrl: String?
+  /// Landscape/backdrop hint (width ÷ height); the still shelf sorts backdrops first.
+  var aspect: Double? = nil
 }
