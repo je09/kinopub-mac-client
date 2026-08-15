@@ -15,10 +15,10 @@ import KinoPubBackend
 @MainActor
 final class MediaExtrasLoader: ObservableObject {
 
-  @Published private(set) var facts: [KpFact] = []
-  @Published private(set) var reviews: KpReviewsPage = .empty
+  @Published private(set) var facts: [MediaFact] = []
+  @Published private(set) var reviews: MediaReviewsSummary = MediaReviewsSummary(items: [])
   @Published private(set) var staff: [CastCrewMember] = []
-  @Published private(set) var images: [KpImage] = []
+  @Published private(set) var images: [MediaStill] = []
   /// True when the extras block has settled (loaded, or known-unavailable). The view uses it to
   /// decide whether to keep reserving skeleton space.
   @Published private(set) var extrasLoaded: Bool = false
@@ -53,10 +53,10 @@ final class MediaExtrasLoader: ObservableObject {
       async let r = service.reviews(filmId: filmId)
       async let s = service.staff(filmId: filmId)
       async let i = service.images(filmId: filmId)
-      let facts = (try? await f) ?? []
-      let reviews = (try? await r) ?? .empty
+      let facts = ((try? await f) ?? []).map(Self.mapFact)
+      let reviews = Self.mapReviews((try? await r) ?? .empty)
       let staff = ((try? await s) ?? []).map(Self.mapStaffMember)
-      let images = (try? await i) ?? []
+      let images = ((try? await i) ?? []).map(Self.mapStill)
       guard !Task.isCancelled else { return }
       self?.facts = facts
       self?.reviews = reviews
@@ -64,6 +64,38 @@ final class MediaExtrasLoader: ObservableObject {
       self?.images = images
       self?.extrasLoaded = true
     }
+  }
+
+  /// Maps a transport fact into the render-only presentation value.
+  nonisolated private static func mapFact(_ fact: KpFact) -> MediaFact {
+    MediaFact(id: fact.text, text: fact.text, isBlooper: fact.isBlooper)
+  }
+
+  /// Maps a transport review page into the render-only presentation value.
+  nonisolated private static func mapReviews(_ page: KpReviewsPage) -> MediaReviewsSummary {
+    MediaReviewsSummary(items: page.items.map(mapReview))
+  }
+
+  nonisolated private static func mapReview(_ review: KpReview) -> MediaReview {
+    let identity = [
+      review.kinopoiskId.map(String.init) ?? "",
+      review.author ?? "",
+      review.title ?? "",
+      review.date ?? ""
+    ].joined(separator: "|")
+    return MediaReview(
+      id: identity,
+      type: review.type,
+      date: review.date,
+      author: review.author,
+      title: review.title,
+      body: review.description)
+  }
+
+  /// Maps a transport still into the render-only presentation value.
+  nonisolated private static func mapStill(_ image: KpImage) -> MediaStill {
+    let id = image.previewUrl ?? image.imageUrl ?? UUID().uuidString
+    return MediaStill(id: id, imageUrl: image.imageUrl, previewUrl: image.previewUrl)
   }
 
   /// Maps a transport crew member into the render-only presentation value.

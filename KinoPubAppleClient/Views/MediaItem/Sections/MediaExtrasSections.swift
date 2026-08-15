@@ -7,7 +7,6 @@
 //
 
 import SwiftUI
-import KinoPubBackend
 import KinoPubUI
 
 // MARK: - Shared extras header
@@ -186,7 +185,7 @@ struct StillThumbnail: View {
 /// A single trivia fact / goof card. The icon is chosen from trigger words in the text (money, awards,
 /// camera, cast, music, …) and sits in a tinted rounded square.
 struct FactCard: View {
-  let fact: KpFact
+  let fact: MediaFact
 
   var body: some View {
     HStack(alignment: .top, spacing: 12) {
@@ -211,7 +210,7 @@ struct FactCard: View {
 /// Maps a fact's text to a tasteful SF Symbol + tint by scanning for trigger words (Russian + a few
 /// English). First match wins, so the list is ordered most-specific → general.
 enum FactGlyph {
-  static func `for`(_ fact: KpFact) -> (symbol: String, color: Color) {
+  static func `for`(_ fact: MediaFact) -> (symbol: String, color: Color) {
     let text = fact.text.lowercased()
     func has(_ words: [String]) -> Bool { words.contains { text.contains($0) } }
 
@@ -261,11 +260,11 @@ enum FactGlyph {
 
 /// A review card with an editorial serif body, clamped to 4 lines and expandable in place.
 struct ReviewCard: View {
-  let review: KpReview
+  let review: MediaReview
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var expanded = false
 
-  private var bodyText: String { KinopoiskTextSanitizer.plain(review.description ?? "") }
+  private var bodyText: String { KinopoiskTextSanitizer.plain(review.body ?? "") }
   /// Kinopoisk reviews are long-form; show the expand toggle when the body clearly exceeds ~4 lines.
   private var isExpandable: Bool { bodyText.count > 220 }
 
@@ -360,7 +359,7 @@ struct ReviewCard: View {
 
 /// Full Facts sheet.
 struct FactsView: View {
-  let facts: [KpFact]
+  let facts: [MediaFact]
   @Environment(\.dismiss) private var dismiss
   var body: some View {
     NavigationStack {
@@ -379,7 +378,7 @@ struct FactsView: View {
 
 /// Full Reviews sheet.
 struct ReviewsView: View {
-  let reviews: KpReviewsPage
+  let reviews: MediaReviewsSummary
   @Environment(\.dismiss) private var dismiss
   var body: some View {
     NavigationStack {
@@ -400,12 +399,12 @@ struct ReviewsView: View {
 
 /// Full-screen swipeable stills viewer.
 struct StillsViewer: View {
-  let images: [KpImage]
+  let images: [MediaStill]
   let startIndex: Int
   @Environment(\.dismiss) private var dismiss
   @State private var index: Int
 
-  init(images: [KpImage], startIndex: Int) {
+  init(images: [MediaStill], startIndex: Int) {
     self.images = images
     self.startIndex = startIndex
     _index = State(initialValue: startIndex)
