@@ -385,8 +385,7 @@ final class PlayerManager: ObservableObject {
     _ = playerController.replaceCurrentItem(
       url: source.url,
       maximumResolution: watchMode == .media ? streamQuality.maxResolution : nil,
-      videoComposition: composition,
-      subtitleURL: source.subtitleURL)
+      videoComposition: composition)
   }
 
   private func handlePlaybackFailure(_ item: AVPlayerItem) {

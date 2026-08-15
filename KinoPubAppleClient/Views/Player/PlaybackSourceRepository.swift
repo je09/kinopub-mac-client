@@ -199,7 +199,7 @@ actor PlaybackSourceRepository {
     for remoteURL: URL?,
     fetch: (URL) async throws -> Data?
   ) async throws -> URL? {
-    guard let remoteURL, let data = try await fetch(remoteURL), !data.isEmpty else { return nil }
+    guard let remoteURL, let data = try? await fetch(remoteURL), !data.isEmpty else { return nil }
     return subtitleMaterializer.materialize(data, remoteURL: remoteURL)
   }
 
