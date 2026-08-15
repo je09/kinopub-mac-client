@@ -283,6 +283,17 @@ final class SubtitleCueParserTests: XCTestCase {
     XCTAssertTrue(SubtitleCueParser.parse(html).isEmpty)
   }
 
+  func testStripsWebVTTInlineTagsFromCueText() {
+    let vtt = Data("""
+    WEBVTT
+
+    00:01.000 --> 00:02.000
+    <b>Привет</b> <i>мир</i> <c.red>!</c>
+    """.utf8)
+    let cues = SubtitleCueParser.parse(vtt)
+    XCTAssertEqual(cues.first?.text, "Привет мир !")
+  }
+
   func testIgnoresHeaderAndStyleLines() {
     let vtt = Data("""
     WEBVTT

@@ -39,7 +39,7 @@ nonisolated enum SubtitleCueParser {
           cueLines.append(candidate)
           cursor += 1
         }
-        let cueText = cueLines.joined(separator: "\n")
+        let cueText = Self.stripTags(cueLines.joined(separator: "\n"))
         if !cueText.isEmpty {
           cues.append(SubtitleCue(start: timing.0, end: timing.1, text: cueText))
         }
@@ -49,6 +49,16 @@ nonisolated enum SubtitleCueParser {
       }
     }
     return cues
+  }
+
+  /// WebVTT inline styling (<b>, <i>, <u>, <c>, <v>, ruby) renders as literal markup in a plain
+  /// Text overlay; strip all tag sequences from the cue text.
+  private static func stripTags(_ text: String) -> String {
+    text.replacingOccurrences(
+      of: "<[^>]+>",
+      with: "",
+      options: .regularExpression)
+      .trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
   private static func timing(in line: String) -> (TimeInterval, TimeInterval)? {
