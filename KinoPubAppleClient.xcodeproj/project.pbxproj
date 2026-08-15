@@ -94,6 +94,7 @@ E874E55BE6602B40900B8367 /* CastCrewMember.swift in Sources */ = {isa = PBXBuild
 		AB1000000000000000000014 /* KinoPubLibraryAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000013 /* KinoPubLibraryAdapter.swift */; };
 39DD01C40BF1F255D15EDD17 /* KinoPubFilterMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0BE81EF96F1E9908F0B2B45 /* KinoPubFilterMapping.swift */; };
 		89C5D5FB204299F768EA930C /* MediaItem+ContentItemPresentable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CDFE2F099BB496175DB9AE7 /* MediaItem+ContentItemPresentable.swift */; };
+C9AD8FA3409B8FDBE5CDBCB5 /* KinoPubFilterOptionsProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED8B4353549C712F5329DBD6 /* KinoPubFilterOptionsProvider.swift */; };
 		AB1000000000000000000016 /* LegacyMediaIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000015 /* LegacyMediaIdentity.swift */; };
 		AB1000000000000000000018 /* MediaDetailsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000017 /* MediaDetailsModel.swift */; };
 		AB100000000000000000001A /* ProviderUnavailableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000019 /* ProviderUnavailableView.swift */; };
@@ -265,6 +266,7 @@ E874E55BE6602B40900B8367 /* CastCrewMember.swift in Sources */ = {isa = PBXBuild
 		AB1000000000000000000013 /* KinoPubLibraryAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinoPubLibraryAdapter.swift; path = KinoPubAppleClient/Services/Library/KinoPubLibraryAdapter.swift; sourceTree = SOURCE_ROOT; };
 A0BE81EF96F1E9908F0B2B45 /* KinoPubFilterMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinoPubFilterMapping.swift; path = "KinoPubAppleClient/Services/KinoPubFilterMapping.swift"; sourceTree = SOURCE_ROOT; };
 		4CDFE2F099BB496175DB9AE7 /* MediaItem+ContentItemPresentable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MediaItem+ContentItemPresentable.swift"; path = "KinoPubAppleClient/Services/MediaItem+ContentItemPresentable.swift"; sourceTree = SOURCE_ROOT; };
+ED8B4353549C712F5329DBD6 /* KinoPubFilterOptionsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinoPubFilterOptionsProvider.swift; path = "KinoPubAppleClient/Services/KinoPubFilterOptionsProvider.swift"; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000015 /* LegacyMediaIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LegacyMediaIdentity.swift; path = KinoPubAppleClient/Services/Identity/LegacyMediaIdentity.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000017 /* MediaDetailsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDetailsModel.swift; path = KinoPubAppleClient/Views/MediaItem/MediaDetailsModel.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000019 /* ProviderUnavailableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderUnavailableView.swift; path = KinoPubAppleClient/Views/MediaItem/ProviderUnavailableView.swift; sourceTree = SOURCE_ROOT; };
@@ -488,6 +490,7 @@ A0BE81EF96F1E9908F0B2B45 /* KinoPubFilterMapping.swift */ = {isa = PBXFileRefere
 				AB1000000000000000000013 /* KinoPubLibraryAdapter.swift */,
 				A0BE81EF96F1E9908F0B2B45 /* KinoPubFilterMapping.swift */,
 				4CDFE2F099BB496175DB9AE7 /* MediaItem+ContentItemPresentable.swift */,
+				ED8B4353549C712F5329DBD6 /* KinoPubFilterOptionsProvider.swift */,
 				AB1000000000000000000015 /* LegacyMediaIdentity.swift */,
 				AB1000000000000000000017 /* MediaDetailsModel.swift */,
 				AB1000000000000000000019 /* ProviderUnavailableView.swift */,
@@ -1244,6 +1247,7 @@ A0BE81EF96F1E9908F0B2B45 /* KinoPubFilterMapping.swift */ = {isa = PBXFileRefere
 				AB1000000000000000000014 /* KinoPubLibraryAdapter.swift in Sources */,
 				39DD01C40BF1F255D15EDD17 /* KinoPubFilterMapping.swift in Sources */,
 				89C5D5FB204299F768EA930C /* MediaItem+ContentItemPresentable.swift in Sources */,
+				C9AD8FA3409B8FDBE5CDBCB5 /* KinoPubFilterOptionsProvider.swift in Sources */,
 				AB1000000000000000000016 /* LegacyMediaIdentity.swift in Sources */,
 				AB1000000000000000000018 /* MediaDetailsModel.swift in Sources */,
 				AB100000000000000000001A /* ProviderUnavailableView.swift in Sources */,

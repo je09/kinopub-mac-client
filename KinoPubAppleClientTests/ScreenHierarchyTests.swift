@@ -18,7 +18,7 @@ final class ScreenHierarchyTests: XCTestCase {
     _ = features.browse.makeSearchModel()
     _ = features.browse.makeHomeModel()
     _ = features.browse.makeCatalog()
-    _ = features.browse.makeFilterModel(contentType: .movie, initialFilter: nil)
+    _ = features.browse.makeFilterModel(kind: .movie, initialFilter: nil)
     _ = features.browse.makeSportModel()
     _ = features.browse.makeCollectionsModel()
     _ = features.browse.makeCollectionDetailModel(

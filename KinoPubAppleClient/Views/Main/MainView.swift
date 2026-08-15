@@ -7,7 +7,6 @@
 import SwiftUI
 import KinoPubUI
 import KinoPubDomain
-import KinoPubBackend
 
 struct MainView: View {
   @EnvironmentObject var navigationState: NavigationState
@@ -15,21 +14,21 @@ struct MainView: View {
   @EnvironmentObject var authState: AuthState
   @Environment(\.featureFactories) private var injectedFeatures
   private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
-  
+
   @StateObject private var catalog: MediaCatalog
   @State private var showFilterPicker: Bool = false
   // Local path: each category catalog owns its navigation so two stacks never share a binding
   // (sharing navigationState.mainRoutes with Home crashed when switching sidebar sections).
   @State private var path: [Route] = []
-  
+
   init(catalog: @autoclosure @escaping () -> MediaCatalog) {
     _catalog = StateObject(wrappedValue: catalog())
   }
-  
+
   var toolbarItemPlacement: ToolbarItemPlacement {
     .navigation
   }
-  
+
   var body: some View {
     NavigationStack(path: $path) {
       VStack {
@@ -46,7 +45,7 @@ struct MainView: View {
         ToolbarItem(placement: toolbarItemPlacement) {
           CatalogSortMenu(sort: $catalog.sort)
         }
-        
+
         ToolbarItem(placement: toolbarItemPlacement) {
           Button {
             showFilterPicker = true
@@ -63,12 +62,10 @@ struct MainView: View {
         content: {
           FilterView(
             model: features.browse.makeFilterModel(
-              contentType: KinoPubFilterMapping.mediaType(from: catalog.kind),
-              initialFilter: catalog.activeFilter.map {
-                KinoPubFilterMapping.filter(from: $0, contentType: KinoPubFilterMapping.mediaType(from: catalog.kind))
-              }),
+              kind: catalog.kind ?? .movie,
+              initialFilter: catalog.activeFilter),
             onApply: { filter in
-              catalog.apply(filter: KinoPubFilterMapping.query(from: filter))
+              catalog.apply(filter: filter)
             },
             onClear: {
               catalog.clearFilter()
@@ -84,7 +81,7 @@ struct MainView: View {
       }
     }
   }
-  
+
   var catalogView: some View {
     GeometryReader { geometryProxy in
       ContentItemsListView(
@@ -100,7 +97,7 @@ struct MainView: View {
         }, statusOverlay: { MediaCardStatusBadge(summary: $0) })
     }
   }
-  
+
   var emptyView: some View {
     EmptyStateView(
       systemImage: "magnifyingglass",
@@ -135,7 +132,7 @@ struct FilteredCatalogView: View {
   private let title: String
   private let genreID: Int?
   @State private var showFilterPicker: Bool = false
-  
+
   init(
     catalog: @autoclosure @escaping () -> MediaCatalog,
     title: String,
@@ -145,11 +142,11 @@ struct FilteredCatalogView: View {
     self.title = title
     self.genreID = genreID
   }
-  
+
   private var toolbarItemPlacement: ToolbarItemPlacement {
     .navigation
   }
-  
+
   // Lands on the actual section catalog (e.g. Serials) pre-filtered, with the section's own
   // sort/filter/search chrome — a deep link into the section, not a one-off page.
   var body: some View {
@@ -201,18 +198,16 @@ struct FilteredCatalogView: View {
     .sheet(isPresented: $showFilterPicker) {
       // Seed the sheet with the section's active filter (e.g. a preset's genre), so opening Filters
       // on Cartoons/Stand-up shows that genre selected instead of "Any".
-      FilterView(
-        model: features.browse.makeFilterModel(
-          contentType: KinoPubFilterMapping.mediaType(from: catalog.kind),
-          initialFilter: catalog.activeFilter.map {
-            KinoPubFilterMapping.filter(from: $0, contentType: KinoPubFilterMapping.mediaType(from: catalog.kind))
-          }),
-        onApply: { filter in
-          catalog.apply(filter: KinoPubFilterMapping.query(from: filter))
-        },
-        onClear: {
-          catalog.clearFilter()
-        })
+          FilterView(
+            model: features.browse.makeFilterModel(
+              kind: catalog.kind ?? .movie,
+              initialFilter: catalog.activeFilter),
+            onApply: { filter in
+              catalog.apply(filter: filter)
+            },
+            onClear: {
+              catalog.clearFilter()
+            })
     }
     .handleError(state: $errorHandler.state)
   }
@@ -231,7 +226,7 @@ struct PersonSearchView: View {
   private let field: String
   private let title: String
   private let linkProvider: NavigationLinkProvider
-  
+
   init(
     model: @autoclosure @escaping () -> SearchModel,
     query: String,
@@ -245,14 +240,14 @@ struct PersonSearchView: View {
     self.title = title
     self.linkProvider = linkProvider
   }
-  
+
   /// Results sorted by the chosen option. Skeleton placeholders are kept in place (they sort to
   /// stable positions on empty fields), so loading still shows the grid.
   private var sortedResults: [MediaSummary] {
     let anyReal = model.results.contains { !$0.isSkeleton }
     return anyReal ? sort.sorted(model.results) : model.results
   }
-  
+
   var body: some View {
     WidthReader { width in
       ScrollView {

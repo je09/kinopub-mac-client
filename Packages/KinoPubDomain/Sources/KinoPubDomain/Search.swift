@@ -14,6 +14,19 @@ public struct Genre: Equatable, Hashable, Identifiable, Sendable {
   }
 }
 
+/// Provider-neutral country option for catalog filters (kino.pub sends the numeric country id).
+public struct Country: Equatable, Hashable, Identifiable, Sendable {
+  public let id: Int
+  public let title: String
+
+  public init?(id: Int, title: String) {
+    let normalizedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard id > 0, !normalizedTitle.isEmpty else { return nil }
+    self.id = id
+    self.title = normalizedTitle
+  }
+}
+
 // MARK: - MediaKind
 
 /// The content type of a media item, normalized from the transport's raw `type` string.

@@ -80,3 +80,93 @@ nonisolated extension MediaType {
     }
   }
 }
+
+
+// MARK: - MediaItemsFilter (legacy kino.pub filter value)
+
+/// Lightweight value describing the active catalog filter consumed by the detail-page routes and
+/// the filter modal. Superseded by `MediaQuery` for catalog data access; retained for route payloads
+/// that still carry presets (genre/country/year facets, section presets).
+nonisolated struct MediaItemsFilter: Equatable, Hashable, Sendable {
+  var contentType: MediaType
+  /// Raw `type` override for presets that span several types (e.g. Anime = "movie,serial").
+  var rawType: String?
+  var genres: [Int]
+  var countries: [Int]
+  var year: String?
+  var age: String?
+  var sort: String?
+  /// Filter by a director / actor name (used by the "More from … / More with …" detail shelves).
+  var director: String?
+  var cast: String?
+
+  // Extended web-filter parameters. All optional so existing call sites keep working.
+  var subtitles: String?
+  /// Minimum Kinopoisk rating (0...10, 0.1 steps), when set.
+  var kinopoiskMin: Double?
+  /// Minimum IMDb rating (0...10, 0.1 steps), when set.
+  var imdbMin: Double?
+  var period: String?
+  var language: String?
+  var translation: String?
+  var wantHD: Bool = false
+  var withoutHD: Bool = false
+  var want4K: Bool = false
+  var wantAC3: Bool = false
+
+  func replacingContentType(with contentType: MediaType) -> Self {
+    var copy = self
+    copy.contentType = contentType
+    copy.rawType = nil
+    return copy
+  }
+
+  /// Number of active filter facets (drives the toolbar badge). Excludes sort/type.
+  var activeCount: Int {
+    var count = 0
+    if !genres.isEmpty { count += 1 }
+    if !countries.isEmpty { count += 1 }
+    if year != nil { count += 1 }
+    if age != nil { count += 1 }
+    if subtitles != nil { count += 1 }
+    if language != nil { count += 1 }
+    if translation != nil { count += 1 }
+    if (kinopoiskMin ?? 0) > 0 { count += 1 }
+    if (imdbMin ?? 0) > 0 { count += 1 }
+    if period != nil { count += 1 }
+    if wantHD { count += 1 }
+    if withoutHD { count += 1 }
+    if want4K { count += 1 }
+    if wantAC3 { count += 1 }
+    return count
+  }
+
+
+  // MARK: - Best-effort backend param mappings (see FilterItemsRequest for caveats)
+
+  var imdbParam: String? {
+    guard let imdbMin, imdbMin > 0 else { return nil }
+    return String(format: "%g", imdbMin)
+  }
+
+  var kinopoiskParam: String? {
+    guard let kinopoiskMin, kinopoiskMin > 0 else { return nil }
+    return String(format: "%g", kinopoiskMin)
+  }
+
+  /// HD / 4K quality identifiers (best-effort).
+  var qualityParams: [String]? {
+    var values: [String] = []
+    if wantHD { values.append("hd") }
+    if want4K { values.append("4k") }
+    return values.isEmpty ? nil : values
+  }
+
+  /// HD-exclusion / AC3 conditions (best-effort).
+  var conditionParams: [String]? {
+    var values: [String] = []
+    if withoutHD { values.append("without_hd") }
+    if wantAC3 { values.append("ac3") }
+    return values.isEmpty ? nil : values
+  }
+}

@@ -69,6 +69,7 @@ struct BrowseFeatureFactory {
   let collectionsRepository: any CollectionsRepository
   let searchRepository: any SearchRepository
   let catalogRepository: any CatalogRepository
+  let filterOptions: any FilterOptionsProviding
   let recentsRepository: any RecentSearchRepository
   let localProgressStore: LocalWatchProgressStore
   let authState: AuthState
@@ -108,10 +109,10 @@ struct BrowseFeatureFactory {
   }
 
   @MainActor
-  func makeFilterModel(contentType: MediaType, initialFilter: MediaItemsFilter?) -> FilterModel {
+  func makeFilterModel(kind: MediaKind = .movie, initialFilter: MediaQuery? = nil) -> FilterModel {
     FilterModel(
-      contentType: contentType,
-      filterDataService: contentService,
+      kind: kind,
+      options: filterOptions,
       initialFilter: initialFilter)
   }
 
