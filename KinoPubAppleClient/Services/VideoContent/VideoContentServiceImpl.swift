@@ -16,27 +16,6 @@ nonisolated final class VideoContentServiceImpl: VideoContentService, Sendable {
     self.apiClient = apiClient
   }
   
-  func fetch(
-    shortcut: MediaShortcut, contentType: MediaType, page: Int?, forceRefresh: Bool
-  ) async throws -> PaginatedData<MediaItem> {
-    let request = ShortcutItemsRequest(shortcut: shortcut, contentType: contentType, page: page)
-    let response = try await apiClient.performRequest(
-      with: request,
-      decodingType: PaginatedData<MediaItem>.self,
-      forceRefresh: forceRefresh)
-    return response
-  }
-  
-  func search(
-    query: String?, contentType: MediaType?, field: String?, page: Int?
-  ) async throws -> PaginatedData<MediaItem> {
-    let request = SearchItemsRequest(contentType: contentType, page: page, query: query, field: field)
-    let response = try await apiClient.performRequest(
-      with: request,
-      decodingType: PaginatedData<MediaItem>.self)
-    return response
-  }
-  
   func fetchGenres(type: MediaType?) async throws -> [MediaGenre] {
     let request = GenresRequest(type: type)
     let response = try await apiClient.performRequest(
@@ -73,33 +52,12 @@ nonisolated final class VideoContentServiceImpl: VideoContentService, Sendable {
       decodingType: MediaVideoLinkData.self)
   }
   
-  func fetchBookmarkItems(id: String) async throws -> ArrayData<MediaItem> {
-    let request = BookmarkItemsRequest(id: id)
-    let response = try await apiClient.performRequest(
-      with: request,
-      decodingType: ArrayData<MediaItem>.self)
-    return response
-  }
-  
-  func fetchHistory(page: Int?) async throws -> HistoryData {
-    let request = HistoryRequest(page: page)
-    let response = try await apiClient.performRequest(
-      with: request,
-      decodingType: HistoryData.self)
-    return response
-  }
-  
   func fetchWatchingSerials(subscribed: Int?, type: String?) async throws -> ArrayData<WatchingSerial> {
     let request = WatchingSerialsRequest(subscribed: subscribed, type: type)
     let response = try await apiClient.performRequest(
       with: request,
       decodingType: ArrayData<WatchingSerial>.self)
     return response
-  }
-  
-  func fetchWatchingMovies() async throws -> ArrayData<WatchingSerial> {
-    let request = WatchingMoviesRequest()
-    return try await apiClient.performRequest(with: request, decodingType: ArrayData<WatchingSerial>.self)
   }
   
   func fetchTVChannels() async throws -> [TVChannel] {

@@ -9,47 +9,16 @@ import Foundation
 import KinoPubBackend
 
 nonisolated protocol VideoContentService: Sendable {
-  func fetch(
-    shortcut: MediaShortcut, contentType: MediaType, page: Int?, forceRefresh: Bool
-  ) async throws -> PaginatedData<MediaItem>
-  func search(
-    query: String?, contentType: MediaType?, field: String?, page: Int?
-  ) async throws -> PaginatedData<MediaItem>
   func fetchGenres(type: MediaType?) async throws -> [MediaGenre]
   func fetchCountries() async throws -> [Country]
   func fetchDetails(for id: String) async throws -> SingleItemData<MediaItem>
   func fetchMediaLinks(mediaID: Int) async throws -> MediaLinksData
   func fetchMediaVideoLink(file: String, type: String) async throws -> MediaVideoLinkData
-  func fetchBookmarkItems(id: String) async throws -> ArrayData<MediaItem>
-  func fetchHistory(page: Int?) async throws -> HistoryData
   func fetchWatchingSerials(subscribed: Int?, type: String?) async throws -> ArrayData<WatchingSerial>
-  func fetchWatchingMovies() async throws -> ArrayData<WatchingSerial>
   func fetchTVChannels() async throws -> [TVChannel]
 }
 
-
-extension VideoContentService {
-  // Convenience overloads so call sites that don't care about cache freshness stay unchanged.
-  func fetch(shortcut: MediaShortcut, contentType: MediaType, page: Int?) async throws -> PaginatedData<MediaItem> {
-    try await fetch(shortcut: shortcut, contentType: contentType, page: page, forceRefresh: false)
-  }
-  
-}
-
 nonisolated struct VideoContentServiceMock: VideoContentService {
-  
-  func fetch(
-    shortcut: MediaShortcut, contentType: MediaType, page: Int?, forceRefresh: Bool
-  ) async throws -> PaginatedData<MediaItem> {
-    return PaginatedData.mock(data: [])
-  }
-  
-  func search(
-    query: String?, contentType: MediaType?, field: String?, page: Int?
-  ) async throws -> PaginatedData<MediaItem> {
-    return PaginatedData.mock(data: [])
-  }
-  
   func fetchGenres(type: MediaType?) async throws -> [MediaGenre] {
     return []
   }
@@ -70,22 +39,10 @@ nonisolated struct VideoContentServiceMock: VideoContentService {
     MediaVideoLinkData(url: "")
   }
   
-  func fetchBookmarkItems(id: String) async throws -> ArrayData<MediaItem> {
-    return ArrayData.mock(data: [])
-  }
-  
-  func fetchHistory(page: Int?) async throws -> HistoryData {
-    return HistoryData.mock(data: [])
-  }
-  
   func fetchWatchingSerials(subscribed: Int?, type: String?) async throws -> ArrayData<WatchingSerial> {
     return ArrayData.mock(data: [])
   }
-  
-  func fetchWatchingMovies() async throws -> ArrayData<WatchingSerial> {
-    return ArrayData.mock(data: [])
-  }
-  
+
   func fetchTVChannels() async throws -> [TVChannel] {
     return []
   }
