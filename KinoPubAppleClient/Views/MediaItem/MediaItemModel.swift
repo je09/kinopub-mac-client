@@ -24,6 +24,9 @@ class MediaItemModel: ObservableObject {
 
   /// Loads provider-neutral details for a qualified content id (provider dispatch at composition).
   private let detailsLoader: @Sendable (ContentID) async throws -> MediaDetails
+  /// Optional best-effort server-side watch-state mirror (e.g. Anime365 animelist status). The
+  /// local library stays authoritative; a failed sync never fails the local toggle.
+  private let watchStateSyncer: (@Sendable (ContentID, Bool) async -> Void)?
   private let searchRepository: any SearchRepository
   private let downloadManager: DownloadManager<DownloadMeta>
   private let errorHandler: ErrorHandler
@@ -245,6 +248,7 @@ class MediaItemModel: ObservableObject {
   init(
     mediaItemId: Int,
     detailsLoader: @escaping @Sendable (ContentID) async throws -> MediaDetails,
+    watchStateSyncer: (@Sendable (ContentID, Bool) async -> Void)? = nil,
     searchRepository: any SearchRepository,
     downloadManager: DownloadManager<DownloadMeta>,
     linkProvider: NavigationLinkProvider,
@@ -257,6 +261,7 @@ class MediaItemModel: ObservableObject {
     preferences: any UserPreferences
   ) {
     self.detailsLoader = detailsLoader
+    self.watchStateSyncer = watchStateSyncer
     self.searchRepository = searchRepository
     self.mediaItemId = mediaItemId
     self.linkProvider = linkProvider
@@ -478,6 +483,10 @@ class MediaItemModel: ObservableObject {
       do {
         try await libraryState.setMovieWatched(itemId: mediaItemId, value: newState)
         toastMessage = newState ? .success("Marked as watched".localized) : .info("Marked as unwatched".localized)
+        // Mirror the local state to the provider's server-side status (best-effort).
+        if let syncer = watchStateSyncer, let contentID = details?.contentID {
+          await syncer(contentID, newState)
+        }
       } catch is CancellationError {
         // Optimistic state already rolled back by the repository; nothing to do.
       } catch {

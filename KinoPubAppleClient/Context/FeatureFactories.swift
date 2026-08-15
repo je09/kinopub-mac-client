@@ -211,6 +211,8 @@ struct MediaFeatureFactory {
   let mediaDetailsRepository: any MediaDetailsRepository
   /// Anime365 catalog (details + favorites); nil for previews without the provider.
   let anime365Catalog: Anime365CatalogAdapter?
+  /// Anime365 animelist status sync; nil for previews without the provider.
+  let anime365Animelist: Anime365AnimelistRepository?
   let actionsService: UserActionsService
   let downloadManager: DownloadManager<DownloadMeta>
   let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
