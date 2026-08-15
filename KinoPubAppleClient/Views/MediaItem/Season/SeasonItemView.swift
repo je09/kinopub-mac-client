@@ -7,18 +7,17 @@
 
 import Foundation
 import SwiftUI
-import KinoPubBackend
 import KinoPubUI
 
+/// Render-only episode cell for the season grid. All intents (play route, quality downloads) come
+/// from `SeasonEpisodeDisplay` facets built by `SeasonModel`.
 public struct SeasonItemView: View {
   
-  private var episode: Episode
-  private var onDownload: ((FileInfo) -> Void)?
+  private var display: SeasonEpisodeDisplay
   @State private var showDownloadPicker: Bool = false
   
-  init(episode: Episode, onDownload: ((FileInfo) -> Void)? = nil) {
-    self.episode = episode
-    self.onDownload = onDownload
+  init(display: SeasonEpisodeDisplay) {
+    self.display = display
   }
   
   public var body: some View {
@@ -33,7 +32,7 @@ public struct SeasonItemView: View {
         }
         HStack(spacing: 6) {
           watchIndicator
-          if onDownload != nil {
+          if !display.downloads.isEmpty {
             downloadButton
           }
         }
@@ -44,7 +43,7 @@ public struct SeasonItemView: View {
   }
   
   var image: some View {
-    CachedAsyncImage(url: URL(string: episode.thumbnail)) { image in
+    CachedAsyncImage(url: URL(string: display.thumbnail)) { image in
       image.resizable()
         .renderingMode(.original)
         .posterStyle(size: .regular, orientation: .horizontal)
@@ -58,7 +57,7 @@ public struct SeasonItemView: View {
   }
   
   var title: some View {
-    Text(episode.fixedTitle)
+    Text(display.title)
       .padding(.vertical, 3)
       .padding(.horizontal, 6)
       .font(.system(size: 14.0, weight: .medium))
@@ -68,13 +67,17 @@ public struct SeasonItemView: View {
   }
   
   // Watched (server flag OR watched-to-the-credits) vs only partially watched — via the shared
-  // `Episode.isWatched`, so the season list agrees with Continue Watching and the detail page.
+  // watched state computed by `SeasonModel`, so the season list agrees with Continue Watching and
+  // the detail page.
   @ViewBuilder
   var watchIndicator: some View {
-    if episode.isWatched {
+    switch display.watchState {
+    case .watched:
       indicatorImage(systemName: "eye.fill")
-    } else if episode.watching.time > 0 {
+    case .partial:
       indicatorImage(systemName: "circle.lefthalf.filled")
+    case .none:
+      EmptyView()
     }
   }
   
@@ -97,9 +100,9 @@ public struct SeasonItemView: View {
     .buttonStyle(.plain)
     // Picker to select quality of the episode to download
     .confirmationDialog("", isPresented: $showDownloadPicker, titleVisibility: .hidden) {
-      ForEach(episode.files.dedupedByQuality) { file in
-        Button(file.quality) {
-          onDownload?(file)
+      ForEach(display.downloads, id: \.quality) { download in
+        Button(download.quality) {
+          download.start()
         }
       }
     }

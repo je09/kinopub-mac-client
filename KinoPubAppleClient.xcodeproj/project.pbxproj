@@ -119,6 +119,7 @@
 		CC21CEAB2AF6B60500EFCA8E /* SeasonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC21CEAA2AF6B60500EFCA8E /* SeasonsView.swift */; };
 		CC21CEAD2AF6B61500EFCA8E /* SeasonsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC21CEAC2AF6B61500EFCA8E /* SeasonsModel.swift */; };
 		CC21CEB02AF6B62200EFCA8E /* SeasonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC21CEAF2AF6B62200EFCA8E /* SeasonView.swift */; };
+		800030E189DB718096F133A2 /* SeasonEpisodesDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4805A6D5F0070022663AD7CE /* SeasonEpisodesDisplay.swift */; };
 		CC21CEB22AF6B62A00EFCA8E /* SeasonModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC21CEB12AF6B62A00EFCA8E /* SeasonModel.swift */; };
 		CC2C35DF2AFD6722009B8CF1 /* SeasonItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC2C35DE2AFD6722009B8CF1 /* SeasonItemView.swift */; };
 		CC439CF52A83CC1400E00B36 /* UserService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC439CF42A83CC1400E00B36 /* UserService.swift */; };
@@ -286,6 +287,7 @@
 		CC21CEAA2AF6B60500EFCA8E /* SeasonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonsView.swift; sourceTree = "<group>"; };
 		CC21CEAC2AF6B61500EFCA8E /* SeasonsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonsModel.swift; sourceTree = "<group>"; };
 		CC21CEAF2AF6B62200EFCA8E /* SeasonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonView.swift; sourceTree = "<group>"; };
+		4805A6D5F0070022663AD7CE /* SeasonEpisodesDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonEpisodesDisplay.swift; sourceTree = "<group>"; };
 		CC21CEB12AF6B62A00EFCA8E /* SeasonModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonModel.swift; sourceTree = "<group>"; };
 		CC2C35DE2AFD6722009B8CF1 /* SeasonItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonItemView.swift; sourceTree = "<group>"; };
 		CC439CF42A83CC1400E00B36 /* UserService.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = UserService.swift; sourceTree = "<group>"; };
@@ -522,6 +524,7 @@
 			isa = PBXGroup;
 			children = (
 				CC21CEAF2AF6B62200EFCA8E /* SeasonView.swift */,
+				4805A6D5F0070022663AD7CE /* SeasonEpisodesDisplay.swift */,
 				CC21CEB12AF6B62A00EFCA8E /* SeasonModel.swift */,
 				CC2C35DE2AFD6722009B8CF1 /* SeasonItemView.swift */,
 			);
@@ -1207,6 +1210,7 @@
 				CC78FC482A82CDF600C5BDFD /* DownloadsCatalog.swift in Sources */,
 				CC60254F2AFF5499003D8391 /* UserActionsServiceImpl.swift in Sources */,
 				CCE9C6DF2A73EA46007923C0 /* ShortcutView.swift in Sources */,
+				800030E189DB718096F133A2 /* SeasonEpisodesDisplay.swift in Sources */,
 				CC21CEB22AF6B62A00EFCA8E /* SeasonModel.swift in Sources */,
 				CC71E6FA2A6C0655004AFB3F /* BookmarksView.swift in Sources */,
 				E9B23707EB014F078A5F0143 /* HistoryView.swift in Sources */,

@@ -58,4 +58,25 @@ class SeasonModel: ObservableObject {
     }
     _ = downloadManager.startDownload(url: url, withMetadata: downloadMeta(for: episode))
   }
+
+  // MARK: - Season grid (domain render data)
+
+  /// Episode cells for the season grid. The model builds the DTO play route and quality downloads
+  /// so the views stay provider-type-free.
+  func episodeDisplays() -> [SeasonEpisodeDisplay] {
+    let queue = season.episodes.map { filledEpisode($0) }
+    return season.episodes.map { episode in
+      let watchState: SeasonEpisodeWatchState =
+        episode.isWatched ? .watched : (episode.watching.time > 0 ? .partial : .none)
+      return SeasonEpisodeDisplay(
+        id: LegacyMediaIdentity.episodeID(for: episode.id),
+        thumbnail: episode.thumbnail,
+        title: episode.fixedTitle,
+        watchState: watchState,
+        playRoute: linkProvider.episodePlayer(for: filledEpisode(episode), queue: queue),
+        downloads: episode.files.dedupedByQuality.map { file in
+          (quality: file.quality, start: { [weak self] in self?.startDownload(episode: episode, file: file) })
+        })
+    }
+  }
 }

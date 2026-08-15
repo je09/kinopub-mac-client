@@ -8,7 +8,6 @@
 import Foundation
 import SwiftUI
 import KinoPubUI
-import KinoPubBackend
 
 struct SeasonView: View {
   @StateObject private var model: SeasonModel
@@ -31,30 +30,19 @@ struct SeasonView: View {
     [GridItem(.adaptive(minimum: cellSize), spacing: 16, alignment: .top)]
   }
   
-  private var episodeQueue: [Episode] {
-    model.season.episodes.map { model.filledEpisode($0) }
-  }
-  
   var listView: some View {
     ScrollView {
       LazyVGrid(
         columns: gridLayout,
         content: {
-          ForEach(model.season.episodes, id: \.id) { item in
-            NavigationLink(
-              value: model.linkProvider.episodePlayer(
-                for: model.filledEpisode(item),
-                queue: episodeQueue)
-            ) {
-              SeasonItemView(
-                episode: item,
-                onDownload: { file in
-                  model.startDownload(episode: item, file: file)
-                }
-              )
-              .padding(.bottom, 16)
+          ForEach(model.episodeDisplays()) { item in
+            if let playRoute = item.playRoute {
+              NavigationLink(value: playRoute) {
+                SeasonItemView(display: item)
+                  .padding(.bottom, 16)
+              }
+              .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
           }
         }
       )
