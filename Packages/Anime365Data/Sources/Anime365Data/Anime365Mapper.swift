@@ -41,7 +41,7 @@ public nonisolated enum Anime365Mapper {
     let poster = Self.url(series.posterUrl) ?? Self.url(series.posterUrlSmall)
     let season = MediaSeason(
       id: 1,
-      number: 1,
+      number: Self.seasonNumber(of: series) ?? 1,
       title: title,
       // The API returns episodes in an unspecified order; sort by episode number for the shelf.
       episodes: episodes
@@ -146,6 +146,29 @@ public nonisolated enum Anime365Mapper {
   static func leadingNumber(_ label: String) -> Int {
     let digits = label.prefix { $0.isNumber }
     return Int(digits) ?? 0
+  }
+
+  /// The season number from the title. Anime365 keeps each season as its own series and encodes
+  /// the season in the title ("… 3 сезон", "Mushoku Tensei III", "… 2nd Season") — the `season`
+  /// field is the airing quarter, not the season number.
+  static func seasonNumber(of series: Series) -> Int? {
+    let ru = series.titles?["ru"] ?? ""
+    if let match = ru.range(of: #"(\d+)\s*сезон"#, options: .regularExpression),
+       let number = Int(ru[match].filter(\.isNumber)), number > 0 {
+      return number
+    }
+    let romaji = series.titles?["romaji"] ?? series.titles?["en"] ?? ""
+    if let match = romaji.range(of: #"\b(IV|IX|V?I{1,3}|X)\b"#, options: .regularExpression) {
+      let numeral = romaji[match].uppercased()
+      let map: [String: Int] = ["I": 1, "II": 2, "III": 3, "IV": 4, "V": 5,
+                                "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10]
+      if let number = map[numeral] { return number }
+    }
+    if let match = romaji.range(of: #"(?i)season\s+(\d+)"#, options: .regularExpression),
+       let number = Int(romaji[match].filter(\.isNumber)) {
+      return number
+    }
+    return nil
   }
 
   /// Episode id → runtime (seconds) from the translations list; prefers an active translation.

@@ -237,6 +237,17 @@ final class LiveShapeDecodingTests: XCTestCase {
     XCTAssertEqual(details.originalTitle, "Perfect Blue")
   }
 
+  func testSeasonNumberParsedFromTitle() {
+    XCTAssertEqual(Anime365Mapper.seasonNumber(
+      of: Series(id: 1, titles: ["ru": "Реинкарнация безработного 3 сезон"])), 3)
+    XCTAssertEqual(Anime365Mapper.seasonNumber(
+      of: Series(id: 2, titles: ["ru": "Безработного", "romaji": "Mushoku Tensei III"])), 3)
+    XCTAssertEqual(Anime365Mapper.seasonNumber(
+      of: Series(id: 3, titles: ["ru": "Безработного", "en": "Mushoku Tensei Season 2"])), 2)
+    XCTAssertNil(Anime365Mapper.seasonNumber(
+      of: Series(id: 4, titles: ["ru": "Гинтама"])))
+  }
+
   func testLiveShapeMapsRealGenresAndPlot() throws {
     let envelope = try JSONDecoder().decode(ListEnvelope<Series>.self, from: liveJSON)
     let details = try XCTUnwrap(Anime365Mapper.details(from: envelope.data[0], episodes: []))
