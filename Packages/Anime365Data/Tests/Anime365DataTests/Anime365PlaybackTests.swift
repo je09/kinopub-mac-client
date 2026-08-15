@@ -95,6 +95,27 @@ final class Anime365PlaybackTests: XCTestCase {
     XCTAssertTrue(source.isRemote)
   }
 
+  func testPreferredTranslationPrefersSubtitledRendition() {
+    let raw = Anime365Backend.Translation(id: 1, isActive: 1, type: "raw", typeLang: "ja")
+    let subRu = Anime365Backend.Translation(id: 2, isActive: 1, type: "subRu", typeLang: "ru")
+    let subEn = Anime365Backend.Translation(id: 3, isActive: 0, type: "subEn", typeLang: "en")
+    let voiceRu = Anime365Backend.Translation(id: 4, isActive: 1, type: "voiceRu", typeLang: "ru")
+
+    XCTAssertEqual(Anime365PlaybackAdapter.preferredTranslation(among: [raw, voiceRu, subRu, subEn])?.id, 2)
+    XCTAssertEqual(Anime365PlaybackAdapter.preferredTranslation(among: [raw, voiceRu, subEn])?.id, 3)
+    XCTAssertEqual(Anime365PlaybackAdapter.preferredTranslation(among: [raw, voiceRu])?.id, 1)
+    XCTAssertEqual(Anime365PlaybackAdapter.preferredTranslation(among: [])?.id, nil)
+  }
+
+  func testAudioLanguageLabelForTranslations() {
+    XCTAssertEqual(Anime365PlaybackAdapter.audioLanguageLabel(
+      for: Anime365Backend.Translation(id: 1, isActive: 1, type: "voiceRu", typeLang: "ru")), "Русский")
+    XCTAssertEqual(Anime365PlaybackAdapter.audioLanguageLabel(
+      for: Anime365Backend.Translation(id: 2, isActive: 1, type: "raw", typeLang: "ja")), "Японский")
+    XCTAssertEqual(Anime365PlaybackAdapter.audioLanguageLabel(
+      for: Anime365Backend.Translation(id: 3, isActive: 1, type: "subEn", typeLang: "en")), "Японский")
+  }
+
   func testMovieWithoutEpisodeResolvesFirstEpisodeEmbed() async throws {
     let client = ScriptedPlaybackClient()
     client.behavior = .translations(

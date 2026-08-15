@@ -16,19 +16,33 @@ nonisolated struct PlaybackSourceDescriptor: Sendable {
   let isThreeDimensional: Bool
 }
 
+nonisolated struct RemotePlaybackSource: Equatable, Sendable {
+  let url: URL
+  let recovery: PlaybackRecoverySource
+  let subtitleURL: URL?
+  let audioLanguage: String?
+}
+
 nonisolated enum ResolvedPlaybackSource: Equatable, Sendable {
   case local(URL)
-  case remote(URL, PlaybackRecoverySource, subtitleURL: URL? = nil)
+  case remote(RemotePlaybackSource)
   case trailer(URL)
 
   var url: URL {
     switch self {
-    case .local(let url), .remote(let url, _, _), .trailer(let url): return url
+    case .local(let url): return url
+    case .remote(let source): return source.url
+    case .trailer(let url): return url
     }
   }
 
   var subtitleURL: URL? {
-    if case .remote(_, _, let subtitleURL) = self { return subtitleURL }
+    if case .remote(let source) = self { return source.subtitleURL }
+    return nil
+  }
+
+  var audioLanguage: String? {
+    if case .remote(let source) = self { return source.audioLanguage }
     return nil
   }
 
@@ -120,14 +134,14 @@ actor PlaybackSourceRepository {
     if descriptor.isThreeDimensional,
        let url = progressiveURL(in: descriptor.files)
     {
-      return .remote(url, .http)
+      return .remote(RemotePlaybackSource(url: url, recovery: .http, subtitleURL: nil, audioLanguage: nil))
     }
 
     if let value = descriptor.files.first?.hls4URL,
        let url = URL(string: value),
        !value.isEmpty
     {
-      return .remote(url, .hls4)
+      return .remote(RemotePlaybackSource(url: url, recovery: .hls4, subtitleURL: nil, audioLanguage: nil))
     }
 
     // No inline files (Anime365): ask the provider playback resolver for a concrete URL.
@@ -136,7 +150,11 @@ actor PlaybackSourceRepository {
         for: contentID,
         episode: descriptor.episodeID,
         translation: nil)
-      return .remote(source.url, .hls4, subtitleURL: source.subtitleURL)
+      return .remote(RemotePlaybackSource(
+        url: source.url,
+        recovery: .hls4,
+        subtitleURL: source.subtitleURL,
+        audioLanguage: source.audioLanguage))
     }
 
     throw PlaybackSourceError.unavailable
@@ -166,7 +184,7 @@ actor PlaybackSourceRepository {
     else { throw PlaybackSourceError.missingFilePath }
 
     let url = try await remote.signedURL(file: path, type: source.rawValue)
-    return .remote(url, source)
+    return .remote(RemotePlaybackSource(url: url, recovery: source, subtitleURL: nil, audioLanguage: nil))
   }
 
   func sourceStillExists(_ source: ResolvedPlaybackSource) -> Bool {

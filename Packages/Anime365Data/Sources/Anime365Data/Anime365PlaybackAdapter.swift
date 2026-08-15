@@ -29,7 +29,11 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
       guard let first = resolved.files.first, let url = URL(string: first.httpURL) else {
         throw MediaError.unavailable(contentID)
       }
-      return PlaybackSource(url: url, isRemote: true, subtitleURL: resolved.subtitleURL)
+      return PlaybackSource(
+        url: url,
+        isRemote: true,
+        subtitleURL: resolved.subtitleURL,
+        audioLanguage: resolved.audioLanguage)
     } catch let error as MediaError {
       throw error
     } catch is CancellationError {
@@ -71,19 +75,25 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
     episodeID: Int,
     contentID: ContentID,
     translation: TranslationID?
-  ) async throws -> (files: [PlaybackFile], subtitleURL: URL?) {
+  ) async throws -> (files: [PlaybackFile], subtitleURL: URL?, audioLanguage: String?) {
+    var audioLanguage: String?
     let translationID: Int
     if let chosen = translation?.integerValue {
       translationID = chosen
+      // Label the audio option from the chosen translation when its metadata is at hand (the
+      // picker path resolves the list before calling).
     } else if let seriesID = contentID.integerValue {
       let translations = try await client.performRequest(
         with: TranslationsListRequest(seriesId: seriesID),
         decodingType: ListEnvelope<Translation>.self).data
-      // Any active translation (a translation picker is a player-level concern).
-      guard let defaultID = translations.first(where: { $0.isActive == 1 })?.id else {
+      // Default translation: a subtitled rendition first (the user's complaint is missing subs),
+      // then any active one. A translation picker is a player-level concern.
+      let active = translations.filter { $0.isActive == 1 }
+      guard let chosen = Self.preferredTranslation(among: active) else {
         throw MediaError.unavailable(contentID)
       }
-      translationID = defaultID
+      translationID = chosen.id
+      audioLanguage = Self.audioLanguageLabel(for: chosen)
     } else {
       throw MediaError.unavailable(contentID)
     }
@@ -91,7 +101,42 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
       with: TranslationEmbedRequest(id: translationID),
       decodingType: Envelope<GenericData>.self).data
     let subtitleURL = try await Anime365PlaybackAdapter.subtitleURL(from: embed, client: client)
-    return (Anime365PlaybackAdapter.files(from: embed), subtitleURL)
+    return (Anime365PlaybackAdapter.files(from: embed), subtitleURL, audioLanguage)
+  }
+
+  /// Prefers an active Russian-subtitled rendition (the app UI is Russian), then any subtitled
+  /// rendition, then the first active one. A translation picker is a player-level concern.
+  static func preferredTranslation(among translations: [Translation]) -> Translation? {
+    let active = translations.filter { $0.isActive == 1 }
+    if let subRu = active.first(where: { $0.type == "subRu" }) {
+      return subRu
+    }
+    if let sub = active.first(where: { ($0.type ?? "").hasPrefix("sub") }) {
+      return sub
+    }
+    return active.first
+  }
+
+  /// The stream's audio language: dubbing for voice translations, the original for sub/raw. The
+  /// mp4 track carries no language tag, so the player labels its audio option from here.
+  static func audioLanguageLabel(for translation: Translation) -> String? {
+    let type = translation.type ?? ""
+    let lang = translation.typeLang ?? ""
+    if type.hasPrefix("sub") {
+      // Subtitled renditions keep the original audio track.
+      return Self.languageName("ja") // anime originals are Japanese
+    }
+    return Self.languageName(lang)
+  }
+
+  private static func languageName(_ code: String) -> String? {
+    switch code.lowercased() {
+    case "ru": return "Русский"
+    case "en": return "English"
+    case "ja": return "Японский"
+    case "er": return nil
+    default: return code.isEmpty ? nil : code
+    }
   }
 
   /// The embed carries a WebVTT subtitle endpoint (`subtitlesVttUrl`); AVFoundation fetches it

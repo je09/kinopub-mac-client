@@ -344,10 +344,14 @@ public struct PlaybackSource: Equatable, Sendable {
   public let isRemote: Bool
   /// External subtitle file (WebVTT) to attach to the player item; nil when the provider has none.
   public let subtitleURL: URL?
+  /// Human-readable label for the stream's audio track (the provider's rendition metadata), used
+  /// to label the player's audio option when the media file itself carries no language tag.
+  public let audioLanguage: String?
 
-  public init(url: URL, isRemote: Bool, subtitleURL: URL? = nil) {
+  public init(url: URL, isRemote: Bool, subtitleURL: URL? = nil, audioLanguage: String? = nil) {
     self.url = url
     self.isRemote = isRemote
     self.subtitleURL = subtitleURL
+    self.audioLanguage = audioLanguage
   }
 }

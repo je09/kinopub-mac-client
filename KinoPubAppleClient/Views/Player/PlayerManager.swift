@@ -45,7 +45,7 @@ final class PlayerManager: ObservableObject {
   }
   var offersStreamQualitySelection: Bool {
     guard watchMode == .media, !is3D, currentSource?.isRemoteMedia == true else { return false }
-    if case .remote(_, .http, _) = currentSource { return false }
+    if case .remote(let source) = currentSource, source.recovery == .http { return false }
     return true
   }
   var maximumStreamResolution: Int? {
@@ -429,8 +429,13 @@ final class PlayerManager: ObservableObject {
 
   private func publishMediaOptions(for item: AVPlayerItem) async {
     if let group = try? await item.asset.loadMediaSelectionGroup(for: .audible) {
+      // Providers without an in-stream language tag (Anime365 mp4 renditions) label the audio
+      // option from the chosen translation's metadata instead of "unknown language".
+      let languageLabel = currentSource?.audioLanguage
       audioOptions = group.options.enumerated().map {
-        PlayerMediaOption(id: $0.offset, title: $0.element.displayName)
+        PlayerMediaOption(
+          id: $0.offset,
+          title: languageLabel ?? $0.element.displayName)
       }
       selectedAudioID = item.currentMediaSelection.selectedMediaOption(in: group)
         .flatMap { group.options.firstIndex(of: $0) }

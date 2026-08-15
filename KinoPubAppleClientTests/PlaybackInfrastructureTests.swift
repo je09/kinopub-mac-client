@@ -104,7 +104,13 @@ final class PlaybackSourceRepositoryTests: XCTestCase {
       source: .hls2,
       maximumResolution: 1080)
 
-    XCTAssertEqual(source, .remote(URL(string: "https://cdn.test/hls2")!, .hls2))
+    XCTAssertEqual(
+      source,
+      .remote(RemotePlaybackSource(
+        url: URL(string: "https://cdn.test/hls2")!,
+        recovery: .hls2,
+        subtitleURL: nil,
+        audioLanguage: nil)))
     let requests = await remote.requests
     XCTAssertEqual(requests, [.init(mediaID: 42, file: "/video/42.mp4", type: "hls2")])
   }
