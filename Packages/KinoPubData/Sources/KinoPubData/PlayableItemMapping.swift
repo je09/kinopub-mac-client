@@ -60,7 +60,7 @@ public enum PlayableItemMapping {
 /// Domain-based builders used by the detail model once it drops its transport facade.
 public extension PlayableItemMapping {
   /// A movie (or whole-item playable) from the domain details.
-  static func map(details: MediaDetails) -> PlaybackItem? {
+  static func map(details: MediaDetails, trailerURL: String? = nil) -> PlaybackItem? {
     guard let transportID = details.videos.first?.id ?? details.contentID.integerValue else { return nil }
     return PlaybackItem(
       contentID: details.contentID,
@@ -71,7 +71,8 @@ public extension PlayableItemMapping {
       title: details.localizedTitle,
       subtitle: nil,
       files: details.videos.first?.files ?? [],
-      trailerURL: details.trailerURL?.absoluteString,
+      // An explicit trailer wins (the model passes the effective URL incl. the IMDb fallback).
+      trailerURL: trailerURL ?? details.trailerURL?.absoluteString,
       isThreeDimensional: details.kind == .threeD)
   }
 

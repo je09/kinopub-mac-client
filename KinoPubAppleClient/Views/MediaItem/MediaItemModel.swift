@@ -419,7 +419,7 @@ class MediaItemModel: ObservableObject {
           PlayableItemMapping.map(episode: $0.episode, seasonNumber: $0.season.number, details: details)
         })
     }
-    return details.flatMap(PlayableItemMapping.map).map { linkProvider.player(for: $0) }
+    return details.flatMap { PlayableItemMapping.map(details: $0) }.map { linkProvider.player(for: $0) }
   }
 
   // MARK: - Description display (DTO-free section input)
@@ -438,8 +438,9 @@ class MediaItemModel: ObservableObject {
 
   /// Route to the trailer player, or nil when the item has no trailer.
   func trailerRoute() -> (any Hashable)? {
-    guard let details, effectiveTrailerURL != nil,
-          let playable = PlayableItemMapping.map(details: details)
+    guard let details,
+          let trailerURL = effectiveTrailerURL?.absoluteString,
+          let playable = PlayableItemMapping.map(details: details, trailerURL: trailerURL)
     else { return nil }
     return linkProvider.trailerPlayer(for: playable)
   }
