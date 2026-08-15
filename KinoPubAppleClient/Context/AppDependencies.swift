@@ -203,6 +203,7 @@ struct AppDependencies {
         kino: WatchingRepositoryAdapter(client: apiClient),
         anime365: Anime365WatchingRepository(
           client: anime365Provider.client,
+          siteClient: anime365Provider.siteClient,
           animelist: anime365Provider.animelist)),
       homeFeedRepository: HomeFeedRepositoryAdapter(client: apiClient),
       searchRepository: aggregatingSearchRepository,
@@ -488,6 +489,7 @@ struct AppDependencies {
         watchingRepository: watchingRepository,
         secondaryWatching: Anime365WatchingRepository(
           client: anime365Provider.client,
+          siteClient: anime365Provider.siteClient,
           animelist: anime365Provider.animelist),
         newEpisodesProvider: newEpisodesProvider,
         libraryState: libraryState,
@@ -519,6 +521,10 @@ struct AppDependencies {
         anime365Catalog: anime365Provider.catalog,
         anime365Animelist: anime365Provider.animelist,
         anime365Playback: anime365Provider.playback,
+        anime365Watching: Anime365WatchingRepository(
+          client: anime365Provider.client,
+          siteClient: anime365Provider.siteClient,
+          animelist: anime365Provider.animelist),
         anime365Recommendations: Anime365RecommendationAdapter(
           catalog: anime365Provider.catalog),
         imdbTrailerProvider: IMDbTrailerProvider(

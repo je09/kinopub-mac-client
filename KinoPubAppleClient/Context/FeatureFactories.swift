@@ -222,6 +222,8 @@ struct MediaFeatureFactory {
   let anime365Animelist: Anime365AnimelistRepository?
   /// Anime365 playback resolver; nil for previews without the provider.
   let anime365Playback: Anime365PlaybackAdapter?
+  /// Anime365 watching feeds (also exposes the franchise watch order); nil for previews.
+  let anime365Watching: Anime365WatchingRepository?
   /// Anime365 recommendations; nil for previews without the provider.
   let anime365Recommendations: Anime365RecommendationAdapter?
   /// IMDb trailer fallback for Anime365 (no own trailers); nil for previews without it.
@@ -317,6 +319,14 @@ struct MediaFeatureFactory {
         guard let playback = anime365Playback else { return nil }
         return try? await playback.playbackSource(
           for: contentID, episode: episodeID, translation: nil).url
+      },
+      watchOrderLoader: { [secondaryWatching = anime365Watching] seriesID in
+        guard let secondaryWatching else { return [] }
+        return (try? await secondaryWatching.watchOrder(seriesID: seriesID)) ?? []
+      },
+      franchiseSeasonRouteProvider: { seriesID in
+        guard let contentID = ContentID(provider: .anime365, integerValue: seriesID) else { return nil }
+        return Route.content(contentID) as any Hashable
       },
       recommendationsRepository: anime365Recommendations ?? kinoRecommendationAdapter,
       downloadManager: downloadManager,

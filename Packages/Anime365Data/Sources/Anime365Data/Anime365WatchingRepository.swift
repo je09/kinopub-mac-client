@@ -6,6 +6,7 @@ import KinoPubDomain
 /// the catalog's airing flag. Local-first mirror of the kino.pub watching capability.
 public actor Anime365WatchingRepository: WatchingRepository {
   private let client: any HTTPClient
+  private let siteClient: any HTTPClient
   private let animelist: Anime365AnimelistRepository
   /// Cached animelist rows + airing list; the watching tabs call this repeatedly.
   private var cachedRows: [Int: Anime365AnimelistRepository.AnimelistRow]?
@@ -14,8 +15,9 @@ public actor Anime365WatchingRepository: WatchingRepository {
 
   private static let cacheTTL: TimeInterval = 300
 
-  public init(client: any HTTPClient, animelist: Anime365AnimelistRepository) {
+  public init(client: any HTTPClient, siteClient: any HTTPClient, animelist: Anime365AnimelistRepository) {
     self.client = client
+    self.siteClient = siteClient
     self.animelist = animelist
   }
 
@@ -72,6 +74,12 @@ public actor Anime365WatchingRepository: WatchingRepository {
   }
 
   public func movies() async throws -> [WatchingEntry] { [] }
+
+  /// The franchise watch-order hierarchy from the series page (sibling seasons in order).
+  public func watchOrder(seriesID: Int) async throws -> [Anime365WatchOrderEntry] {
+    let page = try await siteClient.performRawRequest(with: CatalogPageRequest(seriesID: seriesID))
+    return Anime365WatchOrderParser.parse(from: String(decoding: page, as: UTF8.self))
+  }
 
   /// The watching screen buckets series by kino.pub content types; anime series belong to the
   /// "Serial" bucket (MediaKind.anime has its own wire value that the filter would drop).

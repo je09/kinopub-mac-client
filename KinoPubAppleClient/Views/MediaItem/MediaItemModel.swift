@@ -7,6 +7,7 @@
 
 import Foundation
 import SwiftUI
+import Anime365Data
 import KinoPubData
 import KinoPubDomain
 import OSLog
@@ -33,6 +34,8 @@ class MediaItemModel: ObservableObject {
   private let trailerProvider: (any TrailerProviding)?
   private let imdbSearchProvider: (any IMDbSearchProviding)?
   private let imdbIDCache: (any IMDbIDCaching)?
+  private let watchOrderLoader: (@Sendable (Int) async -> [Anime365WatchOrderEntry])?
+  private let franchiseSeasonRouteProvider: (@MainActor @Sendable (Int) -> (any Hashable)?)?
   /// Resolves a provider trailer episode's stream (Anime365 preview entries); nil for providers
   /// with a direct trailer URL.
   private let trailerResolver: (@Sendable (ContentID, EpisodeID) async -> URL?)?
@@ -68,6 +71,8 @@ class MediaItemModel: ObservableObject {
   /// IMDb episode metadata (title/runtime/still) keyed by episode number (Anime365's own data
   /// has generic "1 серия" labels, no runtimes and no per-episode art).
   @Published private var episodeMetadata: [Int: IMDbEpisodeInfo] = [:]
+  /// The franchise watch order from the provider's site ("Порядок просмотра:" — sibling seasons).
+  @Published private(set) var franchiseSeasons: [Anime365WatchOrderEntry] = []
   @Published public var itemLoaded: Bool = false
   @Published public private(set) var episodeRatings: [EpisodeRatingKey: Double] = [:]
   /// The user's like/dislike for this title this session. kino.pub voting is ONE-TIME (you can't
@@ -299,6 +304,8 @@ class MediaItemModel: ObservableObject {
     imdbSearchProvider: (any IMDbSearchProviding)? = NoopIMDbSearchProvider(),
     trailerResolver: (@Sendable (ContentID, EpisodeID) async -> URL?)? = nil,
     imdbIDCache: (any IMDbIDCaching)? = nil,
+    watchOrderLoader: (@Sendable (Int) async -> [Anime365WatchOrderEntry])? = nil,
+    franchiseSeasonRouteProvider: (@MainActor @Sendable (Int) -> (any Hashable)?)? = nil,
     recommendationsRepository: any RecommendationRepository,
     downloadManager: DownloadManager<DownloadMeta>,
     linkProvider: NavigationLinkProvider,
@@ -319,6 +326,8 @@ class MediaItemModel: ObservableObject {
     self.trailerProvider = trailerProvider
     self.imdbSearchProvider = imdbSearchProvider
     self.imdbIDCache = imdbIDCache
+    self.watchOrderLoader = watchOrderLoader
+    self.franchiseSeasonRouteProvider = franchiseSeasonRouteProvider
     self.trailerResolver = trailerResolver
     self.episodesProvider = episodesProvider
     self.creditsProvider = creditsProvider
@@ -436,6 +445,22 @@ class MediaItemModel: ObservableObject {
     guard let imdb = await search.imdbID(terms: terms, year: details.metadata.year) else { return }
     await imdbIDCache?.store(imdb, for: contentID)
     await resolveIMDbEnrichment(imdbID: imdb)
+  }
+
+  /// Fetches the franchise watch order (best-effort; the site may omit it for standalone titles).
+  private func loadFranchiseSeasons(for details: MediaDetails) async {
+    guard let seriesID = details.contentID.integerValue,
+          let watchOrderLoader
+    else { return }
+    let entries = await watchOrderLoader(seriesID)
+    guard !Task.isCancelled else { return }
+    franchiseSeasons = entries
+  }
+
+  /// Route to a sibling season's details page (composition provides the provider route).
+  func franchiseSeasonRoute(for entry: Anime365WatchOrderEntry) -> (any Hashable)? {
+    guard entry.seriesID != contentID.integerValue else { return nil }
+    return franchiseSeasonRouteProvider?(entry.seriesID)
   }
 
   /// Effective trailer URL: the provider's own first, then the IMDb fallback.
@@ -575,6 +600,7 @@ class MediaItemModel: ObservableObject {
         // Resolve the IMDb trailer/thumbnails/credits/ratings before publishing, so the screen
         // renders complete instead of popping sections in.
         await resolveTrailerFallback(for: details)
+        await loadFranchiseSeasons(for: details)
         self.details = details
         itemLoaded = true
         seedVoteCounts()

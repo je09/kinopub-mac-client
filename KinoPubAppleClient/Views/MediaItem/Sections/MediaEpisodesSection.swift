@@ -23,6 +23,7 @@ struct MediaEpisodesSection: View {
     if !seasons.isEmpty {
       let season = currentSeason(in: seasons)
       VStack(alignment: .leading, spacing: 12) {
+        franchisePicker
         seasonPicker(seasons: seasons, current: season)
         ScrollViewReader { proxy in
           ScrollView(.horizontal, showsIndicators: false) {
@@ -128,6 +129,32 @@ struct MediaEpisodesSection: View {
     withAnimation {
       // Center the current episode horizontally so it's the focus when the series page opens.
       proxy.scrollTo(LegacyMediaIdentity.episodeID(for: resume.episodeID), anchor: .center)
+    }
+  }
+
+  /// The provider's franchise watch-order chips (sibling seasons) above the episodes; selecting a
+  /// sibling navigates to its details page.
+  @ViewBuilder
+  private var franchisePicker: some View {
+    let entries = model.franchiseSeasons
+    if entries.count > 1 {
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 8) {
+          ForEach(entries, id: \.seriesID) { entry in
+            let selected = entry.seriesID == model.contentID.integerValue
+            if let route = model.franchiseSeasonRoute(for: entry), !selected {
+              NavigationLink(value: route) {
+                SeasonChip(title: entry.title, selected: false)
+              }
+              .buttonStyle(.plain)
+            } else if selected {
+              SeasonChip(title: entry.title, selected: true)
+            }
+          }
+        }
+        .padding(.horizontal, 20)
+      }
+      .scrollIndicators(.hidden)
     }
   }
 

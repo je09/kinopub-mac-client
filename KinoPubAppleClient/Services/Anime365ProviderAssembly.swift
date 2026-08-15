@@ -56,6 +56,7 @@ actor Anime365CredentialsBox: CredentialsProviding {
 /// The Anime365 provider stack, wired once in the composition root.
 nonisolated struct Anime365Provider {
   let client: Anime365APIClient
+  let siteClient: Anime365APIClient
   let catalog: Anime365CatalogAdapter
   let episodes: Anime365EpisodeAdapter
   let playback: Anime365PlaybackAdapter
@@ -83,6 +84,7 @@ nonisolated struct Anime365Provider {
       session: session,
       tokenProvider: nil)
     self.client = client
+    self.siteClient = siteClient
     self.catalog = Anime365CatalogAdapter(client: client)
     self.episodes = Anime365EpisodeAdapter(client: client)
     self.playback = Anime365PlaybackAdapter(client: client)
