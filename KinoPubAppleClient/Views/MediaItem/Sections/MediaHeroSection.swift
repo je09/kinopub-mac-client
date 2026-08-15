@@ -7,7 +7,6 @@
 //
 
 import SwiftUI
-import KinoPubBackend
 import KinoPubUI
 
 /// Hero + action row. The download menu's content lives in `MediaDownloadMenu`.
@@ -22,7 +21,6 @@ struct MediaHeroSection: View {
   let usesSidebar: Bool
   var videoMuted: Binding<Bool> = .constant(true)
 
-  private var mediaItem: MediaItem { model.mediaItem }
   private var isSkeleton: Bool { !model.itemLoaded }
   private var heroDisplay: MediaHeroDisplay { model.heroDisplay }
 
@@ -219,7 +217,7 @@ struct MediaHeroSection: View {
 
   private var watchlistButton: some View {
     // Optimistic client state first, server flag as the fallback.
-    let inWatchlist = libraryState.inWatchlist(itemId: mediaItem.id) ?? (heroDisplay.inWatchlist == true)
+    let inWatchlist = libraryState.inWatchlist(itemId: model.mediaItemId) ?? (heroDisplay.inWatchlist == true)
     return circleIconButton(
       inWatchlist ? "checkmark" : "plus",
       accessibility: inWatchlist ? "Remove from Watchlist" : "Add to Watchlist"
@@ -280,7 +278,7 @@ struct MediaHeroSection: View {
   private var bookmarkMenu: some View {
     Menu {
       ForEach(libraryState.bookmarkFolders) { folder in
-        let isOn = libraryState.isBookmarked(itemId: mediaItem.id, folderId: folder.id)
+        let isOn = libraryState.isBookmarked(itemId: model.mediaItemId, folderId: folder.id)
         Button {
           model.toggleBookmark(folderId: folder.id, folderTitle: folder.title)
         } label: {
@@ -301,7 +299,7 @@ struct MediaHeroSection: View {
       }
     } label: {
       // Fill the icon when the item is in at least one folder.
-      circleIcon(libraryState.isInAnyBookmarkFolder(itemId: mediaItem.id) ? "folder.fill" : "folder")
+      circleIcon(libraryState.isInAnyBookmarkFolder(itemId: model.mediaItemId) ? "folder.fill" : "folder")
     }
     .menuIndicator(.hidden)
     // `.button` + `.plain` renders our circle label faithfully (borderlessButton strips the
@@ -330,69 +328,19 @@ struct MediaHeroSection: View {
 
   @ViewBuilder
   private var playButton: some View {
-    let title = (hasResume ? "Continue" : (heroDisplay.isSeries ? "Watch" : "Play")).localized
+    let title = (model.heroHasResume ? "Continue" : (heroDisplay.isSeries ? "Watch" : "Play")).localized
     // On a narrow screen the play button spans the full width on its own row.
     let fullWidth = !usesSidebar
-    if heroDisplay.isSeries, let episode = seriesPlayEpisode {
-      NavigationLink(value: model.linkProvider.episodePlayer(for: episode, queue: episodeQueue)) {
-        playLabel(title, subtitle: resumeSubtitle, fullWidth: fullWidth)
-      }
-      .buttonStyle(.plain)
-    } else {
-      NavigationLink(value: model.linkProvider.player(for: mediaItem)) {
-        playLabel(title, subtitle: resumeSubtitle, fullWidth: fullWidth)
+    if let playRoute = model.heroPlayRoute {
+      NavigationLink(value: playRoute) {
+        playLabel(title, subtitle: model.heroResumeSubtitle, fullWidth: fullWidth)
       }
       .buttonStyle(.plain)
     }
-  }
-
-  /// The series episode to continue (shared logic with the Home shelf). Falls back to the local
-  /// store so a just-watched episode resumes instantly, before the server refetch lands.
-  private var continueTarget: (season: Season, episode: Episode)? {
-    mediaItem.continueEpisode() ?? model.localSeriesContinue()
-  }
-
-  /// Whether the play button should read "Continue" rather than "Play"/"Watch".
-  private var hasResume: Bool {
-    if heroDisplay.isSeries { return continueTarget != nil }
-    let serverTime = heroDisplay.firstVideoWatchingTime
-    let localTime = model.localResumeSeconds(season: nil, episode: heroDisplay.firstVideoNumber)
-    return serverTime > 0 || localTime > 0
-  }
-
-  /// Episode to start for a series: the continue target if any, else the first episode.
-  private var seriesPlayEpisode: Episode? {
-    if let target = continueTarget {
-      return filledEpisode(target.episode, in: target.season)
-    }
-    return firstPlayableEpisode
   }
 
   private func playLabel(_ title: String, subtitle: String? = nil, fullWidth: Bool = false) -> some View {
     HeroPlayLabel(title: title, subtitle: subtitle, fullWidth: fullWidth)
-  }
-
-  /// Resume detail shown under "Continue": "S{n} · E{n} · {time}" for series, just time for movies.
-  private var resumeSubtitle: String? {
-    guard hasResume else { return nil }
-    if heroDisplay.isSeries, let target = continueTarget {
-      let base = "S\(target.season.number) · E\(target.episode.number)"
-      let time = max(
-        target.episode.watching.time,
-        model.localResumeSeconds(season: target.season.number, episode: target.episode.number))
-      return time > 0 ? "\(base) · \(Self.resumeTime(time))" : base
-    }
-    let time = max(
-      heroDisplay.firstVideoWatchingTime,
-      model.localResumeSeconds(season: nil, episode: heroDisplay.firstVideoNumber))
-    return time > 0 ? Self.resumeTime(time) : nil
-  }
-
-  private static func resumeTime(_ seconds: Int) -> String {
-    let duration = Swift.Duration.seconds(seconds)
-    return seconds >= 3600
-      ? duration.formatted(.time(pattern: .hourMinuteSecond(padHourToLength: 2)))
-      : duration.formatted(.time(pattern: .minuteSecond(padMinuteToLength: 2)))
   }
 
   private func circleIcon(_ systemName: String) -> some View {
@@ -408,7 +356,7 @@ struct MediaHeroSection: View {
   /// Download icon glyph for a movie's download button, reflecting the client library state.
   private var movieDownloadGlyph: String {
     guard !heroDisplay.isSeries else { return "arrow.down.to.line" }
-    switch libraryState.downloadStatus(itemId: mediaItem.id, video: heroDisplay.firstVideoNumber, season: nil) {
+    switch libraryState.downloadStatus(itemId: model.mediaItemId, video: heroDisplay.firstVideoNumber, season: nil) {
     case .downloaded: return "arrow.down.circle.fill"
     case .downloading: return "arrow.down.circle"
     case .none: return "arrow.down.to.line"
@@ -427,26 +375,6 @@ struct MediaHeroSection: View {
     .accessibilityLabel(accessibility)
   }
 
-  // MARK: - Resume helpers shared with the episodes section
-
-  func filledEpisode(_ episode: Episode, in season: Season) -> Episode {
-    episode.seasonNumber = season.number
-    episode.mediaId = season.mediaId ?? mediaItem.id
-    episode.mediaTitle = mediaItem.localizedTitle
-    return episode
-  }
-
-  private var firstPlayableEpisode: Episode? {
-    guard let season = mediaItem.seasons?.first,
-          let episode = season.episodes.first
-    else { return nil }
-    return filledEpisode(episode, in: season)
-  }
-
-  /// Every episode in playback order, with the parent metadata needed for watch sync.
-  private var episodeQueue: [Episode] {
-    mediaItem.orderedEpisodes.map { filledEpisode($0.episode, in: $0.season) }
-  }
 }
 
 private struct HeroPlayLabel: View {

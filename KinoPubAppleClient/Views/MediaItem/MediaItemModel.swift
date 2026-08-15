@@ -319,6 +319,69 @@ class MediaItemModel: ObservableObject {
     MediaHeroDisplay(details: details ?? MediaDisplayFallbacks.details(from: mediaItem))
   }
 
+  // MARK: - Hero play facet (transport DTOs stay inside the model)
+
+  /// Whether the hero play button should read "Continue" rather than "Play"/"Watch".
+  var heroHasResume: Bool {
+    if heroDisplay.isSeries { return heroContinueTarget != nil }
+    let serverTime = heroDisplay.firstVideoWatchingTime
+    let localTime = localResumeSeconds(season: nil, episode: heroDisplay.firstVideoNumber)
+    return serverTime > 0 || localTime > 0
+  }
+
+  /// Route pushed by the hero play button: the episode player for series, the plain player otherwise.
+  var heroPlayRoute: (any Hashable)? {
+    if heroDisplay.isSeries, let episode = heroSeriesPlayEpisode {
+      return linkProvider.episodePlayer(for: episode, queue: heroEpisodeQueue)
+    }
+    return linkProvider.player(for: mediaItem)
+  }
+
+  /// Resume detail under "Continue": "S{n} · E{n} · {time}" for series, just time for movies.
+  var heroResumeSubtitle: String? {
+    guard heroHasResume else { return nil }
+    if heroDisplay.isSeries, let target = heroContinueTarget {
+      let base = "S\(target.season.number) · E\(target.episode.number)"
+      let time = max(
+        target.episode.watching.time,
+        localResumeSeconds(season: target.season.number, episode: target.episode.number))
+      return time > 0 ? "\(base) · \(Self.heroResumeTime(time))" : base
+    }
+    let time = max(
+      heroDisplay.firstVideoWatchingTime,
+      localResumeSeconds(season: nil, episode: heroDisplay.firstVideoNumber))
+    return time > 0 ? Self.heroResumeTime(time) : nil
+  }
+
+  private static func heroResumeTime(_ seconds: Int) -> String {
+    let duration = Swift.Duration.seconds(seconds)
+    return seconds >= 3600
+      ? duration.formatted(.time(pattern: .hourMinuteSecond(padHourToLength: 2)))
+      : duration.formatted(.time(pattern: .minuteSecond(padMinuteToLength: 2)))
+  }
+
+  /// The episode to start for a series: the continue target if any, else the first playable.
+  private var heroSeriesPlayEpisode: Episode? {
+    if let target = heroContinueTarget {
+      return filledEpisode(target.episode, in: target.season)
+    }
+    guard let season = mediaItem.seasons?.first,
+          let episode = season.episodes.first
+    else { return nil }
+    return filledEpisode(episode, in: season)
+  }
+
+  /// Every episode in playback order, with the parent metadata needed for watch sync.
+  private var heroEpisodeQueue: [Episode] {
+    mediaItem.orderedEpisodes.map { filledEpisode($0.episode, in: $0.season) }
+  }
+
+  /// Continue target shared with the Home shelf; falls back to the local store so a just-watched
+  /// episode resumes instantly, before the server refetch lands.
+  private var heroContinueTarget: (season: Season, episode: Episode)? {
+    mediaItem.continueEpisode() ?? localSeriesContinue()
+  }
+
   // MARK: - Description display (DTO-free section input)
 
   func mediaDescriptionDisplay(
