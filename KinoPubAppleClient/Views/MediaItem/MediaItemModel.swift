@@ -58,8 +58,13 @@ class MediaItemModel: ObservableObject {
   /// IMDb principal cast/director names (Anime365 carries none).
   @Published private var imdbCastNames: [String] = []
   @Published private var imdbDirectorNames: [String] = []
-  /// IMDb episode stills keyed by episode number (Anime365 has no per-episode art).
-  @Published private var episodeThumbnails: [Int: URL] = [:]
+  private func episodeThumbnailURL(_ episode: MediaEpisode) -> URL? {
+    episodeMetadata[episode.number]?.imageURL
+  }
+
+  /// IMDb episode metadata (title/runtime/still) keyed by episode number (Anime365's own data
+  /// has generic "1 серия" labels, no runtimes and no per-episode art).
+  @Published private var episodeMetadata: [Int: IMDbEpisodeInfo] = [:]
   @Published public var itemLoaded: Bool = false
   @Published public private(set) var episodeRatings: [EpisodeRatingKey: Double] = [:]
   /// The user's like/dislike for this title this session. kino.pub voting is ONE-TIME (you can't
@@ -163,12 +168,14 @@ class MediaItemModel: ObservableObject {
     }
     return season.episodes.map { episode in
       let watched = isEpisodeWatched(episode, season: season.number)
+      let imdb = episodeMetadata[episode.number]
+      let imdbTitle = imdb?.title?.isEmpty == false ? imdb?.title : nil
       return MediaEpisodeDisplay(
         id: episode.id,
-        thumbnail: (episodeThumbnails[episode.number] ?? episode.thumbnailURL)?.absoluteString ?? "",
+        thumbnail: (imdb?.imageURL ?? episodeThumbnailURL(episode) ?? episode.thumbnailURL)?.absoluteString ?? "",
         overline: "\(("Episode".localized)) \(episode.number)",
-        title: episode.title,
-        duration: episode.durationSeconds,
+        title: imdbTitle ?? episode.title,
+        duration: imdb?.durationSeconds ?? episode.durationSeconds,
         progress: episodeProgress(episode, in: season),
         imdbRating: episodeRatings[.init(season: season.number, episode: episode.number)],
         watched: watched,
@@ -379,11 +386,11 @@ class MediaItemModel: ObservableObject {
     }
   }
 
-  /// Fetches IMDb episode stills and stores them keyed by episode number.
+  /// Fetches IMDb episode metadata (title/runtime/still) and stores it keyed by episode number.
   private func loadEpisodeThumbnails(imdbID: String) async {
-    let images = await episodesProvider.episodeImages(imdbID: imdbID)
-    guard !Task.isCancelled, !images.isEmpty else { return }
-    episodeThumbnails = images
+    let metadata = await episodesProvider.episodeMetadata(imdbID: imdbID)
+    guard !Task.isCancelled, !metadata.isEmpty else { return }
+    episodeMetadata = metadata
   }
 
   // MARK: - IMDb trailer fallback

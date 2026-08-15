@@ -9,18 +9,25 @@
 
 import Foundation
 
-/// Resolves episode stills for an IMDb id, keyed by episode position (1-based).
+/// Per-episode metadata from IMDb (title, runtime, still), keyed by episode position (1-based).
+struct IMDbEpisodeInfo: Sendable, Equatable {
+  let title: String?
+  let durationSeconds: TimeInterval?
+  let imageURL: URL?
+}
+
+/// Resolves episode metadata (title/runtime/still) for an IMDb id, keyed by episode position.
 protocol IMDbEpisodesProviding: Sendable {
-  func episodeImages(imdbID: String) async -> [Int: URL]
+  func episodeMetadata(imdbID: String) async -> [Int: IMDbEpisodeInfo]
 }
 
 nonisolated struct NoopIMDbEpisodesProvider: IMDbEpisodesProviding {
-  func episodeImages(imdbID: String) async -> [Int: URL] { [:] }
+  func episodeMetadata(imdbID: String) async -> [Int: IMDbEpisodeInfo] { [:] }
 }
 
 actor IMDbEpisodesProvider: IMDbEpisodesProviding {
   private let session: URLSession
-  private var cache: [String: [Int: URL]] = [:]
+  private var cache: [String: [Int: IMDbEpisodeInfo]] = [:]
 
   private nonisolated static let query = """
   query EpisodeStills($id: ID!) {
@@ -30,6 +37,8 @@ actor IMDbEpisodesProvider: IMDbEpisodesProviding {
           edges {
             position
             node {
+              titleText { text }
+              runtime { seconds }
               primaryImage { url }
             }
           }
@@ -43,7 +52,7 @@ actor IMDbEpisodesProvider: IMDbEpisodesProviding {
     self.session = session
   }
 
-  func episodeImages(imdbID: String) async -> [Int: URL] {
+  func episodeMetadata(imdbID: String) async -> [Int: IMDbEpisodeInfo] {
     if let cached = cache[imdbID] { return cached }
 
     guard let endpoint = URL(string: "https://api.graphql.imdb.com/") else { return [:] }
@@ -61,9 +70,9 @@ actor IMDbEpisodesProvider: IMDbEpisodesProviding {
           let payload = try? JSONDecoder().decode(ResponseBody.self, from: data)
     else { return [:] }
 
-    let images = payload.images
-    cache[imdbID] = images
-    return images
+    let metadata = payload.metadata
+    cache[imdbID] = metadata
+    return metadata
   }
 
   private struct RequestBody: Encodable {
@@ -79,7 +88,11 @@ actor IMDbEpisodesProvider: IMDbEpisodesProviding {
           struct Connection: Decodable {
             struct Edge: Decodable {
               struct Node: Decodable {
+                struct TitleText: Decodable { let text: String? }
+                struct Runtime: Decodable { let seconds: Int? }
                 struct Image: Decodable { let url: String? }
+                let titleText: TitleText?
+                let runtime: Runtime?
                 let primaryImage: Image?
               }
               let position: Int?
@@ -95,14 +108,15 @@ actor IMDbEpisodesProvider: IMDbEpisodesProviding {
     }
     let data: Data?
 
-    var images: [Int: URL] {
-      var result: [Int: URL] = [:]
+    var metadata: [Int: IMDbEpisodeInfo] {
+      var result: [Int: IMDbEpisodeInfo] = [:]
       for edge in (data?.title?.episodes?.episodes?.edges ?? []) {
-        guard let position = edge.position, position > 0,
-              let url = edge.node.primaryImage?.url,
-              let parsed = URL(string: url)
-        else { continue }
-        result[position] = parsed
+        guard let position = edge.position, position > 0 else { continue }
+        let node = edge.node
+        result[position] = IMDbEpisodeInfo(
+          title: node.titleText?.text,
+          durationSeconds: node.runtime?.seconds.map(TimeInterval.init),
+          imageURL: node.primaryImage?.url.flatMap(URL.init(string:)))
       }
       return result
     }
