@@ -360,7 +360,7 @@ final class PlayerManager: ObservableObject {
     guard player.currentItem === item else { return }
     guard watchMode == .media,
           currentSource?.isRemoteMedia == true,
-          PlaybackFailureDiagnostics.isForbidden(item)
+          PlaybackFailureDiagnostics.kind(for: item) == .forbidden
     else {
       let message = PlaybackFailureDiagnostics.message(for: item)
       presentFailure(message)
