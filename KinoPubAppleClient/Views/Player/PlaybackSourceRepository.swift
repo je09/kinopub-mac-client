@@ -48,6 +48,9 @@ nonisolated enum PlaybackSourceError: LocalizedError, Sendable {
 nonisolated protocol PlaybackSourceRemote: Sendable {
   func files(mediaID: Int) async throws -> [PlaybackFile]
   func signedURL(file: String, type: String) async throws -> URL
+  /// Whether a failed stream can be recovered by re-resolving the source. Provider-specific policy:
+  /// kino.pub refreshes expired signed URLs; other providers may have no recovery at all.
+  func canRecover(after kind: PlaybackFailureKind) -> Bool
 }
 
 nonisolated struct VideoContentPlaybackSourceRemote: PlaybackSourceRemote {
@@ -55,6 +58,11 @@ nonisolated struct VideoContentPlaybackSourceRemote: PlaybackSourceRemote {
 
   func files(mediaID: Int) async throws -> [PlaybackFile] {
     try await contentService.fetchMediaLinks(mediaID: mediaID).files.map(PlayableItemMapping.mapFile)
+  }
+
+  /// kino.pub signed media URLs expire; a refused stream is recovered by minting a fresh URL.
+  func canRecover(after kind: PlaybackFailureKind) -> Bool {
+    kind == .forbidden
   }
 
   func signedURL(file: String, type: String) async throws -> URL {
@@ -140,6 +148,11 @@ actor PlaybackSourceRepository {
   func sourceStillExists(_ source: ResolvedPlaybackSource) -> Bool {
     guard case .local(let url) = source else { return true }
     return fileMetadata.fileExists(at: url)
+  }
+
+  /// Provider-scoped recovery policy: ask the playback adapter whether this failure is recoverable.
+  func canRecover(after kind: PlaybackFailureKind) -> Bool {
+    remote.canRecover(after: kind)
   }
 
   private func localURL(for descriptor: PlaybackSourceDescriptor) -> URL? {

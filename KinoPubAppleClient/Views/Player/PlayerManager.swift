@@ -358,21 +358,20 @@ final class PlayerManager: ObservableObject {
 
   private func handlePlaybackFailure(_ item: AVPlayerItem) {
     guard player.currentItem === item else { return }
-    guard watchMode == .media,
-          currentSource?.isRemoteMedia == true,
-          PlaybackFailureDiagnostics.kind(for: item) == .forbidden
-    else {
-      let message = PlaybackFailureDiagnostics.message(for: item)
-      presentFailure(message)
-      Task {
-        await self.session.fail(message)
-        await self.publishCurrentState()
-      }
-      return
-    }
+    let failureKind = PlaybackFailureDiagnostics.kind(for: item)
+    let recoveryEligible = watchMode == .media && currentSource?.isRemoteMedia == true
     sourceTask?.cancel()
     sourceTask = Task { [weak self, weak item] in
       guard let self, let item else { return }
+      // Whether this failure is recoverable is a provider playback-contract decision (kino.pub
+      // refreshes expired signed URLs; other providers may not), so ask the source adapter.
+      guard recoveryEligible, await self.sourceRepository.canRecover(after: failureKind) else {
+        let message = PlaybackFailureDiagnostics.message(for: item)
+        self.presentFailure(message)
+        await self.session.fail(message)
+        await self.publishCurrentState()
+        return
+      }
       await self.recoverPlayback(after: item)
     }
   }

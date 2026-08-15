@@ -15,14 +15,14 @@ import Foundation
 
 /// Semantic verdict for a failed `AVPlayerItem`, produced at the AVFoundation boundary. Nothing
 /// above this layer sees HTTP status codes — only the meaning.
-enum PlaybackFailureKind: Equatable {
+nonisolated enum PlaybackFailureKind: Equatable {
   /// The stream refused playback (expired/invalid signed URL) — refresh the source and retry.
   case forbidden
   /// Any other failure — surface the diagnostic message.
   case terminal
 }
 
-enum PlaybackFailureDiagnostics {
+nonisolated enum PlaybackFailureDiagnostics {
   static func kind(for item: AVPlayerItem) -> PlaybackFailureKind {
     let error = item.error as NSError?
     let event = item.errorLog()?.events.last

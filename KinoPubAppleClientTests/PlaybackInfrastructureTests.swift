@@ -184,6 +184,10 @@ private actor PlaybackSourceRemoteStub: PlaybackSourceRemote {
     requests.append(.init(mediaID: currentMediaID, file: file, type: type))
     return URL(string: "https://cdn.test/\(type)")!
   }
+
+  nonisolated func canRecover(after kind: PlaybackFailureKind) -> Bool {
+    kind == .forbidden
+  }
 }
 
 @MainActor
