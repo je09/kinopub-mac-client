@@ -203,7 +203,7 @@ struct AppDependencies {
           guard let details = try? await catalog.mediaDetails(contentID: contentID) else {
             return nil
           }
-          return MediaSummaryMapper.map(details: details)
+          return MediaSummaryProjection.summary(from: details)
         }),
       watchingRepository: MergedWatchingRepository(
         kino: WatchingRepositoryAdapter(client: apiClient),

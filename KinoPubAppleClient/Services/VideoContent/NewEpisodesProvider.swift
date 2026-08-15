@@ -1,5 +1,7 @@
 import Foundation
 import KinoPubBackend
+import KinoPubData
+import KinoPubDomain
 
 /// Shared projection of subscribed series that have genuinely recent unwatched episodes.
 /// Home and New Episodes use the same detailed items so trailer/date enrichment is performed once.
@@ -8,6 +10,8 @@ final class NewEpisodesProvider {
   nonisolated struct Entry: @unchecked Sendable {
     let serial: WatchingSerial
     let item: MediaItem
+    /// Domain watching entry (the view consumes this; the serial DTO stays in the service).
+    let watchingEntry: WatchingEntry?
   }
 
   private nonisolated struct Candidate: @unchecked Sendable {
@@ -51,7 +55,10 @@ final class NewEpisodesProvider {
             guard let item = try? await service.fetchDetails(for: "\(candidate.serial.id)").item,
                   Double(item.updatedAt ?? 0) >= cutoff
             else { return nil }
-            return Entry(serial: candidate.serial, item: item)
+            return Entry(
+              serial: candidate.serial,
+              item: item,
+              watchingEntry: WatchingEntryMapper.map(candidate.serial))
           }
         }
 

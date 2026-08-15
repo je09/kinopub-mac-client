@@ -7,7 +7,6 @@
 
 import Foundation
 import SwiftUI
-import KinoPubData
 import KinoPubDomain
 import OSLog
 import KinoPubLogging
@@ -248,7 +247,7 @@ class MediaItemModel: ObservableObject {
     else { return [] }
     let queue = heroPlayFacet.orderedEpisodes.compactMap { entry in
       let imdbTitle = self.episodeMetadata[entry.episode.number]?.title
-      return PlayableItemMapping.map(
+      return PlaybackItemMapping.map(
         episode: entry.episode,
         seasonNumber: entry.season.number,
         details: sourceDetails,
@@ -274,7 +273,7 @@ class MediaItemModel: ObservableObject {
         downloadItemId: mediaItemId,
         downloadVideo: episode.number,
         downloadSeason: season.number,
-        playRoute: PlayableItemMapping.map(
+        playRoute: PlaybackItemMapping.map(
           episode: episode,
           seasonNumber: season.number,
           details: sourceDetails,
@@ -638,16 +637,16 @@ class MediaItemModel: ObservableObject {
   var heroPlayRoute: (any Hashable)? {
     if heroDisplay.isSeries {
       guard let details, let target = heroPlayFacet.seriesPlayEntry,
-            let playable = PlayableItemMapping.map(
+            let playable = PlaybackItemMapping.map(
               episode: target.episode, seasonNumber: target.season.number, details: details)
       else { return nil }
       return linkProvider.episodePlayer(
         for: playable,
         queue: heroPlayFacet.orderedEpisodes.compactMap {
-          PlayableItemMapping.map(episode: $0.episode, seasonNumber: $0.season.number, details: details)
+          PlaybackItemMapping.map(episode: $0.episode, seasonNumber: $0.season.number, details: details)
         })
     }
-    return details.flatMap { PlayableItemMapping.map(details: $0) }.map { linkProvider.player(for: $0) }
+    return details.flatMap { PlaybackItemMapping.map(details: $0) }.map { linkProvider.player(for: $0) }
   }
 
   // MARK: - Description display (DTO-free section input)
@@ -668,7 +667,7 @@ class MediaItemModel: ObservableObject {
   func trailerRoute() -> (any Hashable)? {
     guard let details,
           let trailerURL = effectiveTrailerURL?.absoluteString,
-          let playable = PlayableItemMapping.map(details: details, trailerURL: trailerURL)
+          let playable = PlaybackItemMapping.map(details: details, trailerURL: trailerURL)
     else { return nil }
     return linkProvider.trailerPlayer(for: playable)
   }
@@ -679,7 +678,7 @@ class MediaItemModel: ObservableObject {
     guard let details, details.kind.isSeries,
           let season = details.seasons.first,
           let episode = season.episodes.first,
-          let playable = PlayableItemMapping.map(
+          let playable = PlaybackItemMapping.map(
             episode: episode, seasonNumber: season.number, details: details)
     else { return nil }
     return linkProvider.episodePlayer(for: playable, queue: [playable])
@@ -753,7 +752,7 @@ class MediaItemModel: ObservableObject {
           folderIds: details.bookmarkFolderIDs,
           inWatchlist: details.isInWatchlist == true)
         if includeSupplementary {
-          if let summary = MediaSummaryMapper.map(details: details) {
+          if let summary = MediaSummaryProjection.summary(from: details) {
             recommendations.loadRelated(for: summary)
             recommendations.loadPeopleShelves(
               for: summary,

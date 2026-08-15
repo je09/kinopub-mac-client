@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import KinoPubData
 import KinoPubDomain
 import OSLog
 import KinoPubLogging
@@ -121,7 +120,7 @@ class WatchingModel: ObservableObject {
       switch tab {
       case .newEpisodes:
         let entries = try await newEpisodesProvider.fetch()
-        let kino = entries.compactMap { WatchingEntryMapper.map($0.serial) }
+        let kino = entries.compactMap { $0.watchingEntry }
         let anime = (try? await secondaryNewEpisodes?()) ?? []
         guard generation == loadGeneration else { return }
         serials = Self.deduplicated(kino + anime)
