@@ -64,7 +64,7 @@ public actor Anime365WatchingRepository: WatchingRepository {
       return WatchingEntry(
         contentID: ContentID(provider: .anime365, integerValue: item.id)
           ?? ContentID(uncheckedProvider: .anime365, rawValue: String(item.id)),
-        kind: Anime365Mapper.kind(from: item.type),
+        kind: Self.watchingKind(from: item.type),
         localizedTitle: Anime365Mapper.title(of: item) ?? "",
         originalTitle: Anime365Mapper.romajiTitle(of: item) ?? "",
         posterURL: URL(string: item.posterUrlSmall ?? ""),
@@ -80,6 +80,13 @@ public actor Anime365WatchingRepository: WatchingRepository {
 
   public func movies() async throws -> [WatchingEntry] { [] }
 
+  /// The watching screen buckets series by kino.pub content types; anime series belong to the
+  /// "Serial" bucket (MediaKind.anime has its own wire value that the filter would drop).
+  private static func watchingKind(from type: String?) -> MediaKind {
+    let kind = Anime365Mapper.kind(from: type)
+    return kind == .movie ? .movie : .serial
+  }
+
   private static func entry(
     seriesID: Int,
     row: Anime365AnimelistRepository.AnimelistRow,
@@ -91,7 +98,7 @@ public actor Anime365WatchingRepository: WatchingRepository {
     return WatchingEntry(
       contentID: ContentID(provider: .anime365, integerValue: series.id)
         ?? ContentID(uncheckedProvider: .anime365, rawValue: String(series.id)),
-      kind: Anime365Mapper.kind(from: series.type),
+      kind: Self.watchingKind(from: series.type),
       localizedTitle: Anime365Mapper.title(of: series) ?? "",
       originalTitle: Anime365Mapper.romajiTitle(of: series) ?? "",
       posterURL: URL(string: series.posterUrlSmall ?? ""),
