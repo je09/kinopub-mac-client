@@ -30,6 +30,7 @@ class MediaItemModel: ObservableObject {
   /// Optional IMDb trailer fallback for providers without their own trailers (Anime365).
   private let trailerProvider: (any TrailerProviding)?
   private let imdbSearchProvider: (any IMDbSearchProviding)?
+  private let episodesProvider: any IMDbEpisodesProviding
   private let recommendationsRepository: any RecommendationRepository
   private let downloadManager: DownloadManager<DownloadMeta>
   private let errorHandler: ErrorHandler
@@ -48,6 +49,8 @@ class MediaItemModel: ObservableObject {
   @Published public private(set) var imdbTrailerURL: URL?
   /// IMDb id resolved by search (Anime365 has none natively); also the cross-provider WorkKey ref.
   @Published public private(set) var resolvedIMDbID: String?
+  /// IMDb episode stills keyed by episode number (Anime365 has no per-episode art).
+  @Published private var episodeThumbnails: [Int: URL] = [:]
   @Published public var itemLoaded: Bool = false
   @Published public private(set) var episodeRatings: [EpisodeRatingKey: Double] = [:]
   /// The user's like/dislike for this title this session. kino.pub voting is ONE-TIME (you can't
@@ -153,7 +156,7 @@ class MediaItemModel: ObservableObject {
       let watched = isEpisodeWatched(episode, season: season.number)
       return MediaEpisodeDisplay(
         id: episode.id,
-        thumbnail: episode.thumbnailURL?.absoluteString ?? "",
+        thumbnail: (episodeThumbnails[episode.number] ?? episode.thumbnailURL)?.absoluteString ?? "",
         overline: "\(("Episode".localized)) \(episode.number)",
         title: episode.title,
         duration: episode.durationSeconds,
@@ -273,12 +276,14 @@ class MediaItemModel: ObservableObject {
     extrasService: any MediaExtrasProviding,
     reviewsProvider: any ReviewsProviding = NoopReviewsProvider(),
     imagesProvider: any IMDbImagesProviding = NoopIMDbImagesProvider(),
+    episodesProvider: any IMDbEpisodesProviding = NoopIMDbEpisodesProvider(),
     preferences: any UserPreferences
   ) {
     self.detailsLoader = detailsLoader
     self.watchStateSyncer = watchStateSyncer
     self.trailerProvider = trailerProvider
     self.imdbSearchProvider = imdbSearchProvider
+    self.episodesProvider = episodesProvider
     self.recommendationsRepository = recommendationsRepository
     self.mediaItemId = mediaItemId
     self.contentID = contentID ?? LegacyMediaIdentity.contentIDOrFallback(for: mediaItemId)
@@ -329,6 +334,13 @@ class MediaItemModel: ObservableObject {
     return MediaHeroDisplay(details: base.withTrailer(effectiveTrailerURL))
   }
 
+  /// Fetches IMDb episode stills and stores them keyed by episode number.
+  private func loadEpisodeThumbnails(imdbID: String) async {
+    let images = await episodesProvider.episodeImages(imdbID: imdbID)
+    guard !Task.isCancelled, !images.isEmpty else { return }
+    episodeThumbnails = images
+  }
+
   // MARK: - IMDb trailer fallback
 
   /// Providers without their own trailer (Anime365) fall back to the IMDb video when the title has
@@ -338,6 +350,7 @@ class MediaItemModel: ObservableObject {
     if let imdb = details.metadata.externalIDs.imdb {
       resolvedIMDbID = imdb
       extras.loadIMDbStills(imdbID: imdb)
+      await loadEpisodeThumbnails(imdbID: imdb)
       if let provider = trailerProvider,
          let url = await provider.trailerURL(imdbID: imdb) {
         imdbTrailerURL = url
@@ -352,6 +365,7 @@ class MediaItemModel: ObservableObject {
     guard let imdb = await search.imdbID(terms: terms, year: details.metadata.year) else { return }
     resolvedIMDbID = imdb
     extras.loadIMDbStills(imdbID: imdb)
+    await loadEpisodeThumbnails(imdbID: imdb)
     if let url = await provider.trailerURL(imdbID: imdb) {
       imdbTrailerURL = url
     }
