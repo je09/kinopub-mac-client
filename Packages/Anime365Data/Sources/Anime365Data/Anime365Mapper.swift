@@ -52,7 +52,9 @@ public nonisolated enum Anime365Mapper {
         year: series.year,
         genres: series.typeTitle.map { [$0] } ?? [],
         rating: series.worldArtScore,
-        externalIDs: ExternalMediaIDs(mal: series.myAnimeListId)),
+        externalIDs: ExternalMediaIDs(
+          mal: series.myAnimeListId,
+          anilist: series.anilistId)),
       seasons: season.episodes.isEmpty ? [] : [season],
       isInWatchlist: nil,
       isSubscribed: (series.isActive ?? 0) > 0 ? true : nil)

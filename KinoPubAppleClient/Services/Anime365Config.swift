@@ -12,6 +12,8 @@ import Foundation
 
 nonisolated final class Anime365Config: @unchecked Sendable {
   static let appIDKey = "anime365.appID"
+  /// The registered API-client id for this app (from smotret-anime.com/api/clients).
+  static let defaultAppID = "app-53addd5f56965ab687b03e18"
 
   private let defaults: UserDefaults
 
@@ -19,9 +21,9 @@ nonisolated final class Anime365Config: @unchecked Sendable {
     self.defaults = defaults
   }
 
-  /// The registered API-client id (empty until the user provides one).
+  /// The registered API-client id (defaults to the app's client; editable in Settings).
   func appID() -> String {
-    defaults.string(forKey: Self.appIDKey) ?? ""
+    defaults.string(forKey: Self.appIDKey) ?? Self.defaultAppID
   }
 
   func setAppID(_ value: String) {

@@ -100,7 +100,8 @@ public typealias BookmarkFolderID = ProviderQualifiedID<BookmarkFolderIdentityKi
 public extension ProviderQualifiedID {
   /// Non-failable construction for values known to be non-empty (legacy numeric fallbacks at the
   /// navigation boundary). Prefer the failable initializers for wire data.
-  init(uncheckedProvider provider: ProviderID, rawValue: String) {
+  /// Non-failable identity construction for callers holding a guaranteed-valid raw value.
+  public init(uncheckedProvider provider: ProviderID, rawValue: String) {
     self.provider = provider
     self.rawValue = rawValue
   }

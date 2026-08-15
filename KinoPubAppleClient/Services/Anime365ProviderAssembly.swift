@@ -13,10 +13,14 @@ import Anime365Data
 import KinoPubDomain
 
 /// Fixed Anime365 endpoints (validated URLs; the fallbacks are unreachable).
+///
+/// The OpenAPI docs list `smotret-anime.app/api`, but that host is dead (DNS resolves, no HTTP
+/// response). The live API is served on the site domain `smotret-anime.com/api` (alias of
+/// anime365.ru / smotret-anime-365.ru).
 nonisolated enum Anime365Endpoint {
-  static let baseURL = URL(string: "https://smotret-anime.app/api")
+  static let baseURL = URL(string: "https://smotret-anime.com/api")
     ?? URL(fileURLWithPath: "/")
-  static let loginURL = URL(string: "https://smotret-anime.app/users/login")
+  static let loginURL = URL(string: "https://smotret-anime.com/users/login")
     ?? URL(fileURLWithPath: "/")
 }
 
@@ -28,16 +32,22 @@ nonisolated struct Anime365TokenProvider: AccessTokenProviding {
   }
 }
 
-/// Opens the web login page and gives the user a window to complete the browser session.
-nonisolated struct WebLoginOpener: WebLoginOpening {
-  let openURL: @Sendable (URL) -> Void
+/// Transient holder for the site credentials entered in Settings. Cleared after authorize() reads
+/// them; never persisted.
+actor Anime365CredentialsBox: CredentialsProviding {
+  private var stored: (email: String, password: String)?
 
-  func openLoginAndWait(_ url: URL) async -> Bool {
-    openURL(url)
-    // No callback channel yet: wait for the user to finish in the browser, then authorize() fetches
-    // the fresh token. A short fixed window keeps the flow responsive on cancel.
-    try? await Task.sleep(for: .seconds(60))
-    return true
+  func set(email: String, password: String) {
+    stored = (email, password)
+  }
+
+  func clear() {
+    stored = nil
+  }
+
+  func credentials() async -> (email: String, password: String)? {
+    defer { stored = nil }
+    return stored
   }
 }
 
@@ -47,12 +57,14 @@ nonisolated struct Anime365Provider {
   let catalog: Anime365CatalogAdapter
   let episodes: Anime365EpisodeAdapter
   let playback: Anime365PlaybackAdapter
+  let favorites: Anime365FavoritesRepository
   let authentication: any ProviderAuthentication
+  /// Transient site credentials for the login form.
+  let credentialsBox: Anime365CredentialsBox
 
   init(
     session: URLSession,
     storage: KeychainStorage,
-    openURL: @escaping @Sendable (URL) -> Void,
     appIDProvider: @escaping @Sendable () -> String
   ) {
     let tokenStore = SessionTokenStore(storage: storage)
@@ -64,11 +76,13 @@ nonisolated struct Anime365Provider {
     self.catalog = Anime365CatalogAdapter(client: client)
     self.episodes = Anime365EpisodeAdapter(client: client)
     self.playback = Anime365PlaybackAdapter(client: client)
+    self.favorites = Anime365FavoritesRepository(client: client)
+    let credentialsBox = Anime365CredentialsBox()
+    self.credentialsBox = credentialsBox
     self.authentication = Anime365AuthenticationAdapter(
       client: client,
       appIDProvider: appIDProvider,
-      loginURL: Anime365Endpoint.loginURL,
-      webLogin: WebLoginOpener(openURL: openURL),
+      credentials: credentialsBox,
       tokens: tokenStore)
   }
 }

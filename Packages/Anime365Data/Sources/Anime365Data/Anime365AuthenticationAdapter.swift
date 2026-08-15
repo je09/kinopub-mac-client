@@ -9,9 +9,10 @@ public protocol SessionTokenStoring: Sendable {
   func token(for providerID: ProviderID) async -> String?
 }
 
-/// Opens the provider's web login page and resolves once the user is expected to have completed it.
-public protocol WebLoginOpening: Sendable {
-  func openLoginAndWait(_ url: URL) async -> Bool
+/// Supplies the site credentials for the programmatic login form (transient; never persisted by
+/// the adapter or stored beyond the authorize call).
+public protocol CredentialsProviding: Sendable {
+  func credentials() async -> (email: String, password: String)?
 }
 
 /// Anime365 auth flow (roadmap M5): open the web login, fetch `/accessToken?app=`, verify `/me`.
@@ -21,26 +22,24 @@ public struct Anime365AuthenticationAdapter: ProviderAuthentication {
   private let client: any HTTPClient
   /// Reads the registered API-client id live (editable in Settings without restarting).
   private let appIDProvider: @Sendable () -> String
-  private let loginURL: URL
-  private let webLogin: any WebLoginOpening
+  /// Site credentials for the login form (transient).
+  private let credentials: any CredentialsProviding
   private let tokens: any SessionTokenStoring
 
-  /// Anime365 has no official bookmarks/history/progress API.
+  /// Favorites are official (`/api/series/favorites`); history/progress are not in the API.
   public static let capabilities: Set<ProviderCapability> = [
-    .catalog, .search, .details, .episodes, .translations, .playback,
+    .catalog, .search, .details, .episodes, .translations, .playback, .bookmarks,
   ]
 
   public init(
     client: any HTTPClient,
     appIDProvider: @escaping @Sendable () -> String,
-    loginURL: URL,
-    webLogin: any WebLoginOpening,
+    credentials: any CredentialsProviding,
     tokens: any SessionTokenStoring
   ) {
     self.client = client
     self.appIDProvider = appIDProvider
-    self.loginURL = loginURL
-    self.webLogin = webLogin
+    self.credentials = credentials
     self.tokens = tokens
   }
 
@@ -56,10 +55,20 @@ public struct Anime365AuthenticationAdapter: ProviderAuthentication {
   }
 
   public func authorize() async throws -> ProviderSessionState {
-    guard await webLogin.openLoginAndWait(loginURL) else {
+    guard let credentials = await credentials.credentials() else {
       throw AuthenticationError.cancelled
     }
     do {
+      // Site login form: GET the page for the CSRF token, then POST email+password. The session
+      // cookie lands in the client's cookie store and authenticates the /accessToken exchange.
+      let page = try await client.performRawRequest(with: LoginPageRequest())
+      guard let csrf = LoginPageParser.csrfToken(from: String(decoding: page, as: UTF8.self)) else {
+        throw AuthenticationError.failed
+      }
+      _ = try await client.performRawRequest(with: LoginFormRequest(
+        csrf: csrf,
+        email: credentials.email,
+        password: credentials.password))
       let response = try await client.performRequest(
         with: AccessTokenRequest(app: appIDProvider()),
         decodingType: AccessTokenResponse.self)

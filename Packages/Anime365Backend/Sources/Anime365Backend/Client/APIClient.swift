@@ -14,6 +14,10 @@ public protocol HTTPClient: Sendable {
     with requestData: Endpoint,
     decodingType: T.Type
   ) async throws -> T
+
+  /// Executes a request and returns the raw body (used by flows that exchange HTML forms, e.g. the
+  /// site login). Status mapping and cookie handling are identical to JSON requests.
+  func performRawRequest(with requestData: Endpoint) async throws -> Data
 }
 
 /// Cancellation-aware HTTP client for the Anime365 API.
@@ -44,6 +48,15 @@ public final class Anime365APIClient: HTTPClient, @unchecked Sendable {
     with requestData: Endpoint,
     decodingType: T.Type
   ) async throws -> T {
+    let data = try await performRawRequest(with: requestData)
+    do {
+      return try JSONDecoder().decode(T.self, from: data)
+    } catch {
+      throw APIError.decoding(error)
+    }
+  }
+
+  public func performRawRequest(with requestData: Endpoint) async throws -> Data {
     var components = URLComponents(
       url: baseURL.appendingPathComponent(requestData.path),
       resolvingAgainstBaseURL: false)
@@ -60,6 +73,12 @@ public final class Anime365APIClient: HTTPClient, @unchecked Sendable {
     request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
     requestData.headers?.forEach { request.setValue($1, forHTTPHeaderField: $0) }
     request.timeoutInterval = 60
+    if let body = requestData.bodyParameters, !body.isEmpty {
+      request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+      request.httpBody = body.keys.sorted().compactMap { key in
+        body[key].map { "\(Self.percentEncode(key))=\(Self.percentEncode($0.encodedValue))" }
+      }.joined(separator: "&").data(using: .utf8)
+    }
     if let token = try await tokenProvider?.accessToken(), !token.isEmpty,
        let url = request.url {
       // The API takes the token as a query parameter (`access_token`), not a header (per the
@@ -89,12 +108,14 @@ public final class Anime365APIClient: HTTPClient, @unchecked Sendable {
       throw APIError.unexpected(statusCode: -1)
     }
     try Self.validate(statusCode: http.statusCode, headers: http.allHeaderFields)
+    return data
+  }
 
-    do {
-      return try JSONDecoder().decode(T.self, from: data)
-    } catch {
-      throw APIError.decoding(error)
-    }
+  private static func percentEncode(_ value: String) -> String {
+    // Form-encoding: keep unreserved characters, percent-encode the rest.
+    var allowed = CharacterSet.alphanumerics
+    allowed.insert(charactersIn: "-._~")
+    return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
   }
 
   // MARK: - Status mapping

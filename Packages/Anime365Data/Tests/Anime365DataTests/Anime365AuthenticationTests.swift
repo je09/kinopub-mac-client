@@ -14,7 +14,14 @@ private final class ScriptedAuthClient: HTTPClient, @unchecked Sendable {
   }
 
   var behavior: Behavior = .ok(token: "tok-123", user: User(isLogined: true, id: 7, name: "User", isPremium: false))
+  /// The login page HTML served for `/users/login` raw requests.
+  var loginPage = Data(#"<form><input name="csrf" value="tok-abc"></form>"#.utf8)
   private(set) var paths: [String] = []
+
+  func performRawRequest(with requestData: Endpoint) async throws -> Data {
+    paths.append(requestData.path)
+    return loginPage
+  }
 
   func performRequest<T: Decodable>(with requestData: Endpoint, decodingType: T.Type) async throws -> T {
     paths.append(requestData.path)
@@ -44,42 +51,47 @@ private actor TokenMemory: SessionTokenStoring {
   }
 }
 
-private final class ScriptedWebLogin: WebLoginOpening, @unchecked Sendable {
-  var result = true
-  func openLoginAndWait(_ url: URL) async -> Bool { result }
+private actor ScriptedCredentials: CredentialsProviding {
+  private var stored: (email: String, password: String)?
+  func set(_ email: String, _ password: String) { stored = (email, password) }
+  func credentials() async -> (email: String, password: String)? { stored }
 }
 
 final class Anime365AuthenticationTests: XCTestCase {
   private func adapter(
     client: ScriptedAuthClient,
-    login: ScriptedWebLogin = ScriptedWebLogin(),
+    credentials: ScriptedCredentials = ScriptedCredentials(),
     tokens: TokenMemory = TokenMemory()
-  ) -> (Anime365AuthenticationAdapter, ScriptedAuthClient, ScriptedWebLogin, TokenMemory) {
+  ) -> (Anime365AuthenticationAdapter, ScriptedAuthClient, ScriptedCredentials, TokenMemory) {
     (Anime365AuthenticationAdapter(
       client: client,
       appIDProvider: { "test-app" },
-      loginURL: URL(string: "https://smotret-anime.app/users/login")!,
-      webLogin: login,
+      credentials: credentials,
       tokens: tokens),
-     client, login, tokens)
+     client, credentials, tokens)
   }
 
   func testAuthorizeStoresTokenAndReturnsAuthorizedSession() async throws {
-    let (adapter, _, _, tokens) = adapter(client: ScriptedAuthClient())
+    let client = ScriptedAuthClient()
+    client.loginPage = Data(#"<form><input name="csrf" value="tok-abc"></form>"#.utf8)
+    let credentials = ScriptedCredentials()
+    await credentials.set("user@example.com", "hunter2")
+    let (adapter, _, _, tokens) = adapter(client: client, credentials: credentials)
     let session = try await adapter.authorize()
 
     XCTAssertEqual(session.status, .authorized)
     XCTAssertEqual(session.profile?.name, "User")
     XCTAssertFalse(session.profile?.isPremium ?? true)
     XCTAssertEqual(session.capabilities, Anime365AuthenticationAdapter.capabilities)
-    XCTAssertFalse(session.capabilities.contains(.bookmarks))
+    // Favorites are an official API (discovered live), so bookmarks are present.
+    XCTAssertTrue(session.capabilities.contains(.bookmarks))
     let stored = await tokens.token(for: .anime365)
     XCTAssertEqual(stored, "tok-123")
   }
 
-  func testCancelledWebLoginThrowsCancelledWithoutStoring() async {
-    let (adapter, _, login, tokens) = adapter(client: ScriptedAuthClient())
-    login.result = false
+  func testMissingCredentialsThrowsCancelledWithoutStoring() async {
+    let credentials = ScriptedCredentials()
+    let (adapter, _, _, tokens) = adapter(client: ScriptedAuthClient(), credentials: credentials)
     do {
       _ = try await adapter.authorize()
       XCTFail("expected cancellation")
@@ -94,7 +106,9 @@ final class Anime365AuthenticationTests: XCTestCase {
   func testMissingTokenMapsToLoginRequired() async {
     let client = ScriptedAuthClient()
     client.behavior = .noToken
-    let (adapter, _, _, _) = adapter(client: client)
+    let credentials = ScriptedCredentials()
+    await credentials.set("user@example.com", "hunter2")
+    let (adapter, _, _, _) = adapter(client: client, credentials: credentials)
     do {
       _ = try await adapter.authorize()
       XCTFail("expected loginRequired")
@@ -139,7 +153,9 @@ final class Anime365AuthenticationTests: XCTestCase {
   func testFailureMapsToGenericError() async {
     let client = ScriptedAuthClient()
     client.behavior = .failing
-    let (adapter, _, _, _) = adapter(client: client)
+    let credentials = ScriptedCredentials()
+    await credentials.set("user@example.com", "hunter2")
+    let (adapter, _, _, _) = adapter(client: client, credentials: credentials)
     do {
       _ = try await adapter.authorize()
       XCTFail("expected failure")

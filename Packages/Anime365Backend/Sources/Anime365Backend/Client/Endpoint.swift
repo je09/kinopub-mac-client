@@ -44,7 +44,10 @@ public struct HTTPRequest: Sendable {
 public protocol Endpoint: Sendable {
   var path: String { get }
   var method: HTTPMethod { get }
+  /// Query parameters (GET) or form-encoded body (POST when `bodyParameters` is set).
   var parameters: HTTPParameters? { get }
+  /// Form-encoded body for POST endpoints (e.g. the site login form).
+  var bodyParameters: HTTPParameters? { get }
   /// Extra headers (e.g. the API token) — appended by the client, so endpoints stay token-free.
   var headers: [String: String]? { get }
 }
@@ -52,6 +55,7 @@ public protocol Endpoint: Sendable {
 public extension Endpoint {
   var method: HTTPMethod { .get }
   var parameters: HTTPParameters? { nil }
+  var bodyParameters: HTTPParameters? { nil }
   var headers: [String: String]? { nil }
   var httpRequest: HTTPRequest {
     HTTPRequest(

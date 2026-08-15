@@ -14,10 +14,12 @@ import KinoPubDomain
 final class ProviderAccounts: ObservableObject {
   private let authState: AuthState
   private let sessions: ProviderSessionStore
+  private let anime365Credentials: Anime365CredentialsBox?
 
-  init(authState: AuthState, sessions: ProviderSessionStore) {
+  init(authState: AuthState, sessions: ProviderSessionStore, anime365Credentials: Anime365CredentialsBox? = nil) {
     self.authState = authState
     self.sessions = sessions
+    self.anime365Credentials = anime365Credentials
   }
 
   /// Session status for a provider (the primary provider reads `AuthState`).
@@ -38,6 +40,13 @@ final class ProviderAccounts: ObservableObject {
 
   func connect(_ providerID: ProviderID) async throws {
     try await sessions.connect(providerID)
+  }
+
+  /// Connects the Anime365 account using site credentials (transient — cleared after use). Only
+  /// the Anime365 provider supports credential-based connect from Settings.
+  func connectWithCredentials(email: String, password: String) async throws {
+    await anime365Credentials?.set(email: email, password: password)
+    try await sessions.connect(.anime365)
   }
 
   func disconnect(_ providerID: ProviderID) async {

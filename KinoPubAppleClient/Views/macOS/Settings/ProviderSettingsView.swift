@@ -17,6 +17,9 @@ struct ProviderSettingsView: View {
   @State private var anime365AppID: String = ""
   @State private var connectError: String?
   @State private var isConnecting = false
+  @State private var showCredentialsPrompt = false
+  @State private var email = ""
+  @State private var password = ""
 
   init(
     preferences: ProviderPreferenceStore,
@@ -106,15 +109,34 @@ struct ProviderSettingsView: View {
     } message: {
       Text(connectError ?? "")
     }
+    .alert("Connect Anime365".localized, isPresented: $showCredentialsPrompt) {
+      TextField("Email", text: $email)
+      SecureField("Password", text: $password)
+      Button("Connect".localized) {
+        performConnect()
+      }
+      Button("Cancel".localized, role: .cancel) {}
+    } message: {
+      Text("Sign in on smotret-anime.com to link your account.".localized)
+    }
   }
 
   private func connect(_ provider: ProviderID) {
+    guard !isConnecting else { return }
+    showCredentialsPrompt = true
+  }
+
+  private func performConnect() {
     guard !isConnecting else { return }
     isConnecting = true
     Task {
       defer { isConnecting = false }
       do {
-        try await accounts.connect(provider)
+        // The pending connect is always the Anime365 account (the only one connectable here);
+        // the provider identity stays in ProviderAccounts.
+        try await accounts.connectWithCredentials(email: email, password: password)
+        email = ""
+        password = ""
       } catch {
         connectError = error.localizedDescription
       }

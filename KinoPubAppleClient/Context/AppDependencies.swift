@@ -55,7 +55,6 @@ struct AppDependencies {
     let anime365Provider = Anime365Provider(
       session: URLSession.shared,
       storage: keychainStorage,
-      openURL: { NSWorkspace.shared.open($0) },
       appIDProvider: { animeConfig.appID() })
     let providerSessionStore = ProviderSessionStore(
       authenticators: [.anime365: anime365Provider.authentication])
@@ -161,7 +160,10 @@ struct AppDependencies {
         await libraryState.resetForLogout()
         defaults.removeObject(forKey: accountKeyDefaultsKey)
       })
-    let providerAccounts = ProviderAccounts(authState: authState, sessions: providerSessionStore)
+    let providerAccounts = ProviderAccounts(
+      authState: authState,
+      sessions: providerSessionStore,
+      anime365Credentials: anime365Provider.credentialsBox)
     let networkMonitor = NetworkMonitor(isOnline: true, startMonitoring: true)
     let settingsPersistence = UserDefaultsAppearanceSettingsPersistence(defaults: defaults)
     let appearanceSettings = AppearanceSettings(persistence: settingsPersistence)
@@ -254,7 +256,6 @@ struct AppDependencies {
     let anime365Provider = Anime365Provider(
       session: URLSession(configuration: .ephemeral),
       storage: KeychainStorageImpl(defaults: UserDefaults(suiteName: "KinoPubPreview") ?? .standard),
-      openURL: { _ in },
       appIDProvider: { animeConfig.appID() })
     let providerSessionStore = ProviderSessionStore(
       authenticators: [.anime365: anime365Provider.authentication])
@@ -309,7 +310,10 @@ struct AppDependencies {
       authService: authService,
       accessTokenService: accessTokenService,
       deviceService: deviceService)
-    let providerAccounts = ProviderAccounts(authState: authState, sessions: providerSessionStore)
+    let providerAccounts = ProviderAccounts(
+      authState: authState,
+      sessions: providerSessionStore,
+      anime365Credentials: anime365Provider.credentialsBox)
     let networkMonitor = NetworkMonitor(isOnline: true, startMonitoring: false)
     let settingsPersistence = InMemoryAppearanceSettingsPersistence()
     let appearanceSettings = AppearanceSettings(persistence: settingsPersistence)

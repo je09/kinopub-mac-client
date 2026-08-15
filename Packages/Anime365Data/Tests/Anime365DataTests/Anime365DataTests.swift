@@ -22,7 +22,7 @@ final class Anime365MapperTests: XCTestCase {
       posterUrl: "https://example.test/poster.jpg",
       posterUrlSmall: "https://example.test/poster_small.jpg",
       titles: ["ru": "Нана", "original": "Nana"],
-      links: [:])
+      links: [SeriesLink(title: "MyAnimeList", url: "https://myanimelist.net/anime/5114")])
   }
 
   func testMapsSeriesToSummaryWithAnimeKind() {
@@ -81,13 +81,17 @@ final class ScriptedAnimeClient: HTTPClient, @unchecked Sendable {
   var episodes: [Episode] = []
   var video: Video?
 
+  func performRawRequest(with requestData: Endpoint) async throws -> Data {
+    Data()
+  }
+
   func performRequest<T: Decodable>(
     with requestData: Endpoint,
     decodingType: T.Type
   ) async throws -> T {
     paths.append(requestData.path)
     switch requestData.path {
-    case "/series":
+    case "/series", "/series/favorites":
       return Envelope(data: seriesList) as! T
     case "/series/42":
       return Envelope(data: seriesDetail ?? Series(id: 42)) as! T
@@ -167,5 +171,49 @@ final class Anime365AdapterTests: XCTestCase {
     } catch {
       XCTFail("unexpected \(error)")
     }
+  }
+}
+
+// MARK: - Live-shape fixture (verified against smotret-anime.com)
+
+final class LiveShapeDecodingTests: XCTestCase {
+  /// A real /series item shape: links is an ARRAY, scores are STRINGS.
+  private let liveJSON = Data("""
+  {"data": [{
+    "id": 8868, "aniDbId": 3468, "animeNewsNetworkId": 6236, "fansubsId": 2022,
+    "imdbId": 0, "worldArtId": 5013, "isActive": 1, "isAiring": 0, "isHentai": 0,
+    "links": [{"title": "MyAnimeList", "url": "https://myanimelist.net/anime/918"},
+              {"title": "AniList", "url": "https://anilist.co/anime/918"}],
+    "myAnimeListId": 918, "anilistId": 918,
+    "myAnimeListScore": "8.93", "worldArtScore": "9.0561", "worldArtTopPlace": 12,
+    "numberOfEpisodes": 201, "season": "Весна 2006", "year": 2006,
+    "type": "tv", "typeTitle": "ТВ сериал",
+    "titles": {"ru": "Гинтама", "original": "Gintama"},
+    "posterUrl": "https://smotret-anime.com/posters/8868.jpg",
+    "posterUrlSmall": "https://smotret-anime.com/posters/8868.small.jpg"
+  }]}
+  """.utf8)
+
+  func testLiveSeriesShapeDecodesTolerantly() throws {
+    let envelope = try JSONDecoder().decode(ListEnvelope<Series>.self, from: liveJSON)
+    let series = try XCTUnwrap(envelope.data.first)
+
+    XCTAssertEqual(series.id, 8868)
+    XCTAssertEqual(series.myAnimeListId, 918)
+    XCTAssertEqual(series.anilistId, 918)
+    XCTAssertEqual(series.myAnimeListScore ?? 0, 8.93, accuracy: 0.001)
+    XCTAssertEqual(series.worldArtScore ?? 0, 9.0561, accuracy: 0.001)
+    XCTAssertEqual(series.year, 2006)
+    XCTAssertEqual(series.titles?["ru"], "Гинтама")
+    XCTAssertEqual(series.links?.count, 2)
+    XCTAssertEqual(series.links?.first?.title, "MyAnimeList")
+  }
+
+  func testLiveShapeMapsToDetailsWithBothExternalIDs() throws {
+    let envelope = try JSONDecoder().decode(ListEnvelope<Series>.self, from: liveJSON)
+    let details = try XCTUnwrap(Anime365Mapper.details(from: envelope.data[0], episodes: []))
+    XCTAssertEqual(details.metadata.externalIDs.mal, 918)
+    XCTAssertEqual(details.metadata.externalIDs.anilist, 918)
+    XCTAssertEqual(details.metadata.year, 2006)
   }
 }

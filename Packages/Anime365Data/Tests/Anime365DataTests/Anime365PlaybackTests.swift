@@ -15,6 +15,10 @@ private final class ScriptedPlaybackClient: HTTPClient, @unchecked Sendable {
   var behavior: Behavior = .video(Video(id: 100))
   private(set) var paths: [String] = []
 
+  func performRawRequest(with requestData: Endpoint) async throws -> Data {
+    Data()
+  }
+
   func performRequest<T: Decodable>(with requestData: Endpoint, decodingType: T.Type) async throws -> T {
     paths.append(requestData.path)
     switch behavior {
