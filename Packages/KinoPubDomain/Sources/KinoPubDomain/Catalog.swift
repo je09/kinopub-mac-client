@@ -21,23 +21,56 @@ public struct CatalogPage<Item: Equatable & Sendable>: Equatable, Sendable {
 public struct MediaQuery: Equatable, Sendable {
   public let query: String?
   public let kind: MediaKind?
+  /// Provider-scoped genre identifier (kino.pub sends the numeric genre id).
   public let genre: String?
+  /// Provider-scoped country identifier (kino.pub sends the numeric country id).
+  public let country: String?
+  public let year: String?
+  /// Provider-scoped recency period (e.g. "today"/"week"/"month" on kino.pub).
+  public let period: String?
   public let sort: String?
+  /// Minimum IMDb rating (0...10), applied by providers that cannot filter server-side.
+  public let imdbMin: Double?
+  /// Minimum Kinopoisk rating (0...10), applied by providers that cannot filter server-side.
+  public let kinopoiskMin: Double?
+  /// Minimum video resolution (e.g. 720 for HD-only, 2160 for 4K-only).
+  public let qualityMin: Int?
+  /// Maximum video resolution (exclusive; e.g. 720 excludes HD+).
+  public let qualityMax: Int?
+  /// Require the AC3 audio codec.
+  public let requiresAC3: Bool?
   public let limit: Int?
+  /// Zero-based index of the first item (page semantics are a transport concern).
   public let offset: Int
 
   public init(
     query: String? = nil,
     kind: MediaKind? = nil,
     genre: String? = nil,
+    country: String? = nil,
+    year: String? = nil,
+    period: String? = nil,
     sort: String? = nil,
+    imdbMin: Double? = nil,
+    kinopoiskMin: Double? = nil,
+    qualityMin: Int? = nil,
+    qualityMax: Int? = nil,
+    requiresAC3: Bool? = nil,
     limit: Int? = nil,
     offset: Int = 0
   ) {
     self.query = query
     self.kind = kind
     self.genre = genre
+    self.country = country
+    self.year = year
+    self.period = period
     self.sort = sort
+    self.imdbMin = imdbMin
+    self.kinopoiskMin = kinopoiskMin
+    self.qualityMin = qualityMin
+    self.qualityMax = qualityMax
+    self.requiresAC3 = requiresAC3
     self.limit = limit
     self.offset = offset
   }
