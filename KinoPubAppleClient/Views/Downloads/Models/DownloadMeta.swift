@@ -7,12 +7,13 @@
 
 import Foundation
 import KinoPubBackend
+import KinoPubData
+import KinoPubDomain
 import KinoPubKit
 
-nonisolated public struct DownloadMeta: PlayableItem, Codable, Equatable, Sendable {
+nonisolated public struct DownloadMeta: Codable, Equatable, Sendable {
   public var id: Int
   public var files: [FileInfo]
-  public var trailer: Trailer? { nil }
   public var originalTitle: String
   public var localizedTitle: String
   public var imageUrl: String
@@ -59,5 +60,23 @@ nonisolated extension DownloadMeta {
       metadata: item.watchingMetadata,
       quality: quality,
       episode: item.mediaItem.isSeries ? item.name : nil)
+  }
+}
+
+nonisolated extension DownloadMeta {
+  /// Provider-neutral player input for a downloaded item (the player resolves the local file).
+  var playbackItem: PlaybackItem {
+    let contentID = LegacyMediaIdentity.contentIDOrFallback(for: id)
+    return PlaybackItem(
+      contentID: contentID,
+      transportID: metadata.id,
+      episodeID: nil,
+      episodeNumber: metadata.video,
+      seasonNumber: metadata.season,
+      title: localizedTitle,
+      subtitle: originalTitle,
+      files: files.map(PlayableItemMapping.mapFile),
+      trailerURL: nil,
+      isThreeDimensional: false)
   }
 }

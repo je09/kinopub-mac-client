@@ -1,5 +1,6 @@
 import XCTest
 import KinoPubBackend
+import KinoPubDomain
 import KinoPubKit
 @testable import KinoPub
 
@@ -9,7 +10,17 @@ final class PlayerWatchMarkTests: XCTestCase {
     let database = DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: [])
     let service = ControlledUserActionsService()
     let manager = PlayerManager(
-      playItem: PlayerTestItem(id: 100, metadata: WatchingMetadata(id: 42, video: 3, season: 2)),
+      playItem: PlaybackItem(
+        contentID: ContentID(provider: .kinoPub, integerValue: 42)!,
+        transportID: 100,
+        episodeID: nil,
+        episodeNumber: 3,
+        seasonNumber: 2,
+        title: "Test",
+        subtitle: nil,
+        files: [],
+        trailerURL: nil,
+        isThreeDimensional: false),
       watchMode: .trailer,
       downloadedFilesDatabase: database,
       actionsService: service,
@@ -60,13 +71,6 @@ final class PlayerWatchMarkTests: XCTestCase {
       downloadedFilesDatabase: database,
       fileMetadata: InMemoryFileMetadataReader())
   }
-}
-
-private struct PlayerTestItem: PlayableItem {
-  let id: Int
-  let files: [FileInfo] = []
-  let trailer: Trailer? = nil
-  let metadata: WatchingMetadata
 }
 
 actor ControlledUserActionsService: UserActionsService {

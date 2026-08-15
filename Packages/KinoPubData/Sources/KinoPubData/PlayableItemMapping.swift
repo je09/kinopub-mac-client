@@ -13,6 +13,8 @@ public enum PlayableItemMapping {
       contentID: contentID,
       transportID: item.videos?.first?.id ?? item.id,
       episodeID: nil,
+      episodeNumber: nil,
+      seasonNumber: nil,
       title: item.localizedTitle,
       subtitle: nil,
       files: item.files.map(mapFile),
@@ -33,6 +35,8 @@ public enum PlayableItemMapping {
       contentID: contentID,
       transportID: episode.id,
       episodeID: episodeID,
+      episodeNumber: episode.number,
+      seasonNumber: seasonNumber,
       title: item.localizedTitle,
       subtitle: subtitle,
       files: episode.files.map(mapFile),
@@ -40,7 +44,8 @@ public enum PlayableItemMapping {
       isThreeDimensional: false)
   }
 
-  private static func mapFile(_ file: FileInfo) -> PlaybackFile {
+  /// Maps a transport file rendition (used by the downloads playable path).
+  public static func mapFile(_ file: FileInfo) -> PlaybackFile {
     PlaybackFile(
       quality: file.quality,
       qualityID: file.qualityID,

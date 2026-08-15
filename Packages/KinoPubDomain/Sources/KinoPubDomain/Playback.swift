@@ -105,12 +105,16 @@ public struct PlaybackFile: Equatable, Hashable, Sendable {
 
 /// Provider-neutral input for the player: one item (movie or episode) with its rendition list.
 /// The queue-adjacent episode navigation uses `episodeID`; movies leave it nil.
-public struct PlaybackItem: Equatable, Hashable, Sendable {
+public struct PlaybackItem: Equatable, Hashable, Identifiable, Sendable {
   public let contentID: ContentID
   /// Provider-scoped transport id used to refresh signed URLs (kino.pub: the numeric media id).
   public let transportID: Int
   /// The episode this item represents, when the playable is a series episode.
   public let episodeID: EpisodeID?
+  /// Episode number within its season (watch-sync key), nil for whole-item playables.
+  public let episodeNumber: Int?
+  /// Season number (watch-sync key), nil for whole-item playables.
+  public let seasonNumber: Int?
   public let title: String
   public let subtitle: String?
   public let files: [PlaybackFile]
@@ -121,6 +125,8 @@ public struct PlaybackItem: Equatable, Hashable, Sendable {
     contentID: ContentID,
     transportID: Int,
     episodeID: EpisodeID?,
+    episodeNumber: Int?,
+    seasonNumber: Int?,
     title: String,
     subtitle: String?,
     files: [PlaybackFile],
@@ -130,6 +136,8 @@ public struct PlaybackItem: Equatable, Hashable, Sendable {
     self.contentID = contentID
     self.transportID = transportID
     self.episodeID = episodeID
+    self.episodeNumber = episodeNumber
+    self.seasonNumber = seasonNumber
     self.title = title
     self.subtitle = subtitle
     self.files = files
@@ -141,4 +149,7 @@ public struct PlaybackItem: Equatable, Hashable, Sendable {
   public var navigationID: String {
     episodeID?.rawValue ?? contentID.rawValue
   }
+
+  /// `Identifiable` surface (queue navigation uses `navigationID`).
+  public var id: String { navigationID }
 }

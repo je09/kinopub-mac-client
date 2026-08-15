@@ -6,14 +6,14 @@
 //
 
 import Foundation
-import KinoPubBackend
+import KinoPubDomain
 
 nonisolated struct BestVideoQualityFinder {
   /// Best progressive (non-HLS) mp4 URL — the highest-resolution `http` file. 3D playback needs this
   /// because `AVVideoComposition` (the SBS/OU/anaglyph reshaping) is ignored on HLS streams, so a 3D
   /// title streamed via hls4 would just show the raw packed image.
-  static func bestProgressiveURL(for files: [FileInfo]) -> String {
-    let best = files.max(by: { $0.resolution < $1.resolution }) ?? files.first
-    return best?.url.http ?? ""
+  static func bestProgressiveURL(for files: [PlaybackFile]) -> String {
+    let best = files.max(by: { $0.height < $1.height }) ?? files.first
+    return best?.httpURL ?? ""
   }
 }

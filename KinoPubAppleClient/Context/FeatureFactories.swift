@@ -274,9 +274,9 @@ struct MediaFeatureFactory {
 
   @MainActor
   func makePlayerManager(
-    item: any PlayableItem,
+    item: PlaybackItem,
     mode: WatchMode,
-    episodeQueue: [Episode] = []
+    episodeQueue: [PlaybackItem] = []
   ) -> PlayerManager {
     PlayerManager(
       playItem: item,

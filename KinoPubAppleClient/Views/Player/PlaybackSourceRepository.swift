@@ -1,6 +1,6 @@
 import Foundation
-@preconcurrency import KinoPubBackend
 @preconcurrency import KinoPubKit
+import KinoPubData
 import KinoPubDomain
 
 nonisolated struct PlaybackSourceDescriptor: Sendable {
@@ -9,7 +9,7 @@ nonisolated struct PlaybackSourceDescriptor: Sendable {
   let contentID: ContentID?
   /// Transport media id used to mint fresh playback files (kino.pub media-links).
   let mediaID: Int
-  let files: [FileInfo]
+  let files: [PlaybackFile]
   let trailerURL: String?
   let isThreeDimensional: Bool
 }
@@ -46,15 +46,15 @@ nonisolated enum PlaybackSourceError: LocalizedError, Sendable {
 }
 
 nonisolated protocol PlaybackSourceRemote: Sendable {
-  func files(mediaID: Int) async throws -> [FileInfo]
+  func files(mediaID: Int) async throws -> [PlaybackFile]
   func signedURL(file: String, type: String) async throws -> URL
 }
 
 nonisolated struct VideoContentPlaybackSourceRemote: PlaybackSourceRemote {
   let contentService: any VideoContentService
 
-  func files(mediaID: Int) async throws -> [FileInfo] {
-    try await contentService.fetchMediaLinks(mediaID: mediaID).files
+  func files(mediaID: Int) async throws -> [PlaybackFile] {
+    try await contentService.fetchMediaLinks(mediaID: mediaID).files.map(PlayableItemMapping.mapFile)
   }
 
   func signedURL(file: String, type: String) async throws -> URL {
@@ -69,7 +69,7 @@ actor PlaybackSourceRepository {
   private let remote: any PlaybackSourceRemote
   private let fileMetadata: any FileMetadataReading
   /// Provider-qualified refreshed-file cache: equal numeric ids from different providers never collide.
-  private var refreshedFiles: [ContentID: [FileInfo]] = [:]
+  private var refreshedFiles: [ContentID: [PlaybackFile]] = [:]
 
   init(
     downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
@@ -103,7 +103,7 @@ actor PlaybackSourceRepository {
       return .remote(url, .http)
     }
 
-    guard let value = descriptor.files.first?.url.hls4,
+    guard let value = descriptor.files.first?.hls4URL,
           let url = URL(string: value),
           !value.isEmpty
     else { throw PlaybackSourceError.unavailable }
@@ -115,7 +115,7 @@ actor PlaybackSourceRepository {
     source: PlaybackRecoverySource,
     maximumResolution: Int?
   ) async throws -> ResolvedPlaybackSource {
-    let files: [FileInfo]
+    let files: [PlaybackFile]
     if let contentID = descriptor.contentID,
        let cached = refreshedFiles[contentID] {
       files = cached
@@ -129,7 +129,7 @@ actor PlaybackSourceRepository {
     }
 
     guard let file = preferredFile(in: files, maximumResolution: maximumResolution),
-          let path = file.file,
+          let path = file.filePath,
           !path.isEmpty
     else { throw PlaybackSourceError.missingFilePath }
 
@@ -150,7 +150,7 @@ actor PlaybackSourceRepository {
     let matches = (downloadedFilesDatabase.readData() ?? []).filter {
       numericIDs.contains($0.metadata.id)
     }
-    let sourceURLs = Set(descriptor.files.map(\.url.http))
+    let sourceURLs = Set(descriptor.files.map(\.httpURL))
     let match = matches.first(where: { sourceURLs.contains($0.originalURL.absoluteString) })
       ?? matches.first
     guard let match else { return nil }
@@ -158,16 +158,16 @@ actor PlaybackSourceRepository {
     return fileMetadata.fileExists(at: url) ? url : nil
   }
 
-  nonisolated private func progressiveURL(in files: [FileInfo]) -> URL? {
+  nonisolated private func progressiveURL(in files: [PlaybackFile]) -> URL? {
     let value = BestVideoQualityFinder.bestProgressiveURL(for: files)
     return value.isEmpty ? nil : URL(string: value)
   }
 
-  nonisolated private func preferredFile(in files: [FileInfo], maximumResolution: Int?) -> FileInfo? {
+  nonisolated private func preferredFile(in files: [PlaybackFile], maximumResolution: Int?) -> PlaybackFile? {
     let eligible = maximumResolution.map { limit in
-      files.filter { max($0.resolution, $0.h) <= limit }
+      files.filter { $0.height <= limit }
     } ?? files
     let candidates = eligible.isEmpty ? files : eligible
-    return candidates.max { max($0.resolution, $0.h) < max($1.resolution, $1.h) }
+    return candidates.max { $0.height < $1.height }
   }
 }

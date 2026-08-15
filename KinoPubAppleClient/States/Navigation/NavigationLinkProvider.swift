@@ -13,9 +13,9 @@ import KinoPubUI
 
 protocol NavigationLinkProvider {
   func link(for item: MediaItem) -> any Hashable
-  func player(for item: any PlayableItem) -> any Hashable
-  func episodePlayer(for episode: Episode, queue: [Episode]) -> any Hashable
-  func trailerPlayer(for item: any PlayableItem) -> any Hashable
+  func player(for item: PlaybackItem) -> any Hashable
+  func episodePlayer(for episode: PlaybackItem, queue: [PlaybackItem]) -> any Hashable
+  func trailerPlayer(for item: PlaybackItem) -> any Hashable
   /// A filtered catalog (genre/country/year/etc.) opened from a detail page.
   func filteredCatalog(filter: MediaItemsFilter, title: String) -> (any Hashable)?
   /// A person search (actor/director) opened from a detail page.
@@ -25,11 +25,11 @@ protocol NavigationLinkProvider {
 /// The one and only link provider: every section now navigates with the shared `Route` type.
 struct RouteLinkProvider: NavigationLinkProvider {
   func link(for item: MediaItem) -> any Hashable { MediaRoute.content(for: item) }
-  func player(for item: any PlayableItem) -> any Hashable { Route.player(item) }
-  func episodePlayer(for episode: Episode, queue: [Episode]) -> any Hashable {
+  func player(for item: PlaybackItem) -> any Hashable { Route.player(item) }
+  func episodePlayer(for episode: PlaybackItem, queue: [PlaybackItem]) -> any Hashable {
     Route.episodePlayer(episode, queue)
   }
-  func trailerPlayer(for item: any PlayableItem) -> any Hashable { Route.trailerPlayer(item) }
+  func trailerPlayer(for item: PlaybackItem) -> any Hashable { Route.trailerPlayer(item) }
   func filteredCatalog(filter: MediaItemsFilter, title: String) -> (any Hashable)? {
     Route.filteredCatalog(filter, title)
   }
@@ -140,9 +140,9 @@ struct RouteDestinationView: View {
 
   @ViewBuilder
   private func player(
-    _ item: any PlayableItem,
+    _ item: PlaybackItem,
     mode: WatchMode,
-    episodeQueue: [Episode] = []
+    episodeQueue: [PlaybackItem] = []
   ) -> some View {
     PlayerView(
       manager: features.media.makePlayerManager(

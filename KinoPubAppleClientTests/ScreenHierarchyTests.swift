@@ -48,7 +48,19 @@ final class ScreenHierarchyTests: XCTestCase {
     _ = features.profile.makeDevicesModel()
     _ = features.media.makeMediaItemModel(id: 1)
     _ = features.media.makeCommentsStore(mediaID: 1)
-    _ = features.media.makePlayerManager(item: MediaItem.mock(), mode: .media)
+    _ = features.media.makePlayerManager(
+      item: PlaybackItem(
+        contentID: ContentID(provider: .kinoPub, integerValue: 1)!,
+        transportID: 1,
+        episodeID: nil,
+        episodeNumber: nil,
+        seasonNumber: nil,
+        title: "Test",
+        subtitle: nil,
+        files: [],
+        trailerURL: nil,
+        isThreeDimensional: false),
+      mode: .media)
 
     let remoteURL = try XCTUnwrap(URL(string: "https://production.invalid/poster.jpg"))
     let loadedImage = await dependencies.imageLoader.image(for: remoteURL)

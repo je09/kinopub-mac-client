@@ -142,7 +142,11 @@ class MediaItemModel: ObservableObject {
         downloadItemId: mediaItem.id,
         downloadVideo: episode.number,
         downloadSeason: season.number,
-        playRoute: linkProvider.episodePlayer(for: filled, queue: episodeQueue),
+        playRoute: PlayableItemMapping.map(filled, in: mediaItem).map { playable in
+          linkProvider.episodePlayer(
+            for: playable,
+            queue: episodeQueue.compactMap { PlayableItemMapping.map($0, in: mediaItem) })
+        },
         toggleWatched: { [weak self] in
           self?.toggleEpisodeWatched(episode: episode, season: season.number)
         },
@@ -332,9 +336,12 @@ class MediaItemModel: ObservableObject {
   /// Route pushed by the hero play button: the episode player for series, the plain player otherwise.
   var heroPlayRoute: (any Hashable)? {
     if heroDisplay.isSeries, let episode = heroSeriesPlayEpisode {
-      return linkProvider.episodePlayer(for: episode, queue: heroEpisodeQueue)
+      guard let playable = PlayableItemMapping.map(episode, in: mediaItem) else { return nil }
+      return linkProvider.episodePlayer(
+        for: playable,
+        queue: heroEpisodeQueue.compactMap { PlayableItemMapping.map($0, in: mediaItem) })
     }
-    return linkProvider.player(for: mediaItem)
+    return PlayableItemMapping.map(mediaItem).map { linkProvider.player(for: $0) }
   }
 
   /// Resume detail under "Continue": "S{n} · E{n} · {time}" for series, just time for movies.
@@ -412,8 +419,10 @@ class MediaItemModel: ObservableObject {
 
   /// Route to the trailer player, or nil when the item has no trailer.
   func trailerRoute() -> (any Hashable)? {
-    guard let value = mediaItem.trailer?.url, !value.isEmpty else { return nil }
-    return linkProvider.trailerPlayer(for: mediaItem)
+    guard let value = mediaItem.trailer?.url, !value.isEmpty,
+          let playable = PlayableItemMapping.map(mediaItem)
+    else { return nil }
+    return linkProvider.trailerPlayer(for: playable)
   }
 
   func setPreferredThreeDMode(_ mode: ThreeDMode) {

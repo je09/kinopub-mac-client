@@ -8,6 +8,12 @@ nonisolated enum LegacyMediaIdentity {
     ContentID(provider: .kinoPub, integerValue: numericID)
   }
 
+  /// Non-failable variant for call sites that must always produce an identity (a legacy numeric id
+  /// is always a kino.pub content id).
+  static func contentIDOrFallback(for numericID: Int) -> ContentID {
+    contentID(for: numericID) ?? ContentID(uncheckedProvider: .kinoPub, rawValue: "\(numericID)")
+  }
+
   static func episodeID(for numericID: Int) -> EpisodeID {
     EpisodeID(provider: .kinoPub, integerValue: numericID)
       ?? EpisodeID(uncheckedProvider: .kinoPub, rawValue: "\(numericID)")

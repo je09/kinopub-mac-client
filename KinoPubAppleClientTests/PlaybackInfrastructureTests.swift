@@ -148,19 +148,15 @@ final class PlaybackSourceRepositoryTests: XCTestCase {
     XCTAssertEqual(requests.map(\.mediaID), [42, 42])
   }
 
-  private func makeFile() -> FileInfo {
-    FileInfo(
-      codec: "h264",
-      w: 1920,
-      h: 1080,
+  private func makeFile() -> PlaybackFile {
+    PlaybackFile(
       quality: "1080p",
       qualityID: 1,
-      file: "/video/42.mp4",
-      url: URLInfo(
-        http: "https://cdn.test/video.mp4",
-        hls: "https://cdn.test/master.m3u8",
-        hls4: "https://cdn.test/hls4.m3u8",
-        hls2: "https://cdn.test/hls2.m3u8"))
+      width: 1920,
+      height: 1080,
+      filePath: "/video/42.mp4",
+      httpURL: "https://cdn.test/video.mp4",
+      hls4URL: "https://cdn.test/hls4.m3u8")
   }
 }
 
@@ -171,15 +167,15 @@ private actor PlaybackSourceRemoteStub: PlaybackSourceRemote {
     let type: String
   }
 
-  let loadedFiles: [FileInfo]
+  let loadedFiles: [PlaybackFile]
   private(set) var requests: [Request] = []
   private var currentMediaID = 0
 
-  init(files: [FileInfo]) {
+  init(files: [PlaybackFile]) {
     self.loadedFiles = files
   }
 
-  func files(mediaID: Int) async throws -> [FileInfo] {
+  func files(mediaID: Int) async throws -> [PlaybackFile] {
     currentMediaID = mediaID
     return loadedFiles
   }

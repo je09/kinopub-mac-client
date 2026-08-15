@@ -152,7 +152,7 @@ struct DownloadsView: View {
   
   var downloadedFilesList: some View {
     ForEach(catalog.downloadedItems, id: \.originalURL) { fileInfo in
-      playRow(Route.player(fileInfo.metadata)) {
+      playRow(Route.player(fileInfo.metadata.playbackItem)) {
         DownloadedItemView(
           mediaItem: fileInfo.metadata,
           progress: nil,
@@ -161,7 +161,7 @@ struct DownloadsView: View {
       }
       .contextMenu {
         Button {
-          navigationState.downloadsRoutes.append(.player(fileInfo.metadata))
+          navigationState.downloadsRoutes.append(.player(fileInfo.metadata.playbackItem))
         } label: {
           Label("Play".localized, systemImage: "play.fill")
         }

@@ -1,7 +1,7 @@
 import AVFoundation
 import Combine
 import Foundation
-import KinoPubBackend
+import KinoPubDomain
 import KinoPubKit
 import KinoPubLogging
 import OSLog
@@ -38,10 +38,10 @@ final class PlayerManager: ObservableObject {
   @Published private(set) var selectedSubtitleID: Int?
 
   var player: AVPlayer { playerController.player }
-  var playerTitle: String { playItem.playerTitle }
-  var playerSubtitle: String? { playItem.playerSubtitle }
+  var playerTitle: String { playItem.title }
+  var playerSubtitle: String? { playItem.subtitle }
   var is3D: Bool {
-    FeatureFlags.threeDEnabled && (playItem as? MediaItem)?.type.lowercased() == "3d"
+    FeatureFlags.threeDEnabled && playItem.isThreeDimensional
   }
   var offersStreamQualitySelection: Bool {
     guard watchMode == .media, !is3D, currentSource?.isRemoteMedia == true else { return false }
@@ -49,18 +49,18 @@ final class PlayerManager: ObservableObject {
     return true
   }
   var maximumStreamResolution: Int? {
-    let resolution = playItem.files.map { max($0.resolution, $0.h) }.max() ?? 0
+    let resolution = playItem.files.map(\.height).max() ?? 0
     return resolution > 0 ? resolution : nil
   }
 
-  private var playItem: any PlayableItem
+  private var playItem: PlaybackItem
   private let watchMode: WatchMode
   private let localProgressStore: LocalWatchProgressStore
   private let libraryState: LibraryViewState
   private let mediaPreferences: MediaPreferenceStore
   private let playbackActivity: any PlaybackActivityCoordinating
   private let remoteCommands: any PlayerRemoteCommandManaging
-  private let episodeQueue: [Episode]
+  private let episodeQueue: [PlaybackItem]
   private let session = PlaybackSession()
   private let sourceRepository: PlaybackSourceRepository
   private let watchProgressSync: WatchProgressSync
@@ -75,7 +75,7 @@ final class PlayerManager: ObservableObject {
   private var didStop = false
 
   init(
-    playItem: any PlayableItem,
+    playItem: PlaybackItem,
     watchMode: WatchMode,
     downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
     actionsService: UserActionsService,
@@ -87,7 +87,7 @@ final class PlayerManager: ObservableObject {
     playbackActivity: any PlaybackActivityCoordinating,
     remoteCommands: any PlayerRemoteCommandManaging,
     notificationCenter: NotificationCenter,
-    episodeQueue: [Episode] = []
+    episodeQueue: [PlaybackItem] = []
   ) {
     self.playItem = playItem
     self.watchMode = watchMode
@@ -162,7 +162,7 @@ final class PlayerManager: ObservableObject {
       else { return }
       item.select(group.options[id], in: group)
       selectedAudioID = id
-      await mediaPreferences.captureSelection(from: item, itemID: playItem.metadata.contentID)
+      await mediaPreferences.captureSelection(from: item, itemID: playItem.contentID)
     }
   }
 
@@ -173,7 +173,7 @@ final class PlayerManager: ObservableObject {
       let option = id.flatMap { group.options.indices.contains($0) ? group.options[$0] : nil }
       item.select(option, in: group)
       selectedSubtitleID = id
-      await mediaPreferences.captureSelection(from: item, itemID: playItem.metadata.contentID)
+      await mediaPreferences.captureSelection(from: item, itemID: playItem.contentID)
     }
   }
 
@@ -209,11 +209,11 @@ final class PlayerManager: ObservableObject {
     if watchMode == .media {
       let duration = player.currentItem?.duration.seconds ?? 0
       localProgressStore.recordProgress(
-        mediaId: playItem.metadata.id,
+        mediaId: playItem.contentID.integerValue ?? 0,
         position: time,
         duration: duration,
-        season: playItem.metadata.season,
-        episode: playItem.metadata.video)
+        season: playItem.seasonNumber,
+        episode: playItem.episodeNumber)
     }
     submitWatchMark(time: Int(time))
   }
@@ -222,11 +222,10 @@ final class PlayerManager: ObservableObject {
     guard watchMode == .media else { return }
     var remoteTime: TimeInterval = 0
     do {
-      let metadata = playItem.metadata
       let mark = try await watchProgressSync.fetchResumeTime(
-        id: metadata.id,
-        video: metadata.video,
-        season: metadata.season)
+        id: playItem.contentID.integerValue ?? 0,
+        video: playItem.episodeNumber,
+        season: playItem.seasonNumber)
       remoteTime = TimeInterval(mark)
     } catch is CancellationError {
       return
@@ -235,9 +234,9 @@ final class PlayerManager: ObservableObject {
     }
 
     let localTime = localProgressStore.entry(
-      forId: playItem.metadata.id,
-      season: playItem.metadata.season,
-      episode: playItem.metadata.video)?.position ?? 0
+      forId: playItem.contentID.integerValue ?? 0,
+      season: playItem.seasonNumber,
+      episode: playItem.episodeNumber)?.position ?? 0
     continueTime = PlaybackResumePosition.best(remote: remoteTime, local: localTime)
   }
 
@@ -418,11 +417,11 @@ final class PlayerManager: ObservableObject {
     await session.becameReady()
     await publishCurrentState()
     guard watchMode == .media else { return }
-    await mediaPreferences.applyPreferredAudio(to: item, itemID: playItem.metadata.contentID)
+    await mediaPreferences.applyPreferredAudio(to: item, itemID: playItem.contentID)
     subtitleRestoreTask?.cancel()
     subtitleRestoreTask = await mediaPreferences.restorePreferredSubtitle(
       to: item,
-      itemID: playItem.metadata.contentID)
+      itemID: playItem.contentID)
     await publishMediaOptions(for: item)
   }
 
@@ -476,9 +475,9 @@ final class PlayerManager: ObservableObject {
 
   @discardableResult
   private func playAdjacentEpisode(offset: Int) -> Bool {
-    guard let current = playItem as? Episode,
+    guard playItem.episodeID != nil,
           let episode = PlaybackQueueNavigator(items: episodeQueue)
-            .adjacent(to: current.id, offset: offset)
+            .adjacent(to: playItem.navigationID, offset: offset)
     else { return false }
     player.pause()
     playItem = episode
@@ -494,13 +493,13 @@ final class PlayerManager: ObservableObject {
   }
 
   private func updateEpisodeNavigation() {
-    guard let current = playItem as? Episode else {
+    guard playItem.episodeID != nil else {
       hasPreviousEpisode = false
       hasNextEpisode = false
       remoteCommands.update(hasPrevious: false, hasNext: false)
       return
     }
-    let availability = PlaybackQueueNavigator(items: episodeQueue).availability(for: current.id)
+    let availability = PlaybackQueueNavigator(items: episodeQueue).availability(for: playItem.navigationID)
     hasPreviousEpisode = availability.previous
     hasNextEpisode = availability.next
     remoteCommands.update(hasPrevious: hasPreviousEpisode, hasNext: hasNextEpisode)
@@ -516,20 +515,19 @@ final class PlayerManager: ObservableObject {
   private func seedContinueTime() {
     guard watchMode == .media,
           let entry = localProgressStore.entry(
-            forId: playItem.metadata.id,
-            season: playItem.metadata.season,
-            episode: playItem.metadata.video),
+            forId: playItem.contentID.integerValue ?? 0,
+            season: playItem.seasonNumber,
+            episode: playItem.episodeNumber),
           entry.position > 0
     else { return }
     continueTime = entry.position
   }
 
   private func submitWatchMark(time: Int) {
-    let metadata = playItem.metadata
     let mark = WatchProgressMark(
-      id: metadata.id,
-      video: metadata.video,
-      season: metadata.season,
+      id: playItem.contentID.integerValue ?? 0,
+      video: playItem.episodeNumber,
+      season: playItem.seasonNumber,
       time: time)
     if let index = pendingWatchMarks.lastIndex(where: { $0.identity == mark.identity }) {
       let pending = pendingWatchMarks[index]
@@ -557,19 +555,19 @@ final class PlayerManager: ObservableObject {
     guard watchMode == .media else { return }
     let duration = player.currentItem?.duration.seconds ?? 0
     guard duration.isFinite, duration > 0 else { return }
-    localProgressStore.clear(id: playItem.metadata.id)
+    localProgressStore.clear(id: playItem.contentID.integerValue ?? 0)
     libraryState.recordPlaybackFinished(
-      itemId: playItem.metadata.id,
-      episodeId: (playItem as? Episode)?.id)
+      itemId: playItem.contentID,
+      episodeId: playItem.episodeID)
     submitWatchMark(time: Int(duration))
   }
 
   private var sourceDescriptor: PlaybackSourceDescriptor {
     PlaybackSourceDescriptor(
-      contentID: playItem.metadata.contentID,
-      mediaID: (playItem as? MediaItem)?.videos?.first?.id ?? playItem.id,
+      contentID: playItem.contentID,
+      mediaID: playItem.transportID,
       files: playItem.files,
-      trailerURL: playItem.trailer?.url,
+      trailerURL: playItem.trailerURL,
       isThreeDimensional: is3D)
   }
 
@@ -581,6 +579,6 @@ final class PlayerManager: ObservableObject {
 
   private func captureCurrentMediaSelection() async {
     guard watchMode == .media, let item = player.currentItem else { return }
-    await mediaPreferences.captureSelection(from: item, itemID: playItem.metadata.contentID)
+    await mediaPreferences.captureSelection(from: item, itemID: playItem.contentID)
   }
 }
