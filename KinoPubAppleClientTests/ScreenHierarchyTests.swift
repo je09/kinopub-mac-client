@@ -139,7 +139,7 @@ final class ScreenHierarchyTests: XCTestCase {
     )
     let dependencies = AppDependencies.preview()
     let view = HomeView(model: HomeModel(
-      itemsService: VideoContentServiceMock(),
+      homeFeedRepository: HomeFeedRepositoryStub(),
       authState: authState,
       errorHandler: errorHandler,
       settings: dependencies.homeBrowseSettings),

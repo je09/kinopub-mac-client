@@ -511,3 +511,10 @@ struct WatchingRepositoryStub: WatchingRepository {
   func serials() async throws -> [WatchingEntry] { [] }
   func movies() async throws -> [WatchingEntry] { [] }
 }
+
+/// Empty Home feed repository for SwiftUI previews.
+struct HomeFeedRepositoryStub: HomeFeedRepository {
+  func home(forceRefresh: Bool) async throws -> HomeFeed {
+    HomeFeed(shelves: [], hero: [])
+  }
+}

@@ -7,8 +7,8 @@
 
 import AppKit
 import SwiftUI
+import KinoPubDomain
 import KinoPubUI
-import KinoPubBackend
 
 struct HomeView: View {
   @EnvironmentObject var navigationState: NavigationState
@@ -22,10 +22,10 @@ struct HomeView: View {
   @Environment(\.windowHeroScrollBinding) private var windowHeroScrollBinding
   @State private var featuredIndex = 0
   @State private var heroHovered = false
-  @State private var trailerReadyItemID: Int?
+  @State private var trailerReadyItemID: ContentID?
   @State private var heroVideoMuted = true
   @State private var heroIsVisible = true
-  @FocusState private var focusedHeroID: Int?
+  @FocusState private var focusedHeroID: ContentID?
   
   init(
     model: @autoclosure @escaping () -> HomeModel,
@@ -76,7 +76,7 @@ struct HomeView: View {
         trailerReadyItemID = nil
         guard let item = currentFeaturedItem,
               !reduceMotion,
-              !(item.trailer?.url?.isEmpty ?? true)
+              item.trailerURL != nil
         else { return }
         try? await Task.sleep(for: .seconds(3))
         guard !Task.isCancelled, currentFeaturedItem?.id == item.id else { return }
@@ -216,24 +216,23 @@ struct HomeView: View {
     if !heroVideoMuted { heroVideoMuted = true }
   }
 
-  private var currentFeaturedItem: MediaItem? {
+  private var currentFeaturedItem: HomeHeroItem? {
     guard model.featured.indices.contains(featuredIndex) else { return model.featured.first }
     return model.featured[featuredIndex]
   }
   
   private var featuredPreviewTaskID: String {
     guard let item = currentFeaturedItem else { return "none" }
-    return "\(item.id)|\(item.trailer?.url ?? "")"
+    return "\(item.id.rawValue)|\(item.trailerURL?.absoluteString ?? "")"
   }
   
   /// Publish poster and trailer together so the window can preload video behind the poster. The
   /// poster remains fully visible for three seconds and until the trailer reports a renderable frame.
   private var windowBackdropMedia: WindowHeroMedia? {
     guard !usesNativeBackgroundExtension, heroIsVisible, let item = currentFeaturedItem else { return nil }
-    let trailerURL = item.trailer?.url
-    let trailer = (!reduceMotion && !(trailerURL?.isEmpty ?? true)) ? trailerURL : nil
+    let trailer = (!reduceMotion && item.trailerURL != nil) ? item.trailerURL?.absoluteString : nil
     return WindowHeroMedia(
-      posterURL: item.posters.wide ?? item.posters.big,
+      posterURL: item.posterURL?.absoluteString ?? "",
       videoURL: trailer,
       revealVideo: trailerReadyItemID == item.id,
       videoMuted: heroVideoMuted,
@@ -245,7 +244,7 @@ struct HomeView: View {
   private var heroMuteToolbarContent: some View {
     if homeIsCurrentScreen,
        heroIsVisible,
-       currentFeaturedItem?.trailer?.url?.isEmpty == false {
+       currentFeaturedItem?.trailerURL != nil {
       HeroMuteButton(isMuted: $heroVideoMuted)
     }
   }
@@ -312,10 +311,10 @@ struct HomeView: View {
   }
   
   @ViewBuilder
-  private func heroPage(_ hero: MediaItem) -> some View {
+  private func heroPage(_ hero: HomeHeroItem) -> some View {
     HeroBackdrop(
-      imageURL: hero.posters.wide ?? hero.posters.big,
-      videoURL: hero.trailer?.url,
+      imageURL: hero.posterURL?.absoluteString ?? "",
+      videoURL: hero.trailerURL?.absoluteString,
       height: heroHeight,
       style: .splitView,
       videoMuted: $heroVideoMuted,
@@ -330,15 +329,15 @@ struct HomeView: View {
         HStack(spacing: 5) {
           Image(systemName: "play.tv.fill")
           Text(([
-            hero.isSeries ? "TV Show".localized : "Movie".localized
-          ] + hero.genres.prefix(2).compactMap(\.title)).joined(separator: " · "))
+            hero.kind.isSeries ? "TV Show".localized : "Movie".localized
+          ] + hero.genres.prefix(2)).joined(separator: " · "))
         }
         .font(.system(size: 15, weight: .medium))
         .foregroundStyle(.white.opacity(0.9))
         .lineLimit(1)
         
-        if !hero.plot.isEmpty {
-          Text(hero.plot)
+        if let plot = hero.plot, !plot.isEmpty {
+          Text(plot)
             .font(.system(size: 15, weight: .medium))
             .foregroundStyle(.white.opacity(0.72))
             .lineLimit(2)
@@ -346,7 +345,7 @@ struct HomeView: View {
         }
         
         HStack(spacing: 12) {
-          NavigationLink(value: MediaRoute.content(for: hero)) {
+          NavigationLink(value: Route.content(hero.contentID)) {
             Label("More Info".localized, systemImage: "info.circle")
               .font(.system(size: 16, weight: .semibold))
               .foregroundStyle(.black)
@@ -356,7 +355,7 @@ struct HomeView: View {
           .buttonStyle(.plain)
           .focused($focusedHeroID, equals: hero.id)
 
-          HeroBookmarkButton(item: hero)
+          HeroBookmarkButton(contentID: hero.contentID)
         }
         .padding(.top, 4)
       }
@@ -367,23 +366,28 @@ struct HomeView: View {
     .onTapGesture { focusedHeroID = nil }
   }
   
-  /// A shelf maps to a library category (via its filter's content type). Hide it from Home when the
-  /// user has hidden that section in Profile → Sections. Skeleton/filterless shelves always show.
-  private func isShelfVisible(_ shelf: HomeModel.Shelf) -> Bool {
-    guard let type = shelf.filter?.contentType else { return true }
-    return visibility.isVisible(.category(type))
+  /// A shelf maps to a library category. Hide it from Home when the user has hidden that section
+  /// in Profile → Sections. Skeleton/filterless shelves always show.
+  private func isShelfVisible(_ shelf: HomeShelf) -> Bool {
+    guard let category = shelf.category else { return true }
+    let sidebarItem: SidebarItem = category == .serial ? .category(.serial) : .category(.movie)
+    return visibility.isVisible(sidebarItem)
   }
   
   @ViewBuilder
-  private func shelfView(_ shelf: HomeModel.Shelf) -> some View {
+  private func shelfView(_ shelf: HomeShelf) -> some View {
     MediaShelf(
       title: shelf.title,
-      onHeaderTap: shelf.filter.map { filter in
-        { navigationState.homeRoutes.append(.filteredCatalog(filter, shelf.title)) }
+      onHeaderTap: shelf.category.map { category in
+        {
+          let query = CatalogQuery(
+            kind: category == .serial ? .serial : .movie)
+          navigationState.homeRoutes.append(.filteredCatalogQuery(query, shelf.title))
+        }
       }
     ) {
       ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
-        NavigationLink(value: MediaRoute.content(for: item)) {
+        NavigationLink(value: Route.content(item.id)) {
           // Apple TV's Home shelves let artwork carry the row; titles and ratings belong on detail
           // screens. Popular rows add the oversized chart number directly over the poster.
           PosterCard(
@@ -391,7 +395,7 @@ struct HomeView: View {
             rank: shelf.ranked ? index + 1 : nil,
             width: AppleTVLayout.posterWidth
           )
-          .overlay(alignment: .topTrailing) { MediaCardStatusBadge(item: item) }
+          .overlay(alignment: .topTrailing) { MediaCardStatusBadge(summary: item) }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(item.localizedTitle)
@@ -421,14 +425,16 @@ enum HeroCarouselSwipe {
 struct HeroBookmarkButton: View {
   @EnvironmentObject private var libraryState: LibraryViewState
   @EnvironmentObject private var errorHandler: ErrorHandler
-  let item: MediaItem
+  let contentID: ContentID
 
   var body: some View {
     Button {
-      guard let folder = libraryState.bookmarkFolders.first else { return }
-      toggle(folder)
+      guard let folder = libraryState.bookmarkFolders.first,
+            let folderID = BookmarkFolderID(provider: contentID.provider, integerValue: folder.id)
+      else { return }
+      toggle(folderID)
     } label: {
-      Image(systemName: libraryState.isInAnyBookmarkFolder(itemId: item.id) ? "checkmark" : "plus")
+      Image(systemName: libraryState.isInAnyBookmarkFolder(itemId: contentID) ? "checkmark" : "plus")
         .font(.system(size: 17, weight: .medium))
         .foregroundStyle(.white)
         .frame(
@@ -441,21 +447,23 @@ struct HeroBookmarkButton: View {
     .disabled(libraryState.bookmarkFolders.isEmpty)
     .contextMenu {
       ForEach(libraryState.bookmarkFolders) { folder in
-        let selected = libraryState.isBookmarked(itemId: item.id, folderId: folder.id)
-        Button {
-          toggle(folder)
-        } label: {
-          Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+        if let folderID = BookmarkFolderID(provider: contentID.provider, integerValue: folder.id) {
+          let selected = libraryState.isBookmarked(itemId: contentID, folderId: folderID)
+          Button {
+            toggle(folderID)
+          } label: {
+            Label(folder.title, systemImage: selected ? "checkmark" : "folder")
+          }
         }
       }
     }
     .accessibilityLabel("Add to bookmarks".localized)
   }
 
-  private func toggle(_ folder: Bookmark) {
+  private func toggle(_ folderID: BookmarkFolderID) {
     Task {
       do {
-        _ = try await libraryState.toggleBookmark(itemId: item.id, folderId: folder.id)
+        _ = try await libraryState.toggleBookmark(itemId: contentID, folderId: folderID)
       } catch {
         errorHandler.setError(error)
       }

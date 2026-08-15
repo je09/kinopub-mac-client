@@ -61,6 +61,7 @@ struct AuthFeatureFactory {
 
 struct BrowseFeatureFactory {
   let contentService: VideoContentService
+  let homeFeedRepository: any HomeFeedRepository
   let watchingRepository: any WatchingRepository
   let newEpisodesProvider: NewEpisodesProvider
   let libraryState: LibraryViewState
@@ -83,11 +84,10 @@ struct BrowseFeatureFactory {
 
   @MainActor func makeHomeModel() -> HomeModel {
     HomeModel(
-      itemsService: contentService,
+      homeFeedRepository: homeFeedRepository,
       authState: authState,
       errorHandler: errorHandler,
-      settings: homeSettings,
-      newEpisodesProvider: newEpisodesProvider)
+      settings: homeSettings)
   }
 
   @MainActor
