@@ -69,8 +69,16 @@ class BookmarksCatalog: ObservableObject {
   
   private func loadFolderItems(_ folders: [LibraryFolder]) async {
     for folder in folders {
-      folderItems[folder.id] = (try? await bookmarkItemsRepository.items(in: folder.id)) ?? []
+      let items = (try? await bookmarkItemsRepository.items(in: folder.id)) ?? []
+      // Defensive: the provider list (e.g. Anime365 favorites) may repeat an entry; SwiftUI grids
+      // crash on duplicate ids.
+      folderItems[folder.id] = Self.deduplicated(items)
     }
+  }
+
+  private static func deduplicated(_ items: [MediaSummary]) -> [MediaSummary] {
+    var seen = Set<ContentID>()
+    return items.filter { seen.insert($0.id).inserted }
   }
   
   func rename(_ folder: LibraryFolder, to newTitle: String) async {

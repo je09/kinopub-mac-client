@@ -78,7 +78,9 @@ class BookmarkModel: ObservableObject {
   
   func fetchItems() async {
     do {
-      items = try await bookmarkItemsRepository.items(in: folder.id)
+      // Defensive dedup: provider lists (e.g. Anime365 favorites) may repeat an entry, and
+      // SwiftUI grids crash on duplicate ids.
+      items = Self.deduplicated(try await bookmarkItemsRepository.items(in: folder.id))
       await libraryState.reconcileBookmarkFolder(
         folderId: folder.id,
         itemIds: items.map(\.id))
@@ -92,6 +94,11 @@ class BookmarkModel: ObservableObject {
     items = MediaSummary.skeletonMock()
     Logger.app.debug("refetch bookmark items")
     await fetchItems()
+  }
+
+  private static func deduplicated(_ items: [MediaSummary]) -> [MediaSummary] {
+    var seen = Set<ContentID>()
+    return items.filter { seen.insert($0.id).inserted }
   }
   
   /// Remove a single item from this folder (toggle-item against the folder). Optimistically drops
