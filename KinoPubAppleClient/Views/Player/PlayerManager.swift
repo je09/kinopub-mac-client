@@ -87,6 +87,7 @@ final class PlayerManager: ObservableObject {
     playbackActivity: any PlaybackActivityCoordinating,
     remoteCommands: any PlayerRemoteCommandManaging,
     notificationCenter: NotificationCenter,
+    playbackRepository: (any PlaybackRepository)? = nil,
     episodeQueue: [PlaybackItem] = []
   ) {
     self.playItem = playItem
@@ -100,7 +101,8 @@ final class PlayerManager: ObservableObject {
     self.sourceRepository = PlaybackSourceRepository(
       downloadedFilesDatabase: downloadedFilesDatabase,
       remote: VideoContentPlaybackSourceRemote(contentService: contentService),
-      fileMetadata: fileMetadata)
+      fileMetadata: fileMetadata,
+      playbackRepository: playbackRepository)
     self.watchProgressSync = WatchProgressSync(actionsService: actionsService)
     self.playerController = AVPlayerController(notificationCenter: notificationCenter)
     self.streamQuality = preferences.streamQuality

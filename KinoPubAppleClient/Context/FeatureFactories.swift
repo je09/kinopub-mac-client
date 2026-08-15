@@ -213,6 +213,8 @@ struct MediaFeatureFactory {
   let anime365Catalog: Anime365CatalogAdapter?
   /// Anime365 animelist status sync; nil for previews without the provider.
   let anime365Animelist: Anime365AnimelistRepository?
+  /// Anime365 playback resolver; nil for previews without the provider.
+  let anime365Playback: Anime365PlaybackAdapter?
   /// IMDb trailer fallback for Anime365 (no own trailers); nil for previews without it.
   let imdbTrailerProvider: (any TrailerProviding)?
   let actionsService: UserActionsService
@@ -313,7 +315,11 @@ struct MediaFeatureFactory {
     mode: WatchMode,
     episodeQueue: [PlaybackItem] = []
   ) -> PlayerManager {
-    PlayerManager(
+    // Provider dispatch at composition: Anime365 items resolve playback through the provider
+    // adapter (no inline files); kino.pub items use the player's remote source repository.
+    let playbackRepository: (any PlaybackRepository)? =
+      item.contentID.provider == .anime365 ? anime365Playback : nil
+    return PlayerManager(
       playItem: item,
       watchMode: mode,
       downloadedFilesDatabase: downloadedFilesDatabase,
@@ -326,6 +332,7 @@ struct MediaFeatureFactory {
       playbackActivity: playbackActivity,
       remoteCommands: makeRemoteCommands(),
       notificationCenter: makeNotificationCenter(),
+      playbackRepository: playbackRepository,
       episodeQueue: episodeQueue)
   }
 }

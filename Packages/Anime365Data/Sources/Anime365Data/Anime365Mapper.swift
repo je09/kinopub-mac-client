@@ -15,7 +15,7 @@ public nonisolated enum Anime365Mapper {
       id: contentID,
       title: title,
       year: series.year ?? 0,
-      type: "anime",
+      type: Self.kind(from: series.type).rawTypeValue,
       cast: "",
       director: "",
       genres: series.typeTitle.map { [Genre(id: 0, title: $0)].compactMap { $0 } } ?? [],
@@ -38,9 +38,10 @@ public nonisolated enum Anime365Mapper {
       number: 1,
       title: title,
       episodes: episodes.compactMap { episode(from: $0) })
+    let kind = Self.kind(from: series.type)
     return MediaDetails(
       contentID: contentID,
-      kind: .anime,
+      kind: kind,
       localizedTitle: title,
       originalTitle: series.titles?["original"] ?? title,
       artwork: MediaArtwork(
@@ -97,6 +98,16 @@ public nonisolated enum Anime365Mapper {
   }
 
   // MARK: - Helpers
+
+  /// Anime movies have `type: "movie"`; series are "tv"/"ona"/"ova"/"special". Everything else
+  /// (an unknown type) is treated as a series to avoid hiding a title's episodes.
+  static func kind(from type: String?) -> MediaKind {
+    switch type {
+    case "movie": return .movie
+    case "tv", "ona", "ova", "special", "anime": return .anime
+    default: return .anime
+    }
+  }
 
   /// Prefers the Russian title, then the original, then any other language, then the type title.
   private static func title(of series: Series) -> String? {

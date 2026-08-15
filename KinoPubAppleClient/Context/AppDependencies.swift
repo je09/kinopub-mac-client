@@ -498,6 +498,7 @@ struct AppDependencies {
         mediaDetailsRepository: mediaDetailsRepository,
         anime365Catalog: anime365Provider.catalog,
         anime365Animelist: anime365Provider.animelist,
+        anime365Playback: anime365Provider.playback,
         imdbTrailerProvider: IMDbTrailerProvider(
           session: URLSession(configuration: .default)),
         actionsService: actionsService,

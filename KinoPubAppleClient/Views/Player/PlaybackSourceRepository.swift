@@ -76,23 +76,28 @@ actor PlaybackSourceRepository {
   private let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
   private let remote: any PlaybackSourceRemote
   private let fileMetadata: any FileMetadataReading
+  /// Optional provider playback resolver for items without inline files (e.g. Anime365 episodes
+  /// and movies resolve through the provider's /videos|embed endpoint at play time).
+  private let playbackRepository: (any PlaybackRepository)?
   /// Provider-qualified refreshed-file cache: equal numeric ids from different providers never collide.
   private var refreshedFiles: [ContentID: [PlaybackFile]] = [:]
 
   init(
     downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
     remote: any PlaybackSourceRemote,
-    fileMetadata: any FileMetadataReading
+    fileMetadata: any FileMetadataReading,
+    playbackRepository: (any PlaybackRepository)? = nil
   ) {
     self.downloadedFilesDatabase = downloadedFilesDatabase
     self.remote = remote
     self.fileMetadata = fileMetadata
+    self.playbackRepository = playbackRepository
   }
 
   func resolveInitialSource(
     for descriptor: PlaybackSourceDescriptor,
     mode: WatchMode
-  ) throws -> ResolvedPlaybackSource {
+  ) async throws -> ResolvedPlaybackSource {
     if mode == .trailer {
       guard let value = descriptor.trailerURL,
             let url = URL(string: value),
@@ -111,11 +116,23 @@ actor PlaybackSourceRepository {
       return .remote(url, .http)
     }
 
-    guard let value = descriptor.files.first?.hls4URL,
-          let url = URL(string: value),
-          !value.isEmpty
-    else { throw PlaybackSourceError.unavailable }
-    return .remote(url, .hls4)
+    if let value = descriptor.files.first?.hls4URL,
+       let url = URL(string: value),
+       !value.isEmpty
+    {
+      return .remote(url, .hls4)
+    }
+
+    // No inline files (Anime365): ask the provider playback resolver for a concrete URL.
+    if let playbackRepository, let contentID = descriptor.contentID {
+      let source = try await playbackRepository.playbackSource(
+        for: contentID,
+        episode: nil,
+        translation: nil)
+      return .remote(source.url, .hls4)
+    }
+
+    throw PlaybackSourceError.unavailable
   }
 
   func refreshedSource(
