@@ -98,7 +98,7 @@ final class ClientBehaviorTests: XCTestCase {
 
   func testAddsUserAgentAndBearerToken() async throws {
     let tokenActor = TokenBox(token: "secret-token-123")
-    let client = Anime365APIClient(session: session, tokenProvider: tokenActor)
+    let client = Anime365APIClient(baseURL: URL(string: "https://smotret-anime.app/api")!, session: session, tokenProvider: tokenActor)
 
     Self.ScriptedURLProtocol.handler = { _ in (200, [:], Data("{\"data\": []}".utf8)) }
     _ = try await client.performRequest(with: SeriesListRequest(), decodingType: ListEnvelope<Series>.self)
@@ -115,7 +115,7 @@ final class ClientBehaviorTests: XCTestCase {
       (302, .unexpected(statusCode: 302)),
     ]
     for (status, expected) in cases {
-      let client = Anime365APIClient(session: session)
+      let client = Anime365APIClient(baseURL: URL(string: "https://smotret-anime.app/api")!, session: session)
       Self.ScriptedURLProtocol.handler = { _ in (status, [:], Data()) }
       do {
         _ = try await client.performRequest(with: MeRequest(), decodingType: Envelope<User>.self)
@@ -129,7 +129,7 @@ final class ClientBehaviorTests: XCTestCase {
   }
 
   func testRateLimitRetryAfterParsed() async {
-    let client = Anime365APIClient(session: session)
+    let client = Anime365APIClient(baseURL: URL(string: "https://smotret-anime.app/api")!, session: session)
     Self.ScriptedURLProtocol.handler = { _ in (429, ["Retry-After": "30"], Data()) }
     do {
       _ = try await client.performRequest(with: MeRequest(), decodingType: Envelope<User>.self)
@@ -142,7 +142,7 @@ final class ClientBehaviorTests: XCTestCase {
   }
 
   func testDecodesEnvelopeAndToleratesMissingOptionals() async throws {
-    let client = Anime365APIClient(session: session)
+    let client = Anime365APIClient(baseURL: URL(string: "https://smotret-anime.app/api")!, session: session)
     // Series with every optional field absent must still decode.
     Self.ScriptedURLProtocol.handler = { _ in
       (200, [:], Data("{\"data\": [{\"id\": 7}, {\"id\": 8, \"year\": 2020}]}".utf8))
@@ -154,7 +154,7 @@ final class ClientBehaviorTests: XCTestCase {
   }
 
   func testCancellationThrowsCancelled() async {
-    let client = Anime365APIClient(session: session)
+    let client = Anime365APIClient(baseURL: URL(string: "https://smotret-anime.app/api")!, session: session)
     Self.ScriptedURLProtocol.holdResponses = true
     let task = Task { try await client.performRequest(with: MeRequest(), decodingType: Envelope<User>.self) }
     task.cancel()
@@ -169,7 +169,7 @@ final class ClientBehaviorTests: XCTestCase {
   }
 
   func testMalformedJSONMapsToDecoding() async {
-    let client = Anime365APIClient(session: session)
+    let client = Anime365APIClient(baseURL: URL(string: "https://smotret-anime.app/api")!, session: session)
     Self.ScriptedURLProtocol.handler = { _ in (200, [:], Data("not json".utf8)) }
     do {
       _ = try await client.performRequest(with: MeRequest(), decodingType: Envelope<User>.self)
@@ -183,7 +183,7 @@ final class ClientBehaviorTests: XCTestCase {
 
   func testLoggedQueryOnlyContainsParameterNames() async throws {
     // The client logs parameter NAMES only — a token in a query value must never appear in logs.
-    let client = Anime365APIClient(session: session)
+    let client = Anime365APIClient(baseURL: URL(string: "https://smotret-anime.app/api")!, session: session)
     Self.ScriptedURLProtocol.handler = { _ in (200, [:], Data("{\"data\":{}}".utf8)) }
     _ = try await client.performRequest(
       with: AccessTokenRequest(app: "super-secret-app"), decodingType: AccessTokenResponse.self)

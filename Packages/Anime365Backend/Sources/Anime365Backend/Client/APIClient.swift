@@ -29,9 +29,9 @@ public final class Anime365APIClient: HTTPClient, @unchecked Sendable {
   private let tokenProvider: (any AccessTokenProviding)?
 
   public init(
-    baseURL: URL = URL(string: "https://smotret-anime.app/api")!,
+    baseURL: URL,
     userAgent: String = "pTV 2.0 (macOS; Anime365)",
-    session: URLSession = .shared,
+    session: URLSession,
     tokenProvider: (any AccessTokenProviding)? = nil
   ) {
     self.baseURL = baseURL
@@ -49,8 +49,8 @@ public final class Anime365APIClient: HTTPClient, @unchecked Sendable {
       resolvingAgainstBaseURL: false)
     let parameters = requestData.parameters ?? [:]
     if !parameters.isEmpty {
-      components?.queryItems = parameters.keys.sorted().map {
-        URLQueryItem(name: $0, value: parameters[$0]!.encodedValue)
+      components?.queryItems = parameters.keys.sorted().compactMap { key in
+        parameters[key].map { URLQueryItem(name: key, value: $0.encodedValue) }
       }
     }
     guard let url = components?.url else { throw APIError.invalidURL }

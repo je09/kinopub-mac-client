@@ -28,7 +28,7 @@ final class ProviderPreferenceStore: ObservableObject {
   static let defaultOrder: [ProviderID] = [.kinoPub, .anime365]
 
   init(
-    defaults: UserDefaults = .standard,
+    defaults: UserDefaults,
     defaultOrder: [ProviderID] = ProviderPreferenceStore.defaultOrder
   ) {
     self.defaults = defaults

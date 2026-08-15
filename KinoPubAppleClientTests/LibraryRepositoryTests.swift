@@ -803,3 +803,67 @@ private actor ScriptedUserActionsService: UserActionsService {
   func clearHistory(forItem id: Int) async throws {}
   func clearHistory(forMedia id: Int) async throws {}
 }
+
+// MARK: - Provider session isolation
+
+@MainActor
+final class ProviderSessionStoreTests: XCTestCase {
+  private final class FakeAuth: ProviderAuthentication, @unchecked Sendable {
+    let providerID: ProviderID
+    var authorized = false
+    init(providerID: ProviderID) { self.providerID = providerID }
+
+    func currentSession() async -> ProviderSessionState {
+      authorized
+        ? ProviderSessionState(providerID: providerID, status: .authorized, capabilities: [.catalog])
+        : .unauthorized(providerID)
+    }
+
+    func authorize() async throws -> ProviderSessionState {
+      authorized = true
+      return await currentSession()
+    }
+
+    func refresh() async throws -> ProviderSessionState { await currentSession() }
+
+    func logout() async {
+      authorized = false
+    }
+  }
+
+  func testTwoProvidersCanStayLoggedInSimultaneously() async throws {
+    let kino = FakeAuth(providerID: .kinoPub)
+    let anime = FakeAuth(providerID: .anime365)
+    let store = ProviderSessionStore(authenticators: [.kinoPub: kino, .anime365: anime])
+
+    try await store.connect(.kinoPub)
+    try await store.connect(.anime365)
+
+    XCTAssertEqual(store.session(for: .kinoPub).status, .authorized)
+    XCTAssertEqual(store.session(for: .anime365).status, .authorized)
+    XCTAssertEqual(Set(store.authorizedProviders), Set([.kinoPub, .anime365]))
+  }
+
+  func testDisconnectingOneProviderLeavesTheOther() async throws {
+    let kino = FakeAuth(providerID: .kinoPub)
+    let anime = FakeAuth(providerID: .anime365)
+    let store = ProviderSessionStore(authenticators: [.kinoPub: kino, .anime365: anime])
+    try await store.connect(.kinoPub)
+    try await store.connect(.anime365)
+
+    await store.disconnect(.anime365)
+
+    XCTAssertEqual(store.session(for: .anime365).status, .unauthorized)
+    XCTAssertEqual(store.session(for: .kinoPub).status, .authorized)
+  }
+
+  func testLoadReflectsStoredSessions() async {
+    let kino = FakeAuth(providerID: .kinoPub)
+    kino.authorized = true
+    let store = ProviderSessionStore(authenticators: [.kinoPub: kino])
+
+    await store.load()
+
+    XCTAssertEqual(store.session(for: .kinoPub).status, .authorized)
+  }
+}
