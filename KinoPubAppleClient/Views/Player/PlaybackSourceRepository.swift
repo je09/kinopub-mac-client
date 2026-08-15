@@ -153,13 +153,12 @@ actor PlaybackSourceRepository {
         for: contentID,
         episode: descriptor.episodeID,
         translation: nil)
-      let subtitleURL = try await localizedSubtitle(
-        for: source.subtitleURL,
-        fetch: { try await playbackRepository.subtitleData(for: $0) })
+      // Subtitles are materialized off the critical path so a slow subtitle fetch never delays
+      // playback start (see `materializeSubtitle`).
       return .remote(RemotePlaybackSource(
         url: source.url,
         recovery: .hls4,
-        subtitleURL: subtitleURL,
+        subtitleURL: source.subtitleURL,
         audioLanguage: source.audioLanguage))
     }
 
@@ -193,13 +192,11 @@ actor PlaybackSourceRepository {
     return .remote(RemotePlaybackSource(url: url, recovery: source, subtitleURL: nil, audioLanguage: nil))
   }
 
-  /// Fetches a session-protected subtitle file and writes it to a local temp file so AVPlayer can
-  /// read it (AVFoundation cannot send the app's session cookies to the provider's CDN).
-  private func localizedSubtitle(
-    for remoteURL: URL?,
-    fetch: (URL) async throws -> Data?
-  ) async throws -> URL? {
-    guard let remoteURL, let data = try? await fetch(remoteURL), !data.isEmpty else { return nil }
+  /// Fetches the provider's subtitle file and writes it to a local temp file. Called off the
+  /// playback critical path; a failure simply leaves subtitles absent.
+  func materializeSubtitle(for remoteURL: URL?) async -> URL? {
+    guard let remoteURL, let playbackRepository else { return nil }
+    guard let data = try? await playbackRepository.subtitleData(for: remoteURL), !data.isEmpty else { return nil }
     return subtitleMaterializer.materialize(data, remoteURL: remoteURL)
   }
 

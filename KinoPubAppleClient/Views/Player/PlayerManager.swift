@@ -142,6 +142,7 @@ final class PlayerManager: ObservableObject {
       playerController.teardown()
       remoteCommands.teardown()
       playbackActivity.endExclusivePlayback()
+      subtitleTask?.cancel()
     }
     let progressSync = watchProgressSync
     Task { await progressSync.shutdown() }
@@ -372,8 +373,15 @@ final class PlayerManager: ObservableObject {
     externalSubtitlesEnabled = !cues.isEmpty
   }
 
+  private var subtitleTask: Task<Void, Never>?
+
   private func install(source: ResolvedPlaybackSource) {
-    loadExternalSubtitles(from: source.subtitleURL)
+    let subtitleURL = source.subtitleURL
+    subtitleTask?.cancel()
+    subtitleTask = Task { [weak self] in
+      guard let local = await self?.sourceRepository.materializeSubtitle(for: subtitleURL) else { return }
+      self?.loadExternalSubtitles(from: local)
+    }
     let composition: AVVideoComposition?
     if is3D, threeDMode != .off {
       let asset = AVURLAsset(url: source.url)

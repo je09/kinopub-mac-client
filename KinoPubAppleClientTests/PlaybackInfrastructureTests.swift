@@ -250,6 +250,10 @@ final class ThreeDVideoCompositionTests: XCTestCase {
   }
 }
 
+nonisolated func XCTUnwrapAsync<T>(_ value: T?) async throws -> T {
+  try XCTUnwrap(value)
+}
+
 final class SubtitleCueParserTests: XCTestCase {
   func testParsesVttCuesWithOptionalHours() {
     let vtt = Data("""
@@ -315,10 +319,9 @@ final class SubtitleMaterializationTests: XCTestCase {
       trailerURL: nil,
       isThreeDimensional: false)
 
-    let source = try await repository.resolveInitialSource(for: descriptor, mode: .media)
-
-    guard case .remote(let remote) = source else { return XCTFail("expected remote") }
-    let localURL = try XCTUnwrap(remote.subtitleURL)
+    let localURL = try await XCTUnwrapAsync(
+      await repository.materializeSubtitle(
+        for: URL(string: "https://smotret-anime.com/translations/vtt/42")!))
     XCTAssertEqual(try Data(contentsOf: localURL), vtt)
     XCTAssertEqual(localURL.pathExtension, "vtt")
     XCTAssertTrue(localURL.isFileURL)
