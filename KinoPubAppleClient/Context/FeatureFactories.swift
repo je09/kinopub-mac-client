@@ -291,6 +291,11 @@ struct MediaFeatureFactory {
       },
       trailerProvider: imdbTrailerProvider,
       imdbSearchProvider: imdbSearchProvider,
+      trailerResolver: { contentID, episodeID in
+        guard let playback = anime365Playback else { return nil }
+        return try? await playback.playbackSource(
+          for: contentID, episode: episodeID, translation: nil).url
+      },
       recommendationsRepository: anime365Recommendations ?? kinoRecommendationAdapter,
       downloadManager: downloadManager,
       linkProvider: RouteLinkProvider(),

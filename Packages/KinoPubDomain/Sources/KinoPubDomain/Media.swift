@@ -144,6 +144,10 @@ public struct MediaDetails: Equatable, Hashable, Sendable {
   public let artwork: MediaArtwork
   public let metadata: MediaMetadata
   public let trailerURL: URL?
+  /// A provider "trailer" entry that plays through the regular episode pipeline (Anime365 exposes
+  /// preview entries with episodeType "preview" — their stream is the trailer). nil for providers
+  /// with a direct trailer URL.
+  public let trailerEpisodeID: EpisodeID?
   public let seasons: [MediaSeason]
   public let videos: [MediaVideo]
   public let isInWatchlist: Bool?
@@ -159,6 +163,7 @@ public struct MediaDetails: Equatable, Hashable, Sendable {
     artwork: MediaArtwork,
     metadata: MediaMetadata,
     trailerURL: URL? = nil,
+    trailerEpisodeID: EpisodeID? = nil,
     seasons: [MediaSeason] = [],
     videos: [MediaVideo] = [],
     isInWatchlist: Bool? = nil,
@@ -172,6 +177,7 @@ public struct MediaDetails: Equatable, Hashable, Sendable {
     self.artwork = artwork
     self.metadata = metadata
     self.trailerURL = trailerURL
+    self.trailerEpisodeID = trailerEpisodeID
     self.seasons = seasons
     self.videos = videos
     self.isInWatchlist = isInWatchlist

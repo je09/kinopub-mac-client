@@ -43,6 +43,13 @@ public nonisolated enum Anime365Mapper {
       episodes: episodes
         .compactMap { episode(from: $0, posterURL: poster) }
         .sorted { ($0.number, $0.title) < ($1.number, $1.title) })
+    // Preview entries ("Трейлер", episodeType "preview") are the provider's trailer: kept out of
+    // the episode shelf but exposed as the trailer source (resolved through the episode pipeline).
+    let trailerEpisode = episodes
+      .filter { $0.episodeType == "preview" }
+      .first
+    let trailerEpisodeID = trailerEpisode
+      .flatMap { EpisodeID(provider: .anime365, integerValue: $0.id) }
     let kind = Self.kind(from: series.type)
     return MediaDetails(
       contentID: contentID,
@@ -67,6 +74,7 @@ public nonisolated enum Anime365Mapper {
           imdb: series.imdbId.flatMap { $0 > 0 ? String($0) : nil },
           mal: series.myAnimeListId,
           anilist: series.anilistId)),
+      trailerEpisodeID: trailerEpisodeID,
       seasons: season.episodes.isEmpty ? [] : [season],
       isInWatchlist: nil,
       isSubscribed: (series.isActive ?? 0) > 0 ? true : nil)
@@ -76,6 +84,8 @@ public nonisolated enum Anime365Mapper {
 
   public static func episode(from episode: Episode, posterURL: URL? = nil) -> MediaEpisode? {
     guard let episodeID = EpisodeID(provider: .anime365, integerValue: episode.id) else { return nil }
+    // Preview entries ("Трейлер", episodeType "preview") are trailers, not episodes.
+    if episode.episodeType == "preview" { return nil }
     // The live API leaves episodeTitle empty and puts the label in episodeFull ("1 серия").
     let title = (episode.episodeTitle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     let label = (episode.episodeFull ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

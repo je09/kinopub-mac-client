@@ -30,6 +30,9 @@ class MediaItemModel: ObservableObject {
   /// Optional IMDb trailer fallback for providers without their own trailers (Anime365).
   private let trailerProvider: (any TrailerProviding)?
   private let imdbSearchProvider: (any IMDbSearchProviding)?
+  /// Resolves a provider trailer episode's stream (Anime365 preview entries); nil for providers
+  /// with a direct trailer URL.
+  private let trailerResolver: (@Sendable (ContentID, EpisodeID) async -> URL?)?
   private let episodesProvider: any IMDbEpisodesProviding
   private let creditsProvider: any IMDbCreditsProviding
   private let recommendationsRepository: any RecommendationRepository
@@ -275,6 +278,7 @@ class MediaItemModel: ObservableObject {
     watchStateSyncer: (@Sendable (ContentID, Bool) async -> Void)? = nil,
     trailerProvider: (any TrailerProviding)? = nil,
     imdbSearchProvider: (any IMDbSearchProviding)? = NoopIMDbSearchProvider(),
+    trailerResolver: (@Sendable (ContentID, EpisodeID) async -> URL?)? = nil,
     recommendationsRepository: any RecommendationRepository,
     downloadManager: DownloadManager<DownloadMeta>,
     linkProvider: NavigationLinkProvider,
@@ -294,6 +298,7 @@ class MediaItemModel: ObservableObject {
     self.watchStateSyncer = watchStateSyncer
     self.trailerProvider = trailerProvider
     self.imdbSearchProvider = imdbSearchProvider
+    self.trailerResolver = trailerResolver
     self.episodesProvider = episodesProvider
     self.creditsProvider = creditsProvider
     self.recommendationsRepository = recommendationsRepository
@@ -386,6 +391,14 @@ class MediaItemModel: ObservableObject {
   /// an IMDb id. Best-effort: no id, no provider, or a failed fetch leaves the trailer absent.
   private func resolveTrailerFallback(for details: MediaDetails) async {
     guard details.trailerURL == nil else { return }
+    // The provider's own trailer entry (Anime365 preview episode) plays through the episode
+    // pipeline; only fall back to IMDb when the provider has none.
+    if let trailerEpisodeID = details.trailerEpisodeID, let trailerResolver {
+      if let url = await trailerResolver(details.contentID, trailerEpisodeID) {
+        imdbTrailerURL = url
+        return
+      }
+    }
     if let imdb = details.metadata.externalIDs.imdb {
       await resolveIMDbEnrichment(imdbID: imdb)
       return
