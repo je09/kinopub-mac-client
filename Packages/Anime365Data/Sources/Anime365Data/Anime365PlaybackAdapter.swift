@@ -86,9 +86,11 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
       let translations = try await client.performRequest(
         with: TranslationsListRequest(seriesId: seriesID),
         decodingType: ListEnvelope<Translation>.self).data
+      // The list covers the whole series: only the requested episode's renditions may be picked,
+      // otherwise the "first active subtitled" choice can belong to a different episode.
+      let active = translations.filter { $0.isActive == 1 && $0.episodeId == episodeID }
       // Default translation: a subtitled rendition first (the user's complaint is missing subs),
       // then any active one. A translation picker is a player-level concern.
-      let active = translations.filter { $0.isActive == 1 }
       guard let chosen = Self.preferredTranslation(among: active) else {
         throw MediaError.unavailable(contentID)
       }

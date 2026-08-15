@@ -98,7 +98,7 @@ final class Anime365PlaybackTests: XCTestCase {
   func testPreferredTranslationPrefersSubtitledRendition() {
     let raw = Anime365Backend.Translation(id: 1, isActive: 1, type: "raw", typeLang: "ja")
     let subRu = Anime365Backend.Translation(id: 2, isActive: 1, type: "subRu", typeLang: "ru")
-    let subEn = Anime365Backend.Translation(id: 3, isActive: 0, type: "subEn", typeLang: "en")
+    let subEn = Anime365Backend.Translation(id: 3, isActive: 1, type: "subEn", typeLang: "en")
     let voiceRu = Anime365Backend.Translation(id: 4, isActive: 1, type: "voiceRu", typeLang: "ru")
 
     XCTAssertEqual(Anime365PlaybackAdapter.preferredTranslation(among: [raw, voiceRu, subRu, subEn])?.id, 2)
@@ -119,7 +119,7 @@ final class Anime365PlaybackTests: XCTestCase {
   func testMovieWithoutEpisodeResolvesFirstEpisodeEmbed() async throws {
     let client = ScriptedPlaybackClient()
     client.behavior = .translations(
-      [Anime365Backend.Translation(id: 8, isActive: 1, type: "voiceRu", typeLang: "ru")],
+      [Anime365Backend.Translation(id: 8, isActive: 1, type: "voiceRu", typeLang: "ru", episodeId: 88091)],
       embed: Data("""
       {"data": {"stream": [{"height": 1080, "urls": ["https://cdn.test/movie.mp4"]}]}}
       """.utf8))
@@ -138,8 +138,8 @@ final class Anime365PlaybackTests: XCTestCase {
   func testNoTranslationResolvesFirstActiveViaEmbed() async throws {
     let client = ScriptedPlaybackClient()
     client.behavior = .translations(
-      [Anime365Backend.Translation(id: 7, isActive: 0, type: "raw", typeLang: "ja"),
-       Anime365Backend.Translation(id: 8, isActive: 1, type: "voiceRu", typeLang: "ru")],
+      [Anime365Backend.Translation(id: 7, isActive: 0, type: "raw", typeLang: "ja", episodeId: 100),
+       Anime365Backend.Translation(id: 8, isActive: 1, type: "voiceRu", typeLang: "ru", episodeId: 100)],
       embed: Data("""
       {"data": {"video": {"urlList": ["https://cdn.test/v.mp4"]}}}
       """.utf8))

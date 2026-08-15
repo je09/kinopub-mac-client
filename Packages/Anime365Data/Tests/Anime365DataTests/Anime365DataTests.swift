@@ -156,8 +156,8 @@ final class Anime365AdapterTests: XCTestCase {
   func testPlaybackMapsFirstActiveTranslationEmbedURL() async throws {
     let client = ScriptedAnimeClient()
     client.translations = [
-      Anime365Backend.Translation(id: 7, isActive: 0, type: "raw", typeLang: "ja"),
-      Anime365Backend.Translation(id: 8, isActive: 1, type: "voiceRu", typeLang: "ru"),
+      Anime365Backend.Translation(id: 7, isActive: 0, type: "raw", typeLang: "ja", episodeId: 100),
+      Anime365Backend.Translation(id: 8, isActive: 1, type: "voiceRu", typeLang: "ru", episodeId: 100),
     ]
     client.embedData = #"{"data": {"video": {"urlList": ["https://cdn.test/master.mp4"]}}}"#.data(using: .utf8)
     let adapter = Anime365PlaybackAdapter(client: client)
