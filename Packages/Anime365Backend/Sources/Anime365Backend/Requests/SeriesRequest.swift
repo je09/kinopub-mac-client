@@ -61,12 +61,3 @@ public struct SeriesDetailRequest: Endpoint {
   public init(id: Int) { self.id = id }
   public var path: String { "/series/\(id)" }
 }
-
-/// `GET /catalog/{id}` — the series page on the site root (carries the franchise watch order).
-public struct CatalogPageRequest: Endpoint {
-  public let seriesID: Int
-  public init(seriesID: Int) {
-    self.seriesID = seriesID
-  }
-  public var path: String { "/catalog/\(seriesID)" }
-}

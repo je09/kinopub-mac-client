@@ -2,6 +2,19 @@ import Foundation
 import Anime365Backend
 import KinoPubDomain
 
+/// One franchise season (the Shikimori-derived watch order): the anime365 series id + its title.
+public struct Anime365WatchOrderEntry: Equatable, Sendable {
+  public let seriesID: Int
+  public let title: String
+  public let episodeCount: Int?
+
+  public init(seriesID: Int, title: String, episodeCount: Int?) {
+    self.seriesID = seriesID
+    self.title = title
+    self.episodeCount = episodeCount
+  }
+}
+
 /// Anime365 watching feeds built from the site animelist (statuses + watched episode counts) and
 /// the catalog's airing flag. Local-first mirror of the kino.pub watching capability.
 public actor Anime365WatchingRepository: WatchingRepository {
@@ -75,14 +88,84 @@ public actor Anime365WatchingRepository: WatchingRepository {
 
   public func movies() async throws -> [WatchingEntry] { [] }
 
-  /// The franchise watch-order hierarchy from the series page (sibling seasons in order).
+  /// The franchise seasons via public APIs only (no HTML): the anime365 `myAnimeListId` maps to
+  /// Shikimori (same ids), whose `/related` exposes the prequel/sequel chain; each MAL id maps
+  /// back to an anime365 series. The result is ordered from the first season to the latest.
   public func watchOrder(seriesID: Int) async throws -> [Anime365WatchOrderEntry] {
-    let page = try await siteClient.performRawRequest(with: CatalogPageRequest(seriesID: seriesID))
-    let html = String(decoding: page, as: UTF8.self)
-    let isLogin = html.contains("users/login") || html.contains("Вход - Anime")
-    let marker = html.contains("Порядок просмотра")
-    NSLog("watchOrder catalog/\(seriesID): bytes=\(page.count) loginShell=\(isLogin) hasMarker=\(marker)")
-    return Anime365WatchOrderParser.parse(from: html)
+    guard let malID = try await self.myAnimeListID(seriesID: seriesID) else { return [] }
+    let chain = try await Self.franchiseChain(malID: malID)
+    var entries: [Anime365WatchOrderEntry] = []
+    for id in chain {
+      guard let series = try? await self.series(malID: id) else { continue }
+      entries.append(Anime365WatchOrderEntry(
+        seriesID: series.id,
+        title: Anime365Mapper.title(of: series) ?? "",
+        episodeCount: series.numberOfEpisodes))
+    }
+    return entries
+  }
+
+  private func myAnimeListID(seriesID: Int) async throws -> Int? {
+    let series = try await client.performRequest(
+      with: SeriesDetailRequest(id: seriesID),
+      decodingType: Envelope<Series>.self).data
+    return series.myAnimeListId
+  }
+
+  private func series(malID: Int) async throws -> Series? {
+    let response = try await client.performRequest(
+      with: SeriesListRequest(myAnimeListId: malID),
+      decodingType: ListEnvelope<Series>.self).data
+    return response.first
+  }
+
+  /// Prequel/sequel chain via Shikimori's public API (the shikimori id equals the MAL id).
+  static func franchiseChain(malID: Int) async throws -> [Int] {
+    let session = URLSession.shared
+    func related(_ id: Int) async throws -> [(relation: String, id: Int)] {
+      guard let url = URL(string: "https://shikimori.io/api/animes/\(id)/related") else { return [] }
+      var request = URLRequest(url: url)
+      request.setValue("application/json", forHTTPHeaderField: "Accept")
+      request.setValue("pTV (macOS)", forHTTPHeaderField: "User-Agent")
+      let (data, response) = try await session.data(for: request)
+      guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
+      let payload = try JSONDecoder().decode([RelatedItem].self, from: data)
+      return payload.compactMap { item -> (String, Int)? in
+        guard let anime = item.anime, let relation = item.relation else { return nil }
+        return (relation, anime.id)
+      }
+    }
+    // Walk prequels from the current back to the first season.
+    var chain: [Int] = []
+    var seen = Set<Int>()
+    var cursor = malID
+    while let cursorID = Optional(cursor), !seen.contains(cursorID), cursorID > 0 {
+      seen.insert(cursorID)
+      chain.append(cursorID)
+      let rels = try await related(cursorID)
+      guard let next = rels.first(where: { $0.relation == "Prequel" })?.id else { break }
+      cursor = next
+    }
+    chain.reverse()
+    // Continue through the sequels after the current.
+    cursor = malID
+    var sequels: [Int] = []
+    while true {
+      let rels = try await related(cursor)
+      guard let next = rels.first(where: { $0.relation == "Sequel" })?.id,
+            !seen.contains(next)
+      else { break }
+      seen.insert(next)
+      sequels.append(next)
+      cursor = next
+    }
+    return chain + sequels
+  }
+
+  private struct RelatedItem: Decodable {
+    struct Anime: Decodable { let id: Int }
+    let relation: String?
+    let anime: Anime?
   }
 
   /// The watching screen buckets series by kino.pub content types; anime series belong to the
