@@ -55,6 +55,14 @@ public nonisolated enum Anime365Mapper {
     let trailerEpisodeID = trailerEpisode
       .flatMap { EpisodeID(provider: .anime365, integerValue: $0.id) }
     let kind = Self.kind(from: series.type)
+    // Episode durations come from the translations list; the metadata carries the average and
+    // the total so the info block shows "≈ 24 min" for both series and movies.
+    let episodeDurations = episodes.compactMap { durationsByEpisode[$0.id] }
+    let totalDuration: TimeInterval? =
+      episodeDurations.isEmpty ? nil : episodeDurations.reduce(0, +)
+    let averageDuration: TimeInterval? = episodeDurations.isEmpty
+      ? nil
+      : episodeDurations.reduce(0, +) / Double(episodeDurations.count)
     return MediaDetails(
       contentID: contentID,
       kind: kind,
@@ -69,6 +77,8 @@ public nonisolated enum Anime365Mapper {
         year: series.year,
         plot: series.descriptions?.first?.value?.trimmingCharacters(in: .whitespacesAndNewlines),
         genres: series.genres?.compactMap { $0.title } ?? [],
+        durationSeconds: totalDuration,
+        averageDurationSeconds: averageDuration,
         // The live API signals completion via `isAiring` (0 = finished); when unknown, an aired
         // episode count at/over the declared total also implies completion.
         finished: Self.isFinished(series: series, episodeCount: episodes.count),

@@ -320,6 +320,23 @@ final class Anime365FranchiseMergerTests: XCTestCase {
   }
 }
 
+// MARK: - Metadata durations from the translations
+
+extension Anime365MapperTests {
+  func testDetailsFillsAverageAndTotalDurations() {
+    let series = Series(id: 1, myAnimeListId: 5114, titles: ["ru": "Нана"])
+    let episodes = [
+      Episode(id: 10, episodeInt: 1, episodeType: "tv"),
+      Episode(id: 11, episodeInt: 2, episodeType: "tv"),
+      Episode(id: 12, episodeInt: 3, episodeType: "tv"),
+    ]
+    let durations: [Int: TimeInterval] = [10: 1200, 11: 1800, 12: 1800]
+    let details = Anime365Mapper.details(from: series, episodes: episodes, durationsByEpisode: durations)
+    XCTAssertEqual(details?.metadata.averageDurationSeconds ?? -1, 1600, accuracy: 0.01)
+    XCTAssertEqual(details?.metadata.durationSeconds ?? -1, 4800, accuracy: 0.01)
+  }
+}
+
 // MARK: - Franchise adapter: provider gate + neutral mapping
 
 final class Anime365FranchiseAdapterTests: XCTestCase {
