@@ -33,6 +33,12 @@ private final class ScriptedPlaybackClient: HTTPClient, @unchecked Sendable {
       if requestData.path == "/episodes" {
         return Envelope(data: episodes) as! T
       }
+      if requestData.path.hasPrefix("/episodes/") {
+        let episode = Episode(
+          id: 100,
+          translations: translations)
+        return Envelope(data: episode) as! T
+      }
       return try JSONDecoder().decode(T.self, from: embed)
     case .empty:
       throw APIError.notFound
@@ -132,7 +138,7 @@ final class Anime365PlaybackTests: XCTestCase {
       translation: nil)
 
     XCTAssertEqual(source.url.absoluteString, "https://cdn.test/movie.mp4")
-    XCTAssertEqual(client.paths, ["/episodes", "/translations", "/translations/embed/8"])
+    XCTAssertEqual(client.paths, ["/episodes", "/episodes/88091", "/translations/embed/8"])
   }
 
   func testNoTranslationResolvesFirstActiveViaEmbed() async throws {
@@ -148,7 +154,7 @@ final class Anime365PlaybackTests: XCTestCase {
     let source = try await adapter.playbackSource(for: contentID, episode: episodeID, translation: nil)
 
     XCTAssertEqual(source.url.absoluteString, "https://cdn.test/v.mp4")
-    XCTAssertEqual(client.paths, ["/translations", "/translations/embed/8"])
+    XCTAssertEqual(client.paths, ["/episodes/100", "/translations/embed/8"])
   }
 
   func testNoTranslationsMapsToUnavailable() async {

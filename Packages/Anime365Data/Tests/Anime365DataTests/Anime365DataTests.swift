@@ -103,6 +103,8 @@ final class ScriptedAnimeClient: HTTPClient, @unchecked Sendable {
       return Envelope(data: video ?? Video(id: 100)) as! T
     case "/translations":
       return Envelope(data: translations) as! T
+    case let path where path.hasPrefix("/episodes/"):
+      return Envelope(data: Episode(id: 100, translations: translations)) as! T
     case let path where path.hasPrefix("/translations/embed/"):
       return try JSONDecoder().decode(Envelope<GenericData>.self, from: embedData ?? Data())
         as! T

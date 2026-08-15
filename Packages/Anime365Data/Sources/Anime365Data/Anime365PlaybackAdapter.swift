@@ -83,12 +83,14 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
       // Label the audio option from the chosen translation when its metadata is at hand (the
       // picker path resolves the list before calling).
     } else if let seriesID = contentID.integerValue {
-      let translations = try await client.performRequest(
-        with: TranslationsListRequest(seriesId: seriesID),
-        decodingType: ListEnvelope<Translation>.self).data
-      // The list covers the whole series: only the requested episode's renditions may be picked,
-      // otherwise the "first active subtitled" choice can belong to a different episode.
-      let active = translations.filter { $0.isActive == 1 && $0.episodeId == episodeID }
+      // The series-wide `/translations` list omits some episodes (verified live: episode 1 of a
+      // new show has 25 renditions that never appear in the list). The `/episodes/{id}` detail
+      // carries the complete translation set, so the default picks only from this episode's.
+      let episode = try await client.performRequest(
+        with: EpisodeDetailRequest(id: episodeID),
+        decodingType: Envelope<Episode>.self).data
+      let translations = episode.translations ?? []
+      let active = translations.filter { $0.isActive == 1 }
       // Default translation: a subtitled rendition first (the user's complaint is missing subs),
       // then any active one. A translation picker is a player-level concern.
       guard let chosen = Self.preferredTranslation(among: active) else {

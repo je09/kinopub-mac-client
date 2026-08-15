@@ -11,6 +11,8 @@ public struct Episode: Codable, Identifiable, Hashable, Sendable {
   public let firstUploadedDateTime: String?
   public let isActive: Int?
   public let isFirstUploaded: Int?
+  /// Translations included by the `/episodes/{id}` detail (the series list omits some episodes).
+  public let translations: [Translation]?
 
   private enum CodingKeys: String, CodingKey {
     case id
@@ -22,6 +24,7 @@ public struct Episode: Codable, Identifiable, Hashable, Sendable {
     case firstUploadedDateTime = "firstUploadedDateTime"
     case isActive = "isActive"
     case isFirstUploaded = "isFirstUploaded"
+    case translations
   }
 
   public init(from decoder: any Decoder) throws {
@@ -36,6 +39,7 @@ public struct Episode: Codable, Identifiable, Hashable, Sendable {
     firstUploadedDateTime = try container.decodeIfPresent(String.self, forKey: .firstUploadedDateTime)
     isActive = try container.decodeIfPresent(Int.self, forKey: .isActive)
     isFirstUploaded = try container.decodeIfPresent(Int.self, forKey: .isFirstUploaded)
+    translations = try container.decodeIfPresent([Translation].self, forKey: .translations)
   }
 
   public init(
@@ -47,7 +51,8 @@ public struct Episode: Codable, Identifiable, Hashable, Sendable {
     episodeType: String? = nil,
     firstUploadedDateTime: String? = nil,
     isActive: Int? = nil,
-    isFirstUploaded: Int? = nil
+    isFirstUploaded: Int? = nil,
+    translations: [Translation]? = nil
   ) {
     self.id = id
     self.seriesId = seriesId
@@ -58,5 +63,6 @@ public struct Episode: Codable, Identifiable, Hashable, Sendable {
     self.firstUploadedDateTime = firstUploadedDateTime
     self.isActive = isActive
     self.isFirstUploaded = isFirstUploaded
+    self.translations = translations
   }
 }
