@@ -263,3 +263,59 @@ final class LiveShapeDecodingTests: XCTestCase {
     XCTAssertEqual(details.metadata.year, 2006)
   }
 }
+
+// MARK: - Franchise season merge (the anime365 DB restarts part numbering)
+
+final class Anime365FranchiseMergerTests: XCTestCase {
+  func testSeasonMergeCombinesPartsContinuously() {
+    // S1 part 1 (1..11) + part 2 (1..12) -> 1..23, no duplicates
+    let part1 = makeSeriesDetails(id: 1, episodes: (1...11).map { makeEpisode(id: 100 + $0, number: $0) })
+    let part2 = makeSeriesDetails(id: 2, episodes: (1...12).map { makeEpisode(id: 200 + $0, number: $0) })
+    let merged = Anime365FranchiseMerger.merge(seriesDetails: [part1, part2])
+    XCTAssertEqual(merged.map(\.number), Array(1...23))
+    XCTAssertEqual(merged.map(\.id.integerValue), Array(101...111) + Array(201...212))
+  }
+
+  func testSeasonMergeSingleSeriesKeepsNumbers() {
+    let s3 = makeSeriesDetails(id: 3, episodes: (1...7).map { makeEpisode(id: 300 + $0, number: $0) })
+    let merged = Anime365FranchiseMerger.merge(seriesDetails: [s3])
+    XCTAssertEqual(merged.map(\.number), Array(1...7))
+  }
+
+  func testSeasonMergeOffsetsMatchIMDbBlockSizes() {
+    // S2 part 1 (1..12) + part 2 (1..12) -> 1..24 (the IMDb S2 block is 24..47)
+    let p1 = makeSeriesDetails(id: 4, episodes: (1...12).map { makeEpisode(id: 400 + $0, number: $0) })
+    let p2 = makeSeriesDetails(id: 5, episodes: (1...12).map { makeEpisode(id: 500 + $0, number: $0) })
+    let merged = Anime365FranchiseMerger.merge(seriesDetails: [p1, p2])
+    XCTAssertEqual(merged.count, 24)
+    XCTAssertEqual(Set(merged.map(\.number)).count, 24, "numbers must be unique")
+    XCTAssertEqual(merged.last?.number, 24)
+  }
+
+  // MARK: helpers
+
+  fileprivate func makeEpisode(id: Int, number: Int) -> MediaEpisode {
+    MediaEpisode(
+      id: EpisodeID(provider: .anime365, integerValue: id)!,
+      number: number,
+      title: "Episode \(number)",
+      durationSeconds: 1440)
+  }
+
+  fileprivate func makeSeriesDetails(id: Int, episodes: [MediaEpisode]) -> MediaDetails {
+    MediaDetails(
+      contentID: ContentID(provider: .anime365, integerValue: id)!,
+      kind: .serial,
+      localizedTitle: "Title \(id)",
+      originalTitle: "Title \(id)",
+      artwork: MediaArtwork(small: nil, medium: nil, large: nil, wide: nil),
+      metadata: MediaMetadata(year: 2021, genres: [], countries: []),
+      trailerURL: nil,
+      trailerEpisodeID: nil,
+      seasons: [MediaSeason(id: id, number: 1, title: "", episodes: episodes)],
+      videos: [],
+      isInWatchlist: false,
+      isSubscribed: false,
+      bookmarkFolderIDs: [])
+  }
+}

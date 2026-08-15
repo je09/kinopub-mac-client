@@ -165,6 +165,14 @@ class MediaItemModel: ObservableObject {
 
   // MARK: - Episodes shelf (domain render data)
 
+  /// The IMDb position offset of a franchise season: the franchise-wide IMDb entry numbers the
+  /// seasons continuously (S1 1..23, S2 24..47, S3 48..61), so a season's episode #N maps to
+  /// position `offset + N`. The offsets are the cumulative episode counts of the earlier seasons.
+  func seasonIMDbOffset(season: Int) -> Int {
+    guard let index = franchiseSeasons.firstIndex(where: { $0.seasonNumber == season }) else { return 0 }
+    return franchiseSeasons[..<index].compactMap(\.episodeCount).reduce(0, +)
+  }
+
   /// The season number of the current (opened) series, used as the default franchise selection.
   var currentFranchiseSeason: Int? {
     franchiseSeasons.first(where: { $0.seriesIDs.contains(contentID.integerValue ?? -1) })?.seasonNumber
@@ -208,11 +216,10 @@ class MediaItemModel: ObservableObject {
     }
     return season.episodes.map { episode in
       let watched = isEpisodeWatched(episode, season: season.number)
-      // IMDb episode names/thumbnails only apply to the current series (its numbers map 1:1 to
-      // its IMDb positions); merged franchise seasons would collide numbers across parts.
-      let imdb = franchiseSeasons.count > 1 && season.number != currentFranchiseSeason
-        ? nil
-        : episodeMetadata[episode.number]
+      // The franchise-wide IMDb entry numbers the merged season continuously, so the episode's
+      // merged number maps to position `seasonOffset + number`; standalone titles use position 1..N.
+      let imdbPosition = (franchiseSeasons.count > 1 ? seasonIMDbOffset(season: season.number) : 0) + episode.number
+      let imdb = episodeMetadata[imdbPosition]
       let imdbTitle = imdb?.title?.isEmpty == false ? imdb?.title : nil
       let resolvedDuration = imdb?.durationSeconds ?? episode.durationSeconds
       return MediaEpisodeDisplay(
@@ -533,9 +540,7 @@ class MediaItemModel: ObservableObject {
     guard let entry = franchiseSeasons.first(where: { $0.seasonNumber == season }) else { return nil }
     let seriesDetails = entry.seriesIDs.compactMap { franchiseDetails[$0] }
     guard let base = seriesDetails.first else { return nil }
-    let episodes = seriesDetails
-      .flatMap { $0.seasons.flatMap(\.episodes) }
-      .sorted { ($0.number, $0.title) < ($1.number, $1.title) }
+    let episodes = Anime365FranchiseMerger.merge(seriesDetails: seriesDetails)
     let baseSeason = base.seasons.first
     let mergedSeason = MediaSeason(
       id: baseSeason?.id ?? 1,

@@ -100,19 +100,17 @@ public actor Anime365WatchingRepository: WatchingRepository {
     // the romaji/ru title gives the season; entries without a marker are season 1. Keep the
     // fullest series of each distinct season (the special before the real season has 1 episode),
     // ordered by the season number so the franchise shows Сезон 1..N.
-    // Group every chain entry into its season; the season keeps ALL its series ids (the base
-    // entry first, then the parts/specials) so the app can merge their episodes into one season.
+    // Group every chain entry into its season. Specials carry a distinct type (`tv_special`/
+    // `special`/`ona`/`ova`) and are dropped: only `tv` series are season episodes. The remaining
+    // chain order puts the base entry before its "Part 2" continuation, so the season's series
+    // are already ordered for a continuous episode merge.
     var bySeason: [Int: (ids: [Int], totalEpisodes: Int)] = [:]
     for id in chain {
       guard let series = try? await self.series(malID: id) else { continue }
+      guard series.type == "tv" else { continue }
       let season = Self.seasonNumber(of: series)
       var bucket = bySeason[season] ?? (ids: [], totalEpisodes: 0)
-      // The base (part/special-free) series comes first; the rest follow in chain order.
-      if Self.isPartOrSpecial(series) {
-        bucket.ids.append(series.id)
-      } else {
-        bucket.ids.insert(series.id, at: 0)
-      }
+      bucket.ids.append(series.id)
       bucket.totalEpisodes += series.numberOfEpisodes ?? 0
       bySeason[season] = bucket
     }
@@ -123,14 +121,6 @@ public actor Anime365WatchingRepository: WatchingRepository {
         seriesIDs: bucket.ids,
         episodeCount: bucket.totalEpisodes > 0 ? bucket.totalEpisodes : nil)
     }
-  }
-
-  /// "Part 2" / "Special" continuations are not the season's base entry. Specials carry a
-  /// distinct type (`tv_special`/`special`); parts keep `tv` but name "Part N" in the title.
-  static func isPartOrSpecial(_ series: Series) -> Bool {
-    if let type = series.type, type != "tv" { return true }
-    let title = ((series.titles?["en"] ?? "") + " " + (series.titles?["romaji"] ?? "")).lowercased()
-    return title.contains("part ") || title.contains("part-") || title.contains(" special")
   }
 
   /// Season number from the romaji roman numeral / RU "N сезон" / "Season N"; no marker = 1.
