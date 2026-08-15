@@ -153,6 +153,7 @@ struct AppDependencies {
         await libraryState.resetForLogout()
         defaults.removeObject(forKey: accountKeyDefaultsKey)
       })
+    let providerAccounts = ProviderAccounts(authState: authState, sessions: providerSessionStore)
     let networkMonitor = NetworkMonitor(isOnline: true, startMonitoring: true)
     let settingsPersistence = UserDefaultsAppearanceSettingsPersistence(defaults: defaults)
     let appearanceSettings = AppearanceSettings(persistence: settingsPersistence)
@@ -198,6 +199,7 @@ struct AppDependencies {
       providerPreferenceStore: providerPreferenceStore,
       anime365Provider: anime365Provider,
       providerSessionStore: providerSessionStore,
+      providerAccounts: providerAccounts,
       homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
       fileReveal: .live,
@@ -296,6 +298,7 @@ struct AppDependencies {
       authService: authService,
       accessTokenService: accessTokenService,
       deviceService: deviceService)
+    let providerAccounts = ProviderAccounts(authState: authState, sessions: providerSessionStore)
     let networkMonitor = NetworkMonitor(isOnline: true, startMonitoring: false)
     let settingsPersistence = InMemoryAppearanceSettingsPersistence()
     let appearanceSettings = AppearanceSettings(persistence: settingsPersistence)
@@ -334,6 +337,7 @@ struct AppDependencies {
       providerPreferenceStore: providerPreferenceStore,
       anime365Provider: anime365Provider,
       providerSessionStore: providerSessionStore,
+      providerAccounts: providerAccounts,
       homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
       fileReveal: .disabled,
@@ -417,6 +421,7 @@ struct AppDependencies {
     providerPreferenceStore: ProviderPreferenceStore,
     anime365Provider: Anime365Provider,
     providerSessionStore: ProviderSessionStore,
+    providerAccounts: ProviderAccounts,
     homeBrowseSettings: HomeBrowseSettings,
     fileMetadata: any FileMetadataReading,
     fileReveal: FileRevealAction,
@@ -436,6 +441,7 @@ struct AppDependencies {
       providerPreferenceStore: providerPreferenceStore,
       anime365Provider: anime365Provider,
       providerSessionStore: providerSessionStore,
+      providerAccounts: providerAccounts,
       auth: AuthFeatureFactory(
         authService: authService,
         authState: authState,

@@ -74,7 +74,7 @@ final class Anime365MapperTests: XCTestCase {
 }
 
 /// Scripted client returning canned envelopes per path.
-private final class ScriptedAnimeClient: HTTPClient, @unchecked Sendable {
+final class ScriptedAnimeClient: HTTPClient, @unchecked Sendable {
   private(set) var paths: [String] = []
   var seriesList: [Series] = []
   var seriesDetail: Series?

@@ -11,7 +11,6 @@ struct SettingsView: View {
   @EnvironmentObject private var windowSettings: WindowSettings
   @EnvironmentObject private var appearance: AppearanceSettings
   @EnvironmentObject private var homeSettings: HomeBrowseSettings
-  @EnvironmentObject private var authState: AuthState
   @Environment(\.featureFactories) private var injectedFeatures
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @StateObject private var model: PreferencesSettingsModel
@@ -39,9 +38,7 @@ struct SettingsView: View {
 
       ProviderSettingsView(
         preferences: features.providerPreferenceStore,
-        accounts: ProviderAccounts(
-          authState: authState,
-          sessions: features.providerSessionStore))
+        accounts: features.providerAccounts)
         .tabItem { Label("Sources".localized, systemImage: "globe") }
 
       storageSettings
