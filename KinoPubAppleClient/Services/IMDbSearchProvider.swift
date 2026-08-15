@@ -39,7 +39,18 @@ actor IMDbSearchProvider: IMDbSearchProviding {
       let normalized = Self.normalize(term)
       guard !normalized.isEmpty else { continue }
       if let cached = cache[normalized] { return cached }
-      let id = await resolve(term: normalized, year: year)
+      var id = await resolve(term: normalized, year: year)
+      if id == nil {
+        id = await resolveViaGraphQL(term: term, year: year)
+      }
+      if id == nil {
+        // Long romaji spellings can miss the IMDb title ("Azumanga Daiou ..." vs "Azumanga Daioh");
+        // the first word is the most stable token.
+        let firstWord = term.split(separator: " ").first.map(String.init) ?? term
+        if firstWord != term {
+          id = await resolveViaGraphQL(term: firstWord, year: year)
+        }
+      }
       cache[normalized] = id
       if id != nil { return id }
     }
@@ -68,6 +79,100 @@ actor IMDbSearchProvider: IMDbSearchProviding {
       }
     }
     return Self.normalizedID(candidates.first(where: { $0.kind == "TV series" })?.id)
+  }
+
+  /// Fallback: IMDb's advanced title search (indexes titles the suggestion endpoint misses).
+  private func resolveViaGraphQL(term: String, year: Int?) async -> String? {
+    guard let endpoint = URL(string: "https://api.graphql.imdb.com/") else { return nil }
+    var request = URLRequest(url: endpoint)
+    request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.setValue("imdb-web-next-localized", forHTTPHeaderField: "x-imdb-client-name")
+    request.httpBody = try? JSONEncoder().encode(GraphQLBody(
+      query: Self.graphQLQuery,
+      variables: ["c": ["titleTextConstraint": ["searchTerm": term]]]))
+    guard let (data, response) = try? await session.data(for: request),
+          let http = response as? HTTPURLResponse, http.statusCode == 200,
+          let payload = try? JSONDecoder().decode(GraphQLResponse.self, from: data)
+    else { return nil }
+    let candidates = payload.candidates
+    if let year {
+      if let best = candidates.first(where: { $0.isSeries == true && Self.year($0.year, near: year) }) {
+        return best.id
+      }
+      if let best = candidates.first(where: { Self.year($0.year, near: year) }) {
+        return best.id
+      }
+    }
+    return candidates.first(where: { $0.isSeries == true })?.id
+  }
+
+  private nonisolated static let graphQLQuery = """
+  query Search($c: AdvancedTitleSearchConstraints!) {
+    advancedTitleSearch(first: 6, constraints: $c) {
+      edges {
+        node {
+          title {
+            id
+            titleText { text }
+            releaseYear { year }
+            titleType { isSeries }
+          }
+        }
+      }
+    }
+  }
+  """
+
+  private struct GraphQLBody: Encodable {
+    let query: String
+    let variables: [String: [String: [String: String]]]
+  }
+
+  private struct GraphQLResponse: Decodable {
+    struct Data: Decodable {
+      struct Search: Decodable {
+        struct Edge: Decodable {
+          struct Node: Decodable {
+            struct Title: Decodable {
+              struct TitleText: Decodable { let text: String? }
+              struct ReleaseYear: Decodable { let year: Int? }
+              struct TitleType: Decodable { let isSeries: Bool? }
+              let id: String?
+              let titleText: TitleText?
+              let releaseYear: ReleaseYear?
+              let titleType: TitleType?
+            }
+            let title: Title
+          }
+          let node: Node
+        }
+        let edges: [Edge]?
+      }
+      let advancedTitleSearch: Search?
+    }
+    let data: Data?
+
+    struct Candidate {
+      let id: String?
+      let year: Int?
+      let isSeries: Bool?
+    }
+
+    var candidates: [Candidate] {
+      (data?.advancedTitleSearch?.edges ?? []).compactMap { edge in
+        let title = edge.node.title
+        return Candidate(
+          id: GraphQLResponse.normalizeID(title.id),
+          year: title.releaseYear?.year,
+          isSeries: title.titleType?.isSeries)
+      }
+    }
+
+    static func normalizeID(_ id: String?) -> String? {
+      guard let id else { return nil }
+      return id.hasPrefix("tt") ? String(id.dropFirst(2)) : id
+    }
   }
 
   private nonisolated static func isUsable(_ item: ResultItem) -> Bool {
