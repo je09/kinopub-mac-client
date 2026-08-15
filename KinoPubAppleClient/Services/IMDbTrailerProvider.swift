@@ -31,6 +31,13 @@ actor IMDbTrailerProvider: TrailerProviding {
           }
         }
       }
+      videoStrip(first: 6) {
+        edges {
+          node {
+            playbackURLs { url }
+          }
+        }
+      }
     }
   }
   """
@@ -61,6 +68,11 @@ actor IMDbTrailerProvider: TrailerProviding {
     return url
   }
 
+  private struct VideoNode: Decodable {
+    struct PlaybackURL: Decodable { let url: String? }
+    let playbackURLs: [PlaybackURL]?
+  }
+
   private struct RequestBody: Encodable {
     let operationName: String
     let query: String
@@ -70,30 +82,25 @@ actor IMDbTrailerProvider: TrailerProviding {
   private struct ResponseBody: Decodable {
     struct Data: Decodable {
       struct Title: Decodable {
-        struct VideoEdge: Decodable {
-          struct Node: Decodable {
-            struct PlaybackURL: Decodable { let url: String? }
-            let playbackURLs: [PlaybackURL]?
-          }
-          let node: Node
+        struct Videos: Decodable {
+          let edges: [Edge]?
+          struct Edge: Decodable { let node: VideoNode }
         }
         let primaryVideos: Videos?
-        struct Videos: Decodable {
-          let edges: [VideoEdge]?
-        }
+        let videoStrip: Videos?
       }
       let title: Title?
     }
     let data: Data?
 
     var trailerURL: URL? {
-      guard let urls = data?.title?.primaryVideos?.edges?.flatMap({ $0.node.playbackURLs ?? [] }) else {
-        return nil
-      }
+      // Hero video first; less popular titles only populate the "Trailers & More" strip.
+      let primary = data?.title?.primaryVideos?.edges?.flatMap { $0.node.playbackURLs ?? [] } ?? []
+      let strip = data?.title?.videoStrip?.edges?.flatMap { $0.node.playbackURLs ?? [] } ?? []
+      let urls = (primary + strip).compactMap { $0.url }
       // Prefer an mp4 rendition; fall back to any first URL.
-      let candidates = urls.compactMap { $0.url }
-      let mp4 = candidates.first { $0.contains(".mp4") }
-      return (mp4 ?? candidates.first).flatMap(URL.init(string:))
+      let mp4 = urls.first { $0.contains(".mp4") }
+      return (mp4 ?? urls.first).flatMap(URL.init(string:))
     }
   }
 }

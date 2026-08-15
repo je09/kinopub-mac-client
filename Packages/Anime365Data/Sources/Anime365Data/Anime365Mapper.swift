@@ -43,7 +43,7 @@ public nonisolated enum Anime365Mapper {
       contentID: contentID,
       kind: kind,
       localizedTitle: title,
-      originalTitle: series.titles?["original"] ?? title,
+      originalTitle: Self.romajiTitle(of: series) ?? title,
       artwork: MediaArtwork(
         small: Self.url(series.posterUrlSmall),
         medium: Self.url(series.posterUrl),
@@ -115,6 +115,17 @@ public nonisolated enum Anime365Mapper {
   }
 
   /// Prefers the Russian title, then the original, then any other language, then the type title.
+  /// The romaji/English title — the key used for external lookups (IMDb search, AniList). The live
+  /// API stores it under `titles["romaji"]` (older entries may use "original"/"en").
+  static func romajiTitle(of series: Series) -> String? {
+    let candidate =
+      series.titles?["romaji"]
+      ?? series.titles?["original"]
+      ?? series.titles?["en"]
+    let trimmed = (candidate ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? nil : trimmed
+  }
+
   private static func title(of series: Series) -> String? {
     let candidate =
       series.titles?["ru"]

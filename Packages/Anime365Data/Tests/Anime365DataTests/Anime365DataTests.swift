@@ -225,6 +225,16 @@ final class LiveShapeDecodingTests: XCTestCase {
     XCTAssertEqual(series.genres?.map { $0.title }, ["Экшен", "Комедия"])
   }
 
+  func testLiveShapeUsesRomajiKeyForOriginalTitle() throws {
+    let series = Series(
+      id: 165,
+      year: 1998,
+      titles: ["ru": "Идеальная грусть", "romaji": "Perfect Blue"])
+    let details = try XCTUnwrap(Anime365Mapper.details(from: series, episodes: []))
+    XCTAssertEqual(details.localizedTitle, "Идеальная грусть")
+    XCTAssertEqual(details.originalTitle, "Perfect Blue")
+  }
+
   func testLiveShapeMapsRealGenresAndPlot() throws {
     let envelope = try JSONDecoder().decode(ListEnvelope<Series>.self, from: liveJSON)
     let details = try XCTUnwrap(Anime365Mapper.details(from: envelope.data[0], episodes: []))

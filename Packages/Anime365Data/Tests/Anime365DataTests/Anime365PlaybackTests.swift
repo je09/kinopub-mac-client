@@ -8,11 +8,12 @@ import KinoPubDomain
 private final class ScriptedPlaybackClient: HTTPClient, @unchecked Sendable {
   enum Behavior {
     case embed(Data)
-    case video(Video)
+    case translations([Anime365Backend.Translation], embed: Data)
+    case empty
     case forbidden
   }
 
-  var behavior: Behavior = .video(Video(id: 100))
+  var behavior: Behavior = .empty
   private(set) var paths: [String] = []
 
   func performRawRequest(with requestData: Endpoint) async throws -> Data {
@@ -24,8 +25,13 @@ private final class ScriptedPlaybackClient: HTTPClient, @unchecked Sendable {
     switch behavior {
     case .embed(let data):
       return try JSONDecoder().decode(T.self, from: data)
-    case .video(let video):
-      return Envelope(data: video) as! T
+    case .translations(let translations, let embed):
+      if requestData.path == "/translations" {
+        return Envelope(data: translations) as! T
+      }
+      return try JSONDecoder().decode(T.self, from: embed)
+    case .empty:
+      throw APIError.notFound
     case .forbidden:
       throw APIError.forbidden
     }
@@ -65,15 +71,35 @@ final class Anime365PlaybackTests: XCTestCase {
     XCTAssertEqual(source.url.absoluteString, "https://cdn.test/flat.mp4")
   }
 
-  func testVideoFallbackWithoutTranslation() async throws {
+  func testNoTranslationResolvesFirstActiveViaEmbed() async throws {
     let client = ScriptedPlaybackClient()
-    client.behavior = .video(Video(id: 100, urlList: ["https://cdn.test/v.mp4"]))
+    client.behavior = .translations(
+      [Anime365Backend.Translation(id: 7, isActive: 0, type: "raw", typeLang: "ja"),
+       Anime365Backend.Translation(id: 8, isActive: 1, type: "voiceRu", typeLang: "ru")],
+      embed: Data("""
+      {"data": {"video": {"urlList": ["https://cdn.test/v.mp4"]}}}
+      """.utf8))
     let adapter = Anime365PlaybackAdapter(client: client)
 
     let source = try await adapter.playbackSource(for: contentID, episode: episodeID, translation: nil)
 
     XCTAssertEqual(source.url.absoluteString, "https://cdn.test/v.mp4")
-    XCTAssertEqual(client.paths, ["/videos/100"])
+    XCTAssertEqual(client.paths, ["/translations", "/translations/embed/8"])
+  }
+
+  func testNoTranslationsMapsToUnavailable() async {
+    let client = ScriptedPlaybackClient()
+    client.behavior = .translations([], embed: Data())
+    let adapter = Anime365PlaybackAdapter(client: client)
+
+    do {
+      _ = try await adapter.playbackSource(for: contentID, episode: episodeID, translation: nil)
+      XCTFail("expected error")
+    } catch MediaError.unavailable {
+      // expected
+    } catch {
+      XCTFail("unexpected \(error)")
+    }
   }
 
   func testForbiddenMapsToSubscriptionRequired() async {
