@@ -226,7 +226,9 @@ struct AppDependencies {
           client: anime365Provider.client,
           siteClient: anime365Provider.siteClient,
           animelist: anime365Provider.animelist)),
-      homeFeedRepository: HomeFeedRepositoryAdapter(client: apiClient),
+      homeFeedRepository: MergedHomeFeedRepository(
+        kino: HomeFeedRepositoryAdapter(client: apiClient),
+        anime365: anime365Provider.catalog),
       searchRepository: aggregatingSearchRepository,
       kinoSearchAdapter: kinoSearchAdapter,
       catalogRepository: CatalogRepositoryAdapter(client: apiClient),

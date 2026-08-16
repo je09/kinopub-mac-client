@@ -151,6 +151,7 @@ B2B333041ED71DB71F793150 /* MediaDownloadBadge.swift in Sources */ = {isa = PBXB
 		DEADBEEF0000000000000001 /* LocalFirstHistoryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000002 /* LocalFirstHistoryRepository.swift */; };
 		DEADBEEF0000000000000003 /* BookmarkPageCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000004 /* BookmarkPageCache.swift */; };
 		DEADBEEF0000000000000005 /* JSONFileCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000006 /* JSONFileCache.swift */; };
+		DEADBEEF0000000000000007 /* MergedHomeFeedRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000008 /* MergedHomeFeedRepository.swift */; };
 		C0DECAFE0000000000000001 /* MediaDetailCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DECAFE0000000000000002 /* MediaDetailCache.swift */; };
 		CC2115212A7AA6F8001996BD /* String+Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC2115202A7AA6F8001996BD /* String+Localization.swift */; };
 		CC439CF52A83CC1400E00B36 /* UserService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC439CF42A83CC1400E00B36 /* UserService.swift */; };
@@ -348,6 +349,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 		DEADBEEF0000000000000002 /* LocalFirstHistoryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalFirstHistoryRepository.swift; path = "KinoPubAppleClient/Services/LocalFirstHistoryRepository.swift"; sourceTree = SOURCE_ROOT; };
 		DEADBEEF0000000000000004 /* BookmarkPageCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BookmarkPageCache.swift; path = "KinoPubAppleClient/Services/BookmarkPageCache.swift"; sourceTree = SOURCE_ROOT; };
 		DEADBEEF0000000000000006 /* JSONFileCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = JSONFileCache.swift; path = "KinoPubAppleClient/Services/JSONFileCache.swift"; sourceTree = SOURCE_ROOT; };
+		DEADBEEF0000000000000008 /* MergedHomeFeedRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MergedHomeFeedRepository.swift; path = "KinoPubAppleClient/Services/MergedHomeFeedRepository.swift"; sourceTree = SOURCE_ROOT; };
 		CC2115202A7AA6F8001996BD /* String+Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "String+Localization.swift"; sourceTree = "<group>"; };
 		CC439CF42A83CC1400E00B36 /* UserService.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = UserService.swift; sourceTree = "<group>"; };
 		CC6025492AFE7191003D8391 /* DownloadMeta.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadMeta.swift; sourceTree = "<group>"; };
@@ -563,6 +565,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				DEADBEEF0000000000000002 /* LocalFirstHistoryRepository.swift */,
 				DEADBEEF0000000000000004 /* BookmarkPageCache.swift */,
 				DEADBEEF0000000000000006 /* JSONFileCache.swift */,
+				DEADBEEF0000000000000008 /* MergedHomeFeedRepository.swift */,
 				C0DECAFE0000000000000002 /* MediaDetailCache.swift */,
 				0140DF7FB5B8BE7013C4F614 /* Anime365Config.swift */,
 				15C033232177EB3AABA3AD4F /* IMDbTrailerProvider.swift */,
@@ -1305,6 +1308,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				DEADBEEF0000000000000001 /* LocalFirstHistoryRepository.swift in Sources */,
 				DEADBEEF0000000000000003 /* BookmarkPageCache.swift in Sources */,
 				DEADBEEF0000000000000005 /* JSONFileCache.swift in Sources */,
+				DEADBEEF0000000000000007 /* MergedHomeFeedRepository.swift in Sources */,
 				CC71E6F82A6C0626004AFB3F /* ProfileView.swift in Sources */,
 				CC88E1E72A6586E600E9387F /* RootView.swift in Sources */,
 				CCF3882F2A718EAA00242581 /* BundleConfiguration.swift in Sources */,
