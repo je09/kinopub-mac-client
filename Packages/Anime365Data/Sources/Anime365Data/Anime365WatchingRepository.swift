@@ -110,14 +110,14 @@ public actor Anime365WatchingRepository: WatchingRepository {
     // the romaji/ru title gives the season; entries without a marker are season 1. Keep the
     // fullest series of each distinct season (the special before the real season has 1 episode),
     // ordered by the season number so the franchise shows Сезон 1..N.
-    // Group every chain entry into its season. Specials carry a distinct type (`tv_special`/
-    // `special`/`ona`/`ova`) and are dropped: only `tv` series are season episodes. The remaining
-    // chain order puts the base entry before its "Part 2" continuation, so the season's series
-    // are already ordered for a continuous episode merge.
+    // Group every chain entry into its season. Only specials (`tv_special`/`special`) are
+    // dropped — OVA/ONA/movie entries are legit seasons (e.g. Bubblegum Crisis is an OVA
+    // franchise). The remaining chain order puts the base entry before its "Part 2" continuation,
+    // so the season's series are already ordered for a continuous episode merge.
     var bySeason: [Int: (ids: [Int], totalEpisodes: Int)] = [:]
     for id in chain {
       guard let series = try? await self.series(malID: id) else { continue }
-      guard series.type == "tv" else { continue }
+      if series.type == "tv_special" || series.type == "special" { continue }
       let season = Self.seasonNumber(of: series)
       var bucket = bySeason[season] ?? (ids: [], totalEpisodes: 0)
       bucket.ids.append(series.id)

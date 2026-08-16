@@ -13,24 +13,26 @@ import KinoPubDomain
 
 struct AggregatingSearchRepository: SearchRepository {
   private let providers: [any SearchRepository]
-  /// Snapshot at composition; the Sources settings reorder applies on next launch.
-  private let ranking: ProviderRanking
+  /// Live ranking source: re-read on every search so the Sources settings priority applies
+  /// immediately, not only after a relaunch.
+  private let currentRanking: @MainActor () -> ProviderRanking
   /// Resolves the true base entry of a franchise group for the collapse; nil keeps the
   /// first-seen fallback (no network is added for providers without a franchise).
   private let franchise: (any FranchiseProviding)?
 
   init(
     providers: [any SearchRepository],
-    ranking: ProviderRanking,
+    currentRanking: @escaping @MainActor () -> ProviderRanking,
     franchise: (any FranchiseProviding)? = nil
   ) {
     self.providers = providers
-    self.ranking = ranking
+    self.currentRanking = currentRanking
     self.franchise = franchise
   }
 
   func search(query: String, field: SearchField, page: Int?) async throws -> Page<MediaSummary> {
     let pages = await Self.fanOut(providers) { try await $0.search(query: query, field: field, page: page) }
+    let ranking = await currentRanking()
     let items = await TitleMerger.merge(
       pages.flatMap(\.items), ranking: ranking, franchise: franchise)
     return Page(

@@ -119,6 +119,7 @@ struct ProviderSettingsView: View {
     } message: {
       Text("Sign in on smotret-anime.com to link your account.".localized)
     }
+    .task { await accounts.loadSessions() }
   }
 
   private func connect(_ provider: ProviderID) {

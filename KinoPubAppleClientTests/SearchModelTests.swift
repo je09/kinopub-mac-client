@@ -349,9 +349,10 @@ final class AggregatingSearchRepositoryTests: XCTestCase {
     kino.items = [kino.summary(1, title: "Naruto", year: 2002)]
     let anime = ScriptedSearch(providerID: .anime365)
     anime.items = [anime.summary(2, title: "Naruto", year: 2002)]
+    let ranking = ProviderRanking(order: [.kinoPub, .anime365])
     let aggregator = AggregatingSearchRepository(
       providers: [kino, anime],
-      ranking: ProviderRanking(order: [.kinoPub, .anime365]))
+      currentRanking: { ranking })
 
     let page = try await aggregator.search(query: "naruto", field: .title, page: 1)
 
@@ -364,9 +365,10 @@ final class AggregatingSearchRepositoryTests: XCTestCase {
     kino.items = [kino.summary(1, title: "A", year: 2000)]
     let anime = ScriptedSearch(providerID: .anime365)
     anime.fails = true
+    let ranking = ProviderRanking(order: [.kinoPub, .anime365])
     let aggregator = AggregatingSearchRepository(
       providers: [kino, anime],
-      ranking: ProviderRanking(order: [.kinoPub, .anime365]))
+      currentRanking: { ranking })
 
     let page = try await aggregator.search(query: "a", field: .title, page: 1)
 
@@ -378,9 +380,10 @@ final class AggregatingSearchRepositoryTests: XCTestCase {
     kino.items = [kino.summary(1, title: "Related", year: 2000)]
     let anime = ScriptedSearch(providerID: .anime365)
     anime.items = [anime.summary(2, title: "Anime Dump", year: 2020)]
+    let ranking = ProviderRanking(order: [.kinoPub, .anime365])
     let aggregator = AggregatingSearchRepository(
       providers: [kino, anime],
-      ranking: ProviderRanking(order: [.kinoPub, .anime365]))
+      currentRanking: { ranking })
 
     let page = try await aggregator.filter(CatalogQuery(kind: .movie), page: 1)
 

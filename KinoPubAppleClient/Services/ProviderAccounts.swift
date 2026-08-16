@@ -32,6 +32,12 @@ final class ProviderAccounts: ObservableObject {
     }
   }
 
+  /// Re-reads each provider's stored session (offline-safe); the settings screen calls this
+  /// on appear so the Connected/expired states reflect the actual keychain state.
+  func loadSessions() async {
+    await sessions.load()
+  }
+
   /// Whether a provider can be connected from this screen (the primary provider uses its own
   /// first-run/auth flow).
   func canConnect(_ providerID: ProviderID) -> Bool {

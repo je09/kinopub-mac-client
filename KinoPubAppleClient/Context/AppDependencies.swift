@@ -103,7 +103,7 @@ struct AppDependencies {
         kinoSearchAdapter,
         Anime365SearchRepository(catalog: anime365Provider.catalog),
       ],
-      ranking: providerPreferenceStore.ranking,
+      currentRanking: { [providerPreferenceStore] in providerPreferenceStore.ranking },
       franchise: Anime365FranchiseAdapter(
         watching: Anime365WatchingRepository(
           client: anime365Provider.client,
