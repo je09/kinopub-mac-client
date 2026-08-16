@@ -15,6 +15,10 @@ final class ProviderAccounts: ObservableObject {
   private let authState: AuthState
   private let sessions: ProviderSessionStore
   private let anime365Credentials: Anime365CredentialsBox?
+  /// Mirror of the per-provider statuses the settings screen observes. The view observes this
+  /// object, so the mirror must be published explicitly — the internal session store's own
+  /// changes would not re-render the screen otherwise.
+  @Published private(set) var sessionStatuses: [ProviderID: ProviderSessionStatus] = [:]
 
   init(authState: AuthState, sessions: ProviderSessionStore, anime365Credentials: Anime365CredentialsBox? = nil) {
     self.authState = authState
@@ -28,14 +32,19 @@ final class ProviderAccounts: ObservableObject {
     case .kinoPub:
       return authState.userState == .authorized ? .authorized : .unauthorized
     default:
-      return sessions.session(for: providerID).status
+      return sessionStatuses[providerID] ?? sessions.session(for: providerID).status
     }
+  }
+
+  private func refreshStatuses() {
+    sessionStatuses = sessions.sessions.mapValues(\.status)
   }
 
   /// Re-reads each provider's stored session (offline-safe); the settings screen calls this
   /// on appear so the Connected/expired states reflect the actual keychain state.
   func loadSessions() async {
     await sessions.load()
+    refreshStatuses()
   }
 
   /// Whether a provider can be connected from this screen (the primary provider uses its own
@@ -46,6 +55,7 @@ final class ProviderAccounts: ObservableObject {
 
   func connect(_ providerID: ProviderID) async throws {
     try await sessions.connect(providerID)
+    refreshStatuses()
   }
 
   /// Connects the Anime365 account using site credentials (transient — cleared after use). Only
@@ -57,6 +67,7 @@ final class ProviderAccounts: ObservableObject {
 
   func disconnect(_ providerID: ProviderID) async {
     await sessions.disconnect(providerID)
+    refreshStatuses()
   }
 }
 

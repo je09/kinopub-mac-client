@@ -43,7 +43,7 @@ public nonisolated enum Anime365Mapper {
     // The site tracks the watched state as a per-series count ("N / total"): the first N episodes
     // of the series (sorted by number) are watched. Per-series counts stay correct through the
     // franchise part merge (each part keeps its own count).
-    let tvEpisodes = episodes.filter { $0.episodeType == nil || $0.episodeType == "tv" }
+    let tvEpisodes = episodes.filter { Self.isEpisodeType($0.episodeType) }
     let ordered = tvEpisodes
       .compactMap { episode(from: $0, posterURL: poster, duration: durationsByEpisode[$0.id]) }
       .sorted { ($0.number, Self.leadingNumber($0.title)) < ($1.number, Self.leadingNumber($1.title)) }
@@ -117,6 +117,14 @@ public nonisolated enum Anime365Mapper {
       isSubscribed: (series.isActive ?? 0) > 0 ? true : nil)
   }
 
+  /// Whether an episode entry is a real episode. OVA/ONA/movie/special series carry matching
+  /// episode types ("ova", "movie", …); only the OP/ED/trailer extras ("opening", "ending",
+  /// "other", "preview") are not episodes. Missing types count as episodes (legacy rows).
+  public static func isEpisodeType(_ type: String?) -> Bool {
+    guard let type else { return true }
+    return type != "opening" && type != "ending" && type != "other" && type != "preview"
+  }
+
   // MARK: - Episode → MediaEpisode
 
   public static func episode(
@@ -126,9 +134,7 @@ public nonisolated enum Anime365Mapper {
     watched: Bool = false
   ) -> MediaEpisode? {
     guard let episodeID = EpisodeID(provider: .anime365, integerValue: episode.id) else { return nil }
-    // The series carries the main episodes ("tv") plus OP/ED/preview extras ("opening", "ending",
-    // "other", "preview") whose numbers collide with the real ones; only "tv" entries are episodes.
-    if let type = episode.episodeType, type != "tv" { return nil }
+    guard Self.isEpisodeType(episode.episodeType) else { return nil }
     // The live API leaves episodeTitle empty and puts the label in episodeFull ("1 серия").
     let title = (episode.episodeTitle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     let label = (episode.episodeFull ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
