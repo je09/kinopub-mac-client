@@ -23,10 +23,12 @@ final class RequestConstructionTests: XCTestCase {
     XCTAssertEqual(url.query, "episodeType=ova&seriesId=9")
   }
 
-  func testAccessTokenRequiresApp() throws {
-    // The token exchange is a GET with the app id plus the site credentials.
-    let url = try Self.buildURL(for: LoginRequest(app: "kino_pub", email: "a", password: "b"))
-    XCTAssertEqual(url.query, "app=kino_pub&email=a&password=b")
+  func testAnime365LoginExchangeCarriesAppAndSiteCredentials() throws {
+    // The Anime365 /api/login exchanges the registered app id + the site account credentials
+    // (e-mail/password from the Settings connect flow) for a permanent access token. This is the
+    // Anime365 account login, not kino.pub's authorization.
+    let url = try Self.buildURL(for: LoginRequest(app: "anime365_app", email: "user@example.com", password: "s3cret"))
+    XCTAssertEqual(url.query, "app=anime365_app&email=user@example.com&password=s3cret")
   }
 
   func testAfterIdCursorIncluded() throws {
