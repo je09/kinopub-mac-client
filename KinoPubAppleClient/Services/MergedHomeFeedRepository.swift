@@ -44,11 +44,16 @@ nonisolated struct MergedHomeFeedRepository: HomeFeedRepository {
     return HomeFeed(
       shelves: feed.shelves.map { shelf in
         let extras = shelf.category == .movie ? movies : serials
-        // Six titles per provider: the 8+ premium first, then fill to six with the next best —
-        // the shelf stays full (fresh releases rarely clear 8.0) while the worthwhile lead.
-        let kinoItems = Self.shelfItems(shelf.items, limit: 6)
-        let animeItems = Self.shelfItems(extras, limit: 6)
-        let items = Self.shelfItems(kinoItems + animeItems, limit: 12)
+        let items: [MediaSummary]
+        if extras.isEmpty {
+          // One provider: twelve titles.
+          items = Self.shelfItems(shelf.items, limit: 12)
+        } else {
+          // Two providers: six each (the 8+ premium first, then fill).
+          items = Self.shelfItems(
+            Self.shelfItems(shelf.items, limit: 6) + Self.shelfItems(extras, limit: 6),
+            limit: 12)
+        }
         return HomeShelf(
           id: shelf.id,
           title: shelf.title,
