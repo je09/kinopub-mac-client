@@ -216,9 +216,9 @@ B2B333041ED71DB71F793150 /* MediaDownloadBadge.swift in Sources */ = {isa = PBXB
 
 /* Begin PBXFileReference section */
 		F70000000000000000000011 /* BackdropVideoPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackdropVideoPlayer.swift; sourceTree = "<group>"; };
-		E60000000000000000000011 /* PlaybackSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackSession.swift; sourceTree = "<group>"; };
-		E60000000000000000000012 /* WatchProgressSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchProgressSync.swift; sourceTree = "<group>"; };
-		E60000000000000000000013 /* PlaybackSourceRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackSourceRepository.swift; sourceTree = "<group>"; };
+		E60000000000000000000011 /* PlaybackSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlaybackSession.swift; path = "KinoPubAppleClient/Services/PlaybackSession.swift"; sourceTree = SOURCE_ROOT; };
+		E60000000000000000000012 /* WatchProgressSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WatchProgressSync.swift; path = "KinoPubAppleClient/Services/WatchProgressSync.swift"; sourceTree = SOURCE_ROOT; };
+		E60000000000000000000013 /* PlaybackSourceRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlaybackSourceRepository.swift; path = "KinoPubAppleClient/Services/PlaybackSourceRepository.swift"; sourceTree = SOURCE_ROOT; };
 		E60000000000000000000014 /* MediaPreferenceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPreferenceStore.swift; sourceTree = "<group>"; };
 		E60000000000000000000015 /* AVPlayerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVPlayerController.swift; sourceTree = "<group>"; };
 		E60000000000000000000016 /* ThreeDVideoComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreeDVideoComposition.swift; sourceTree = "<group>"; };
@@ -551,6 +551,9 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				031EF5C4ACC590F783F1DDBB /* SessionTokenStore.swift */,
 				3FAB87EC5789AF566DF8AEC1 /* ProviderAccounts.swift */,
 				B789B2255C7B89CFF2A455AC /* AggregatingSearchRepository.swift */,
+				E60000000000000000000011 /* PlaybackSession.swift */,
+				E60000000000000000000012 /* WatchProgressSync.swift */,
+				E60000000000000000000013 /* PlaybackSourceRepository.swift */,
 				C0DECAFE0000000000000002 /* MediaDetailCache.swift */,
 				0140DF7FB5B8BE7013C4F614 /* Anime365Config.swift */,
 				15C033232177EB3AABA3AD4F /* IMDbTrailerProvider.swift */,
@@ -974,9 +977,6 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 			isa = PBXGroup;
 			children = (
 				F70000000000000000000011 /* BackdropVideoPlayer.swift */,
-				E60000000000000000000011 /* PlaybackSession.swift */,
-				E60000000000000000000012 /* WatchProgressSync.swift */,
-				E60000000000000000000013 /* PlaybackSourceRepository.swift */,
 				E60000000000000000000014 /* MediaPreferenceStore.swift */,
 				E60000000000000000000015 /* AVPlayerController.swift */,
 				E60000000000000000000016 /* ThreeDVideoComposition.swift */,

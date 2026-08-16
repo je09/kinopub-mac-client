@@ -137,15 +137,13 @@ actor PlaybackSourceRepository {
       return .local(localURL)
     }
 
-    if descriptor.isThreeDimensional,
-       let url = progressiveURL(in: descriptor.files)
-    {
+    // Progressive (http) rendition: 3D always, and as a fallback when no HLS track is usable.
+    if let url = progressiveURL(in: descriptor.files), (descriptor.isThreeDimensional || !hasUsableHLS(in: descriptor.files)) {
       return .remote(RemotePlaybackSource(url: url, recovery: .http, subtitleURL: nil, audioLanguage: nil))
     }
 
-    if let value = descriptor.files.first?.hls4URL,
-       let url = URL(string: value),
-       !value.isEmpty
+    if let value = usableHLSURL(in: descriptor.files),
+       let url = URL(string: value)
     {
       return .remote(RemotePlaybackSource(url: url, recovery: .hls4, subtitleURL: nil, audioLanguage: nil))
     }
@@ -245,6 +243,17 @@ actor PlaybackSourceRepository {
     guard let match else { return nil }
     let url = downloadedFilesDatabase.localFileURL(for: match)
     return fileMetadata.fileExists(at: url) ? url : nil
+  }
+
+  nonisolated private func usableHLSURL(in files: [PlaybackFile]) -> String? {
+    files.first { file in
+      guard let value = file.hls4URL, !value.isEmpty, URL(string: value) != nil else { return false }
+      return true
+    }?.hls4URL
+  }
+
+  nonisolated private func hasUsableHLS(in files: [PlaybackFile]) -> Bool {
+    usableHLSURL(in: files) != nil
   }
 
   nonisolated private func progressiveURL(in files: [PlaybackFile]) -> URL? {
