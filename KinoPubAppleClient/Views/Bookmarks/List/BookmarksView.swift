@@ -85,7 +85,8 @@ struct BookmarksView: View {
                     imageURL: item.posters.medium,
                     title: item.localizedTitle,
                     imdbRating: item.imdbRating,
-                    kinopoiskRating: item.kinopoiskRating
+                    kinopoiskRating: item.kinopoiskRating,
+                    malRating: item.malRating
                   )
                   .overlay(alignment: .topTrailing) { MediaCardStatusBadge(summary: item) }
                 }

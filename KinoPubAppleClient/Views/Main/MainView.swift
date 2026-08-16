@@ -257,7 +257,7 @@ struct PersonSearchView: View {
               PosterCard.placeholder(width: nil)
             } else {
               NavigationLink(value: Route.content(item.id)) {
-                PosterCard(imageURL: item.posters.medium, title: item.localizedTitle, width: nil)
+                PosterCard(imageURL: item.posters.medium, title: item.localizedTitle, imdbRating: item.imdbRating, kinopoiskRating: item.kinopoiskRating, malRating: item.malRating, width: nil)
               }
               .buttonStyle(.plain)
             }

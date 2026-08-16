@@ -117,6 +117,7 @@ struct CollectionDetailView: View {
                 title: item.localizedTitle,
                 imdbRating: item.imdbRating,
                 kinopoiskRating: item.kinopoiskRating,
+                malRating: item.malRating,
                 width: nil
               )
               .overlay(alignment: .topTrailing) { MediaCardStatusBadge(summary: item) }
