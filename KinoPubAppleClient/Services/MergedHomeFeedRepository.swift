@@ -44,11 +44,11 @@ nonisolated struct MergedHomeFeedRepository: HomeFeedRepository {
     return HomeFeed(
       shelves: feed.shelves.map { shelf in
         let extras = shelf.category == .movie ? movies : serials
-        // Six worthwhile titles per provider, combined and sorted by the best rating — the home
-        // shelf stays current (this year), interesting (8+) and balanced across providers.
-        let kinoItems = Array(Self.worthwhile(shelf.items).prefix(6))
-        let animeItems = Array(Self.worthwhile(extras).prefix(6))
-        let items = Self.worthwhile(kinoItems + animeItems)
+        // Six titles per provider: the 8+ premium first, then fill to six with the next best —
+        // the shelf stays full (fresh releases rarely clear 8.0) while the worthwhile lead.
+        let kinoItems = Self.shelfItems(shelf.items, limit: 6)
+        let animeItems = Self.shelfItems(extras, limit: 6)
+        let items = Self.shelfItems(kinoItems + animeItems, limit: 12)
         return HomeShelf(
           id: shelf.id,
           title: shelf.title,
@@ -59,11 +59,13 @@ nonisolated struct MergedHomeFeedRepository: HomeFeedRepository {
       hero: feed.hero)
   }
 
-  /// "Worthwhile" = the best public score clears the floor; ordered best-first.
-  static func worthwhile(_ items: [MediaSummary]) -> [MediaSummary] {
-    items
-      .filter { Self.bestRating(of: $0) >= ratingFloor }
-      .sorted { Self.bestRating(of: $0) > Self.bestRating(of: $1) }
+  /// Shelf items: the premium (best rating >= 8) lead, then the rest fill up to `limit` —
+  /// rating-sorted, so the shelf is always full and the worthwhile titles are first.
+  static func shelfItems(_ items: [MediaSummary], limit: Int) -> [MediaSummary] {
+    let sorted = items.sorted { Self.bestRating(of: $0) > Self.bestRating(of: $1) }
+    let premium = sorted.filter { Self.bestRating(of: $0) >= ratingFloor }
+    let rest = sorted.filter { Self.bestRating(of: $0) < ratingFloor }
+    return Array((premium + rest).prefix(limit))
   }
 
   private static func bestRating(of item: MediaSummary) -> Double {
