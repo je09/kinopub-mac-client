@@ -24,8 +24,9 @@ final class RequestConstructionTests: XCTestCase {
   }
 
   func testAccessTokenRequiresApp() throws {
+    // The token exchange is a GET with the app id plus the site credentials.
     let url = try Self.buildURL(for: LoginRequest(app: "kino_pub", email: "a", password: "b"))
-    XCTAssertEqual(url.query, "app=kino_pub")
+    XCTAssertEqual(url.query, "app=kino_pub&email=a&password=b")
   }
 
   func testAfterIdCursorIncluded() throws {
