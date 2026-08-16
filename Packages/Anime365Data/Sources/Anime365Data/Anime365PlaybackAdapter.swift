@@ -20,6 +20,11 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
     episode: EpisodeID?,
     translation: TranslationID?
   ) async throws -> PlaybackSource {
+    // Provider gate: this resolver must never run for another provider's content — the anime365
+    // series ids overlap the kino.pub id space, so a kino.pub id would resolve a wrong series.
+    guard contentID.provider == .anime365 else {
+      throw MediaError.unavailable(contentID)
+    }
     do {
       // Movies are whole-item playables with no episode id: resolve their single episode.
       let episodeID = try await Self.resolveEpisodeID(
@@ -114,6 +119,7 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
     for contentID: ContentID,
     episode: EpisodeID?
   ) async throws -> [ProviderTranslationOption] {
+    guard contentID.provider == .anime365 else { return [] }
     let translations: [Translation]
     if let episodeID = episode?.integerValue {
       // The picker must only offer the CURRENT episode's renditions: the series-wide list omits

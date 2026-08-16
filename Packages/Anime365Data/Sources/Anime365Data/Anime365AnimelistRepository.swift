@@ -19,23 +19,11 @@ public struct Anime365AnimelistRepository: Sendable {
     return Self.parseRows(from: String(decoding: page, as: UTF8.self))
   }
 
-  /// Reads the user's animelist statuses from the site page (series id → status).
-  public func fetchStatuses() async throws -> [Int: Anime365AnimelistStatus] {
-    let page = try await siteClient.performRawRequest(with: AnimelistPageRequest())
-    return Self.parseStatuses(from: String(decoding: page, as: UTF8.self))
-  }
-
   /// Per-series animelist row: the status plus the watched/total episode counts ("N / total").
   public struct AnimelistRow: Equatable, Sendable {
     public let status: Anime365AnimelistStatus
     public let watchedEpisodes: Int?
     public let totalEpisodes: Int?
-  }
-
-  /// Parses the animelist page: each `m-animelist-card` carries the status code
-  /// (`data-status="0..4"`) and contains the series rows (`data-id` + an "N / total" cell).
-  static func parseStatuses(from html: String) -> [Int: Anime365AnimelistStatus] {
-    parseRows(from: html).mapValues(\.status)
   }
 
   /// Parses the animelist rows with their status and episode counts.

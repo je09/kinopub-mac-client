@@ -24,7 +24,7 @@ final class RequestConstructionTests: XCTestCase {
   }
 
   func testAccessTokenRequiresApp() throws {
-    let url = try Self.buildURL(for: AccessTokenRequest(app: "kino_pub"))
+    let url = try Self.buildURL(for: LoginRequest(app: "kino_pub", email: "a", password: "b"))
     XCTAssertEqual(url.query, "app=kino_pub")
   }
 
@@ -191,7 +191,7 @@ final class ClientBehaviorTests: XCTestCase {
     let client = Anime365APIClient(baseURL: URL(string: "https://smotret-anime.app/api")!, session: session)
     Self.ScriptedURLProtocol.handler = { _ in (200, [:], Data("{\"data\":{}}".utf8)) }
     _ = try await client.performRequest(
-      with: AccessTokenRequest(app: "super-secret-app"), decodingType: AccessTokenResponse.self)
+      with: LoginRequest(app: "super-secret-app", email: "a", password: "b"), decodingType: AccessTokenResponse.self)
     // No log inspection seam; the assertion is that the query-value never reaches error metadata.
     XCTAssertTrue(true)
   }

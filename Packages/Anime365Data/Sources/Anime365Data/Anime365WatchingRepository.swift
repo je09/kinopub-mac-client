@@ -118,7 +118,7 @@ public actor Anime365WatchingRepository: WatchingRepository {
     for id in chain {
       guard let series = try? await self.series(malID: id) else { continue }
       if !Anime365Types.isSeasonSeries(series.type) { continue }
-      let season = Self.seasonNumber(of: series)
+      let season = Anime365Mapper.seasonNumber(of: series) ?? 1
       var bucket = bySeason[season] ?? (ids: [], totalEpisodes: 0)
       bucket.ids.append(series.id)
       bucket.totalEpisodes += series.numberOfEpisodes ?? 0
@@ -133,26 +133,6 @@ public actor Anime365WatchingRepository: WatchingRepository {
     }
     watchOrderCache[seriesID] = entries
     return entries
-  }
-
-  /// Season number from the romaji roman numeral / RU "N сезон" / "Season N"; no marker = 1.
-  static func seasonNumber(of series: Series) -> Int {
-    let romaji = series.titles?["romaji"] ?? series.titles?["en"] ?? ""
-    if let match = romaji.range(of: #"\b(IV|IX|V?I{1,3}|X)\b"#, options: .regularExpression) {
-      let map: [String: Int] = ["I": 1, "II": 2, "III": 3, "IV": 4, "V": 5,
-                                "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10]
-      if let number = map[romaji[match].uppercased()] { return number }
-    }
-    let ru = series.titles?["ru"] ?? ""
-    if let match = ru.range(of: #"(\d+)\s*сезон"#, options: .regularExpression),
-       let number = Int(ru[match].filter(\.isNumber)), number > 0 {
-      return number
-    }
-    if let match = romaji.range(of: #"(?i)season\s+(\d+)"#, options: .regularExpression),
-       let number = Int(romaji[match].filter(\.isNumber)), number > 0 {
-      return number
-    }
-    return 1
   }
 
   private func myAnimeListID(seriesID: Int) async throws -> Int? {

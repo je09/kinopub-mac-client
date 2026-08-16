@@ -58,7 +58,6 @@ nonisolated struct Anime365Provider {
   let client: Anime365APIClient
   let siteClient: Anime365APIClient
   let catalog: Anime365CatalogAdapter
-  let episodes: Anime365EpisodeAdapter
   let playback: Anime365PlaybackAdapter
   let favorites: Anime365FavoritesRepository
   /// Animelist status sync (site form, uses the session cookie from /api/login).
@@ -94,7 +93,6 @@ nonisolated struct Anime365Provider {
     self.catalog = Anime365CatalogAdapter(
       client: client,
       watchedCounts: { [watching] in (try? await watching.watchedCounts()) ?? [:] })
-    self.episodes = Anime365EpisodeAdapter(client: client)
     self.playback = Anime365PlaybackAdapter(client: client)
     self.favorites = Anime365FavoritesRepository(client: client)
     let credentialsBox = Anime365CredentialsBox()

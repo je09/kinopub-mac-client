@@ -150,7 +150,8 @@ actor PlaybackSourceRepository {
       return .remote(RemotePlaybackSource(url: url, recovery: .hls4, subtitleURL: nil, audioLanguage: nil))
     }
 
-    // No inline files (Anime365): ask the provider playback resolver for a concrete URL.
+    // No inline files: the provider's own playback resolver mints the URL (providers without
+    // inline files resolve at play time; the adapter gates the provider itself).
     if let playbackRepository, let contentID = descriptor.contentID {
       let source = try await playbackRepository.playbackSource(
         for: contentID,
