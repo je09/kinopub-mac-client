@@ -28,8 +28,6 @@ struct SectionsSettingsView: View {
         Button("Restore Sidebar Defaults".localized) { visibility.reset() }
       }
     }
-    .scrollContentBackground(.hidden)
-    .background(Color.KinoPub.background)
     .navigationTitle("Sections".localized)
   }
   
@@ -41,7 +39,6 @@ struct SectionsSettingsView: View {
       )
     ) {
       Label(item.title.localized, systemImage: item.systemImage)
-        .foregroundStyle(Color.KinoPub.text)
     }
   }
 }

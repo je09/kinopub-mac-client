@@ -17,8 +17,7 @@ struct DeviceSettingsView: View {
   }
   
   var body: some View {
-    ZStack {
-      Color.KinoPub.background.edgesIgnoringSafeArea(.all)
+    Group {
       if model.isLoading {
         ProgressView()
       } else {
@@ -84,8 +83,6 @@ struct DeviceSettingsView: View {
       }
     }
     .formStyle(.grouped)
-    .scrollContentBackground(.hidden)
-    .background(Color.KinoPub.background)
   }
 }
 
