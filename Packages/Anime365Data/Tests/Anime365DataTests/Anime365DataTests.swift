@@ -342,7 +342,9 @@ extension Anime365MapperTests {
 extension Anime365MapperTests {
   func testDetailsMarksFirstNEpisodeWatchedFromCount() {
     let series = Series(id: 1, myAnimeListId: 5114, titles: ["ru": "Нана"])
-    let episodes = (1...4).map { Episode(id: 100 + $0, episodeInt: Double($0), episodeType: "tv") }
+    let episodes = (1...4).map {
+      Episode(id: 100 + $0, episodeFull: "\($0) серия", episodeInt: Double($0), episodeType: "tv")
+    }
     let details = Anime365Mapper.details(from: series, episodes: episodes, watchedCount: 2)
     let result = details?.seasons.first?.episodes ?? []
     XCTAssertEqual(result.map(\.watched), [true, true, false, false])
@@ -350,9 +352,12 @@ extension Anime365MapperTests {
 
   func testDetailsWithNilCountMarksNothingWatched() {
     let series = Series(id: 1, myAnimeListId: 5114, titles: ["ru": "Нана"])
-    let episodes = (1...3).map { Episode(id: 200 + $0, episodeInt: Double($0), episodeType: "tv") }
+    let episodes = (1...3).map {
+      Episode(id: 200 + $0, episodeFull: "\($0) серия", episodeInt: Double($0), episodeType: "tv")
+    }
     let details = Anime365Mapper.details(from: series, episodes: episodes)
-    XCTAssertTrue((details?.seasons.first?.episodes ?? []).allSatisfy { !$0.watched })
+    let result = details?.seasons.first?.episodes ?? []
+    XCTAssertTrue(result.allSatisfy { !$0.watched })
   }
 }
 

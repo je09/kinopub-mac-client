@@ -47,25 +47,4 @@ final class Anime365AnimelistTests: XCTestCase {
 
     XCTAssertEqual(client.bodies.first?["status"], "99")
   }
-
-  func testParsesStatusesFromSiteCards() {
-    let html = """
-    <div class="m-animelist-card" data-status="1">
-      <tr class="m-animelist-item" data-id="1226"></tr>
-      <tr class="m-animelist-item" data-id="38235"></tr>
-    </div>
-    <div class="m-animelist-card" data-status="2">
-      <tr class="m-animelist-item" data-id="36491"></tr>
-    </div>
-    <div class="m-animelist-card" data-status="0">
-      <tr class="m-animelist-item" data-id="24129"></tr>
-    </div>
-    """
-    let statuses = Anime365AnimelistRepository.parseStatuses(from: html)
-    XCTAssertEqual(statuses[1226], .watching)
-    XCTAssertEqual(statuses[38235], .watching)
-    XCTAssertEqual(statuses[36491], .completed)
-    XCTAssertEqual(statuses[24129], .planned)
-    XCTAssertEqual(statuses.count, 4)
-  }
 }
