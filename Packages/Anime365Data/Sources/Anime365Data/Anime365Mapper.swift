@@ -73,7 +73,7 @@ public nonisolated enum Anime365Mapper {
     // Preview entries ("Трейлер", episodeType "preview") are the provider's trailer: kept out of
     // the episode shelf but exposed as the trailer source (resolved through the episode pipeline).
     let trailerEpisode = episodes
-      .filter { $0.episodeType == "preview" }
+      .filter { $0.episodeType == Anime365Types.preview }
       .first
     let trailerEpisodeID = trailerEpisode
       .flatMap { EpisodeID(provider: .anime365, integerValue: $0.id) }
@@ -117,12 +117,9 @@ public nonisolated enum Anime365Mapper {
       isSubscribed: (series.isActive ?? 0) > 0 ? true : nil)
   }
 
-  /// Whether an episode entry is a real episode. OVA/ONA/movie/special series carry matching
-  /// episode types ("ova", "movie", …); only the OP/ED/trailer extras ("opening", "ending",
-  /// "other", "preview") are not episodes. Missing types count as episodes (legacy rows).
+  /// Whether an episode entry is a real episode (see `Anime365Types`).
   public static func isEpisodeType(_ type: String?) -> Bool {
-    guard let type else { return true }
-    return type != "opening" && type != "ending" && type != "other" && type != "preview"
+    Anime365Types.isEpisodeType(type)
   }
 
   // MARK: - Episode → MediaEpisode
@@ -171,14 +168,9 @@ public nonisolated enum Anime365Mapper {
 
   // MARK: - Helpers
 
-  /// Anime movies have `type: "movie"`; series are "tv"/"ona"/"ova"/"special". Everything else
-  /// (an unknown type) is treated as a series to avoid hiding a title's episodes.
+  /// Anime movies have `type: "movie"`; everything else is a series (see `Anime365Types`).
   static func kind(from type: String?) -> MediaKind {
-    switch type {
-    case "movie": return .movie
-    case "tv", "ona", "ova", "special", "anime": return .anime
-    default: return .anime
-    }
+    Anime365Types.mediaKind(from: type)
   }
 
   /// Prefers the Russian title, then the original, then any other language, then the type title.

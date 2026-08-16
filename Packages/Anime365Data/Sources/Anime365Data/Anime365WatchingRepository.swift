@@ -117,7 +117,7 @@ public actor Anime365WatchingRepository: WatchingRepository {
     var bySeason: [Int: (ids: [Int], totalEpisodes: Int)] = [:]
     for id in chain {
       guard let series = try? await self.series(malID: id) else { continue }
-      if series.type == "tv_special" || series.type == "special" { continue }
+      if !Anime365Types.isSeasonSeries(series.type) { continue }
       let season = Self.seasonNumber(of: series)
       var bucket = bySeason[season] ?? (ids: [], totalEpisodes: 0)
       bucket.ids.append(series.id)
