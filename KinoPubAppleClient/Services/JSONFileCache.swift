@@ -1,0 +1,43 @@
+//
+//  JSONFileCache.swift
+//  KinoPubAppleClient
+//
+//  Minimal persisted cache: one JSON file per key. Screens read it at construction (instant open,
+//  no skeleton flicker) and the network refresh overwrites it in the background. The media detail
+//  page and the bookmark folder shelves both ride this single implementation.
+//
+
+import Foundation
+
+final class JSONFileCache<Value: Codable>: @unchecked Sendable {
+  private let directory: URL
+
+  init(directory: URL) {
+    self.directory = directory
+    try? FileManager.default.createDirectory(
+      at: directory, withIntermediateDirectories: true)
+  }
+
+  static func defaultDirectory(name: String) -> URL {
+    let base = FileManager.default.urls(
+      for: .applicationSupportDirectory, in: .userDomainMask).first
+      ?? FileManager.default.temporaryDirectory
+    return base.appendingPathComponent(name, isDirectory: true)
+  }
+
+  func load(forKey key: String) -> Value? {
+    guard let data = try? Data(contentsOf: fileURL(forKey: key)) else { return nil }
+    return try? JSONDecoder().decode(Value.self, from: data)
+  }
+
+  func save(_ value: Value, forKey key: String) {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+    guard let data = try? encoder.encode(value) else { return }
+    try? data.write(to: fileURL(forKey: key), options: .atomic)
+  }
+
+  private func fileURL(forKey key: String) -> URL {
+    directory.appendingPathComponent("\(key).json")
+  }
+}

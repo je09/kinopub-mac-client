@@ -98,6 +98,22 @@ struct AppDependencies {
     let actionsService = UserActionsServiceImpl(apiClient: apiClient)
     let contentService = VideoContentServiceImpl(apiClient: apiClient)
     let kinoSearchAdapter = SearchRepositoryAdapter(client: apiClient)
+    // Provider-dispatched summary resolution for local-first screens (bookmarks + history): a
+    // kino.pub id resolves through its transport item, anything else (anime365) through the
+    // provider catalog.
+    let resolveSummaryForLocalFirst: @Sendable (ContentID) async -> MediaSummary? = {
+      [kinoSearchAdapter, catalog = anime365Provider.catalog] contentID in
+      switch contentID.provider {
+      case .kinoPub:
+        guard let id = contentID.integerValue,
+              let item = try? await contentService.fetchDetails(for: "\(id)").item
+        else { return nil }
+        return MediaSummaryMapper.map(item)
+      default:
+        guard let details = try? await catalog.mediaDetails(contentID: contentID) else { return nil }
+        return MediaSummaryProjection.summary(from: details)
+      }
+    }
     let aggregatingSearchRepository = AggregatingSearchRepository(
       providers: [
         kinoSearchAdapter,
@@ -198,28 +214,12 @@ struct AppDependencies {
       historyRepository: LocalFirstHistoryRepository(
         provider: HistoryRepositoryAdapter(client: apiClient),
         localEntries: { await localProgressStore.allEntries() },
-        resolveSummary: { [kinoSearchAdapter, catalog = anime365Provider.catalog] contentID in
-          switch contentID.provider {
-          case .kinoPub:
-            guard let id = contentID.integerValue,
-                  let item = try? await contentService.fetchDetails(for: "\(id)").item
-            else { return nil }
-            return MediaSummaryMapper.map(item)
-          default:
-            guard let details = try? await catalog.mediaDetails(contentID: contentID) else { return nil }
-            return MediaSummaryProjection.summary(from: details)
-          }
-        },
+        resolveSummary: resolveSummaryForLocalFirst,
         clearLocal: { await localProgressStore.clear($0) }),
       bookmarkItemsRepository: LocalFirstBookmarkItemsRepository(
         provider: BookmarkItemsRepositoryAdapter(client: apiClient),
         localItemIDs: { folderID in await libraryState.localItemIDs(in: folderID) },
-        resolveSummary: { [catalog = anime365Provider.catalog] contentID in
-          guard let details = try? await catalog.mediaDetails(contentID: contentID) else {
-            return nil
-          }
-          return MediaSummaryProjection.summary(from: details)
-        }),
+        resolveSummary: resolveSummaryForLocalFirst),
       watchingRepository: MergedWatchingRepository(
         kino: WatchingRepositoryAdapter(client: apiClient),
         anime365: Anime365WatchingRepository(

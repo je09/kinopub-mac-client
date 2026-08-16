@@ -2,9 +2,8 @@
 //  MediaDetailCache.swift
 //  KinoPubAppleClient
 //
-//  Last-known detail screen state, persisted as one JSON file per content id. The screen opens
-//  from the cache instantly and refreshes from the network in the background (KISS: no
-//  invalidation — the refresh always runs and overwrites).
+//  Last-known detail screen state (one JSON file per content id) — a thin typed view over the
+//  shared JSONFileCache. The screen opens from the cache instantly and refreshes in the background.
 //
 
 import Foundation
@@ -26,38 +25,22 @@ struct MediaDetailCacheEntry: Codable {
   var cachedAt: Date = Date()
 }
 
-final class MediaDetailCache: @unchecked Sendable {
-  private let directory: URL
+final class MediaDetailCache {
+  private let cache: JSONFileCache<MediaDetailCacheEntry>
 
   init(directory: URL) {
-    self.directory = directory
-    try? FileManager.default.createDirectory(
-      at: directory, withIntermediateDirectories: true)
+    self.cache = JSONFileCache(directory: directory)
   }
 
   static func defaultDirectory() -> URL {
-    let base = FileManager.default.urls(
-      for: .applicationSupportDirectory, in: .userDomainMask).first
-      ?? FileManager.default.temporaryDirectory
-    return base.appendingPathComponent("MediaDetailCache", isDirectory: true)
+    JSONFileCache<MediaDetailCacheEntry>.defaultDirectory(name: "MediaDetailCache")
   }
 
   func load(contentID: ContentID) -> MediaDetailCacheEntry? {
-    let url = fileURL(for: contentID)
-    guard let data = try? Data(contentsOf: url) else { return nil }
-    return try? JSONDecoder().decode(MediaDetailCacheEntry.self, from: data)
+    cache.load(forKey: contentID.rawValue)
   }
 
   func save(contentID: ContentID, entry: MediaDetailCacheEntry) {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    guard let data = try? encoder.encode(entry) else { return }
-    try? data.write(to: fileURL(for: contentID), options: .atomic)
-  }
-
-  private func fileURL(for contentID: ContentID) -> URL {
-    // "anime365-36866.json" — the raw id is already provider-scoped.
-    directory.appendingPathComponent(
-      "\(contentID.provider.rawValue)-\(contentID.rawValue).json")
+    cache.save(entry, forKey: contentID.rawValue)
   }
 }
