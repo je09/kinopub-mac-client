@@ -39,15 +39,16 @@ nonisolated struct MergedHomeFeedRepository: HomeFeedRepository {
     let current = (try? await anime365.mediaSummaries(
       query: MediaQuery(year: year, limit: 200),
       forceRefresh: forceRefresh))?.items ?? []
-    let movies = Self.worthwhile(current.filter { $0.type == "movie" })
-    let serials = Self.worthwhile(current.filter { $0.type != "movie" })
-    guard !movies.isEmpty || !serials.isEmpty else { return feed }
+    let movies = current.filter { $0.type == "movie" }
+    let serials = current.filter { $0.type != "movie" }
     return HomeFeed(
       shelves: feed.shelves.map { shelf in
         let extras = shelf.category == .movie ? movies : serials
-        guard !extras.isEmpty else { return shelf }
-        var seen = Set(shelf.items.map(\.id))
-        let items = shelf.items + extras.filter { seen.insert($0.id).inserted }
+        // Six worthwhile titles per provider, combined and sorted by the best rating — the home
+        // shelf stays current (this year), interesting (8+) and balanced across providers.
+        let kinoItems = Array(Self.worthwhile(shelf.items).prefix(6))
+        let animeItems = Array(Self.worthwhile(extras).prefix(6))
+        let items = Self.worthwhile(kinoItems + animeItems)
         return HomeShelf(
           id: shelf.id,
           title: shelf.title,
