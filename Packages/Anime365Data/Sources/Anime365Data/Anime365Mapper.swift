@@ -24,7 +24,8 @@ public nonisolated enum Anime365Mapper {
         medium: series.posterUrl ?? "",
         wide: nil),
       kinopoiskRating: nil,
-      imdbRating: nil)
+      imdbRating: nil,
+      malRating: series.myAnimeListScore)
   }
 
   // MARK: - Series → MediaDetails

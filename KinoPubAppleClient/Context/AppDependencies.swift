@@ -195,7 +195,22 @@ struct AppDependencies {
       deviceService: deviceService,
       accountProfile: accountProfile,
       actionsService: actionsService,
-      historyRepository: HistoryRepositoryAdapter(client: apiClient),
+      historyRepository: LocalFirstHistoryRepository(
+        provider: HistoryRepositoryAdapter(client: apiClient),
+        localEntries: { await localProgressStore.allEntries() },
+        resolveSummary: { [kinoSearchAdapter, catalog = anime365Provider.catalog] contentID in
+          switch contentID.provider {
+          case .kinoPub:
+            guard let id = contentID.integerValue,
+                  let item = try? await contentService.fetchDetails(for: "\(id)").item
+            else { return nil }
+            return MediaSummaryMapper.map(item)
+          default:
+            guard let details = try? await catalog.mediaDetails(contentID: contentID) else { return nil }
+            return MediaSummaryProjection.summary(from: details)
+          }
+        },
+        clearLocal: { await localProgressStore.clear($0) }),
       bookmarkItemsRepository: LocalFirstBookmarkItemsRepository(
         provider: BookmarkItemsRepositoryAdapter(client: apiClient),
         localItemIDs: { folderID in await libraryState.localItemIDs(in: folderID) },

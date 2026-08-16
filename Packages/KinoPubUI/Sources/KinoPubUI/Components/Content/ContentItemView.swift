@@ -6,6 +6,8 @@ public protocol ContentItemPresentable: Identifiable {
   var contentSubtitle: String { get }
   var contentIMDbRating: Double? { get }
   var contentKinopoiskRating: Double? { get }
+  /// MyAnimeList score (anime providers); nil hides the badge.
+  var contentMalRating: Double? { get }
   var isContentPlaceholder: Bool { get }
 }
 
@@ -61,7 +63,8 @@ public struct ContentItemView<Item: ContentItemPresentable>: View {
       Spacer()
       ContentItemRatingView(
         imdbScore: item.contentIMDbRating,
-        kinopoiskScore: item.contentKinopoiskRating)
+        kinopoiskScore: item.contentKinopoiskRating,
+        malScore: item.contentMalRating)
         .padding(.bottom, 8)
     }
   }

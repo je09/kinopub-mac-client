@@ -207,6 +207,8 @@ extension HistoryEntry: ContentItemPresentable {
   public var contentSubtitle: String { originalTitle }
   public var contentIMDbRating: Double? { nil }
   public var contentKinopoiskRating: Double? { nil }
+
+  public var contentMalRating: Double? { nil }
   public var isContentPlaceholder: Bool { isPlaceholder }
 }
 

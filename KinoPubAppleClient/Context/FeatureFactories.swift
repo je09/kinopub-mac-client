@@ -167,6 +167,8 @@ struct LibraryFeatureFactory {
   let bookmarkItemsRepository: any BookmarkFolderItemsRepository
   let localProgressStore: LocalWatchProgressStore
   let libraryState: LibraryViewState
+  /// Last-known bookmark folder contents (one JSON file per folder); cache-first on open.
+  private let bookmarkPageCache = BookmarkPageCache(directory: BookmarkPageCache.defaultDirectory())
   let authState: AuthState
   let errorHandler: ErrorHandler
 
@@ -183,7 +185,8 @@ struct LibraryFeatureFactory {
       folder: folder,
       bookmarkItemsRepository: bookmarkItemsRepository,
       libraryState: libraryState,
-      errorHandler: errorHandler)
+      errorHandler: errorHandler,
+      pageCache: bookmarkPageCache)
   }
 
   @MainActor func makeHistoryModel() -> HistoryModel {

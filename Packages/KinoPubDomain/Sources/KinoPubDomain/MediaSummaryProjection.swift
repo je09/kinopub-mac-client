@@ -16,6 +16,7 @@ public enum MediaSummaryProjection {
         small: details.artwork.small?.absoluteString ?? "",
         medium: details.artwork.medium?.absoluteString ?? ""),
       kinopoiskRating: details.metadata.kinopoiskRating,
-      imdbRating: details.metadata.imdbRating)
+      imdbRating: details.metadata.imdbRating,
+      malRating: details.metadata.malRating)
   }
 }

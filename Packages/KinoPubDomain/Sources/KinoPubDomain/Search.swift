@@ -113,7 +113,7 @@ public enum MediaKind: Equatable, Hashable, Sendable, Codable {
 
 // MARK: - PosterSet
 
-public struct PosterSet: Equatable, Hashable, Sendable {
+public struct PosterSet: Equatable, Hashable, Sendable, Codable {
   public let small: String
   public let medium: String
   public let wide: String?
@@ -162,7 +162,7 @@ public enum FranchiseKey {
   }
 }
 
-public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable {
+public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable, Codable {
   public let id: ContentID
   public let title: String
   public let year: Int
@@ -173,6 +173,8 @@ public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable {
   public let posters: PosterSet
   public let kinopoiskRating: Double?
   public let imdbRating: Double?
+  /// MyAnimeList score (0–10); anime providers carry it (the API reports it as a string).
+  public let malRating: Double?
   public let isSkeleton: Bool
 
   public init?(
@@ -186,6 +188,7 @@ public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable {
     posters: PosterSet,
     kinopoiskRating: Double? = nil,
     imdbRating: Double? = nil,
+    malRating: Double? = nil,
     isSkeleton: Bool = false
   ) {
     let normalizedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -200,6 +203,7 @@ public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable {
     self.posters = posters
     self.kinopoiskRating = kinopoiskRating
     self.imdbRating = imdbRating
+    self.malRating = malRating
     self.isSkeleton = isSkeleton
   }
 
