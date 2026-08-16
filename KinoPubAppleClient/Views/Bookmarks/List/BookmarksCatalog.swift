@@ -113,10 +113,14 @@ class BookmarksCatalog: ObservableObject {
     }
   }
 
-  /// The catalog model survives sidebar switches; always reconcile folders and their contents with
-  /// the API when Bookmarks becomes visible again.
+  /// The catalog model survives sidebar switches; reconcile folders and their contents with the
+  /// API when Bookmarks becomes visible again. Cache-first: the current contents stay visible
+  /// (no skeleton flicker when returning from a media page) and the reload runs in the background.
   func refreshOnAppear() {
-    Task { await refresh() }
+    Task {
+      await libraryState.reloadBookmarkFolders()
+      await fetchItems()
+    }
   }
 
   @Sendable @MainActor

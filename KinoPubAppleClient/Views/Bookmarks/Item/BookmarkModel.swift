@@ -61,6 +61,12 @@ class BookmarkModel: ObservableObject {
     self.title = folder.title
     self.errorHandler = errorHandler
     self.pageCache = pageCache
+    // Cache-first at construction: the screen opens with the last-known contents instead of the
+    // skeleton, so navigating back from a media page never flickers. The network refresh in
+    // `fetchItems` overwrites the cache in the background.
+    if let cached = pageCache?.load(folder: folder), !cached.isEmpty {
+      items = cached
+    }
   }
   
   /// Items rendered by the view, sorted client-side according to `sort`.

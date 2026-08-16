@@ -83,7 +83,13 @@ struct SearchMediaGridView: View {
         LazyVGrid(columns: PosterGridLayout.columns(width: width), spacing: 16) {
           ForEach(items, id: \.id) { item in
             NavigationLink(value: Route.content(item.id)) {
-              PosterCard(imageURL: item.posters.medium, title: item.localizedTitle, width: nil)
+              PosterCard(
+                imageURL: item.posters.medium,
+                title: item.localizedTitle,
+                imdbRating: item.imdbRating,
+                kinopoiskRating: item.kinopoiskRating,
+                malRating: item.malRating,
+                width: nil)
             }
             .buttonStyle(.plain)
           }
