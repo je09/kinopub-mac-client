@@ -21,9 +21,12 @@ public final class ResponseLoggingPlugin: APIClientPlugin {
 
   public func didReceive(_ response: URLResponse, data: Data?) {
     Logger.backend.debug("Response: \(response)")
-    if let data = data {
-      let str = String(data: data, encoding: .utf8)
-      Logger.backend.debug("Data: \(str ?? "")")
+    guard let data else { return }
+    // Bodies are logged for request debugging; cap the slice so oversized payloads don't trip
+    // the OSLog formatter (length metadata mismatches surface as "bad range" decode warnings).
+    let preview = String(data: data.prefix(2048), encoding: .utf8) ?? ""
+    if !preview.isEmpty {
+      Logger.backend.debug("Data: \(preview)")
     }
   }
 }
