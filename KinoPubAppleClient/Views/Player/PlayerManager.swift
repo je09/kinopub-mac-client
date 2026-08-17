@@ -705,7 +705,17 @@ final class PlayerManager: ObservableObject {
     guard watchMode == .media else { return }
     let duration = player.currentItem?.duration.seconds ?? 0
     guard duration.isFinite, duration > 0 else { return }
-    localProgressStore.clear(playItem.contentID)
+    if watchProgressSync.canSyncResume(for: playItem.contentID) {
+      // kino.pub: the server history keeps the finished title; the local resume point is dropped.
+      localProgressStore.clear(playItem.contentID)
+    } else {
+      // Anime365 has no server history — the finished title stays in the LOCAL history.
+      localProgressStore.recordFinished(
+        contentID: playItem.contentID,
+        season: playItem.seasonNumber,
+        episode: playItem.episodeNumber,
+        duration: duration)
+    }
     libraryState.recordPlaybackFinished(
       itemId: playItem.contentID,
       episodeId: playItem.episodeID)

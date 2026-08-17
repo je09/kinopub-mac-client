@@ -104,6 +104,25 @@ final class LocalWatchProgressStoreTests: XCTestCase {
     XCTAssertTrue(store.allEntries().isEmpty)
   }
 
+  // Finished Anime365 titles have no server history: the local entry must stay as history,
+  // but never surface as a resume point.
+  func testFinishedEntryIsHistoryButNotResume() {
+    let store = LocalWatchProgressStore(fileURL: fileURL)
+    let contentID = ContentID(provider: .anime365, rawValue: "42")!
+    store.register(contentID)
+
+    store.recordFinished(contentID: contentID, season: 1, episode: 3, duration: 1500)
+
+    // History: the completed title is still listed.
+    XCTAssertEqual(store.allEntries().count, 1)
+    XCTAssertEqual(store.allEntries().first?.position, 1500)
+    // Resume: a completed entry is not a continue point.
+    XCTAssertNil(store.entry(for: contentID, season: 1, episode: 3))
+    // Clearing from history forgets it.
+    store.clear(contentID)
+    XCTAssertTrue(store.allEntries().isEmpty)
+  }
+
   // The provider-aware read path must not route through the legacy numeric overload.
   func testEntriesAreKeyedByProviderNotNumericId() {
     let store = LocalWatchProgressStore(fileURL: fileURL)
