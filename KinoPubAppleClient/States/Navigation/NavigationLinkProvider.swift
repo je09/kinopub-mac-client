@@ -13,9 +13,6 @@ import KinoPubUI
 
 protocol NavigationLinkProvider {
   func link(for item: MediaItem) -> any Hashable
-  func player(for item: PlaybackItem) -> any Hashable
-  func episodePlayer(for episode: PlaybackItem, queue: [PlaybackItem]) -> any Hashable
-  func trailerPlayer(for item: PlaybackItem) -> any Hashable
   /// A filtered catalog (genre/country/year/etc.) opened from a detail page.
   func filteredCatalog(query: MediaQuery, title: String) -> (any Hashable)?
   /// A person search (actor/director) opened from a detail page.
@@ -25,11 +22,6 @@ protocol NavigationLinkProvider {
 /// The one and only link provider: every section now navigates with the shared `Route` type.
 struct RouteLinkProvider: NavigationLinkProvider {
   func link(for item: MediaItem) -> any Hashable { MediaRoute.content(for: item) }
-  func player(for item: PlaybackItem) -> any Hashable { Route.player(item) }
-  func episodePlayer(for episode: PlaybackItem, queue: [PlaybackItem]) -> any Hashable {
-    Route.episodePlayer(episode, queue)
-  }
-  func trailerPlayer(for item: PlaybackItem) -> any Hashable { Route.trailerPlayer(item) }
   func filteredCatalog(query: MediaQuery, title: String) -> (any Hashable)? {
     Route.filteredCatalog(query, title)
   }
@@ -62,12 +54,6 @@ struct RouteDestinationView: View {
     switch route {
     case .content(let id):
       providerMediaItem(id: id)
-    case .player(let item):
-      player(item, mode: .media)
-    case .episodePlayer(let episode, let queue):
-      player(episode, mode: .media, episodeQueue: queue)
-    case .trailerPlayer(let item):
-      player(item, mode: .trailer)
     case .filteredCatalog(let filter, let title):
       FilteredCatalogView(
         catalog: features.browse.makeCatalog(filter: filter),
@@ -133,18 +119,6 @@ struct RouteDestinationView: View {
     }
   }
 
-  @ViewBuilder
-  private func player(
-    _ item: PlaybackItem,
-    mode: WatchMode,
-    episodeQueue: [PlaybackItem] = []
-  ) -> some View {
-    PlayerView(
-      manager: features.media.makePlayerManager(
-        item: item,
-        mode: mode,
-        episodeQueue: episodeQueue))
-  }
 }
 
 // MARK: - Domain query mapping

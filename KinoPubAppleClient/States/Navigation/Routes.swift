@@ -19,10 +19,6 @@ import KinoPubDomain
 enum Route: Hashable {
   /// Provider-qualified detail route used by migrated features.
   case content(ContentID)
-  case player(PlaybackItem)
-  /// An episode player with its in-order queue, used for next/previous and autoplay.
-  case episodePlayer(PlaybackItem, [PlaybackItem])
-  case trailerPlayer(PlaybackItem)
   /// A filtered catalog (genre/country/year/etc.) opened from a detail page.
   case filteredCatalog(MediaQuery, String)
   /// A filtered catalog opened from the search browse cards (domain query; the resolver maps it to
@@ -52,12 +48,6 @@ enum Route: Hashable {
     switch self {
     case .content(let id):
       hasher.combine(24); hasher.combine(id)
-    case .player(let item):
-      hasher.combine(4); hasher.combine(item.navigationID)
-    case .episodePlayer(let episode, _):
-      hasher.combine(99); hasher.combine(episode.navigationID)
-    case .trailerPlayer(let item):
-      hasher.combine(5); hasher.combine(item.navigationID)
     case .filteredCatalog(let filter, let title):
       hasher.combine(6); hasher.combine(filter); hasher.combine(title)
     case .filteredCatalogQuery(let query, let title):

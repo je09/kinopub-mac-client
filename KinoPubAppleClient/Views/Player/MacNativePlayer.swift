@@ -2,106 +2,114 @@
 //  MacNativePlayer.swift
 //  KinoPubAppleClient
 //
-//  Native AVKit bridge and macOS player chrome coordination.
+//  The video surface for the standalone player window: an `AVPlayerLayer`-backed view plus the
+//  window-level concerns that SwiftUI cannot express (traffic lights, aspect-locked sizing,
+//  Picture in Picture, display sleep).
 //
 
 import Foundation
 import SwiftUI
 import AVKit
-import QuartzCore
+import AVFoundation
 import KinoPubUI
 
-/// The native macOS video view (AVKit `AVPlayerView`) with standard playback controls.
-struct MacNativePlayer: NSViewRepresentable {
-  let player: AVPlayer
-  let title: String
-  let streamQuality: StreamQuality
-  let maximumStreamResolution: Int?
-  let showsQualityControl: Bool
-  let showsTrafficLights: Bool
-  let notificationCenter: NotificationCenter
-  let onQualityChange: (StreamQuality) -> Void
+/// Publishes the AppKit surface's window-level state to `PlayerView` and routes the chrome's taps
+/// back to it. `AVPlayerView` has no public Picture in Picture toggle, so the surface owns an
+/// `AVPictureInPictureController` over its own layer instead.
+@MainActor
+final class PlayerSurfaceBridge: ObservableObject {
+  @Published private(set) var isPictureInPicturePossible = false
+  @Published private(set) var isPictureInPictureActive = false
+  @Published private(set) var isFullScreen = false
 
-  func makeNSView(context: Context) -> PlayerChromeView {
-    // PiP inserts an AVKit-owned player-layer view alongside this view. Returning the AVPlayerView
-    // itself is required: when it is nested below another representable view, AVKit instead tries
-    // to insert that layer into NSHostingController.view, which AppKit explicitly rejects.
-    let view = PlayerChromeView()
-    view.useNotificationCenter(notificationCenter)
-    view.setPlayerTitle(title)
-    // Apple TV-style controls are rendered by PlayerView. AVPlayerView remains the native video
-    // surface/PiP host but must not draw a second, differently shaped control set.
-    view.controlsStyle = .none
-    view.showsFullScreenToggleButton = false
-    view.allowsPictureInPicturePlayback = true
-    view.videoGravity = .resizeAspect
-    view.focusRingType = .none
-    view.player = player
-    view.pictureInPictureDelegate = view
-    view.observeChrome(for: player)
-    view.setTrafficLightsVisible(showsTrafficLights)
-    view.configureQualityControl(
-      selection: streamQuality,
-      maximumResolution: maximumStreamResolution,
-      isVisible: showsQualityControl,
-      onChange: onQualityChange)
-    return view
+  var isPictureInPictureSupported: Bool { AVPictureInPictureController.isPictureInPictureSupported() }
+
+  fileprivate weak var surface: PlayerSurfaceView?
+
+  func togglePictureInPicture() {
+    surface?.togglePictureInPicture()
   }
 
-  func updateNSView(_ view: PlayerChromeView, context: Context) {
-    if view.player !== player { view.player = player }
-    view.setPlayerTitle(title)
-    view.observeChrome(for: player)
-    view.setTrafficLightsVisible(showsTrafficLights)
-    view.configureQualityControl(
-      selection: streamQuality,
-      maximumResolution: maximumStreamResolution,
-      isVisible: showsQualityControl,
-      onChange: onQualityChange)
+  func toggleFullScreen() {
+    surface?.toggleFullScreen()
   }
 
-  static func dismantleNSView(_ view: PlayerChromeView, coordinator: ()) {
-    view.pictureInPictureDelegate = nil
-    view.restoreWindowChrome()
-    view.player?.pause()
-    view.player = nil
+  fileprivate func update(isPossible: Bool, isActive: Bool) {
+    if isPictureInPicturePossible != isPossible { isPictureInPicturePossible = isPossible }
+    if isPictureInPictureActive != isActive { isPictureInPictureActive = isActive }
+  }
+
+  fileprivate func update(isFullScreen: Bool) {
+    if self.isFullScreen != isFullScreen { self.isFullScreen = isFullScreen }
   }
 }
 
-/// Keeps the app titlebar in sync with AVKit's floating controls: mouse activity or pause shows
-/// both; after a short period of active playback both disappear. AVKit can reparent this view for
-/// PiP, so all window changes remain scoped to the original host window.
-final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate {
+/// The native video view. Playback controls are drawn by `PlayerView`; this owns pixels only.
+struct MacNativePlayer: NSViewRepresentable {
+  let player: AVPlayer
+  let showsTrafficLights: Bool
+  let notificationCenter: NotificationCenter
+  let surface: PlayerSurfaceBridge
+
+  func makeNSView(context: Context) -> PlayerSurfaceView {
+    let view = PlayerSurfaceView()
+    view.useNotificationCenter(notificationCenter)
+    view.attach(surface)
+    view.setPlayer(player)
+    view.setTrafficLightsVisible(showsTrafficLights)
+    return view
+  }
+
+  func updateNSView(_ view: PlayerSurfaceView, context: Context) {
+    view.attach(surface)
+    view.setPlayer(player)
+    view.refreshWindowConfiguration()
+    view.setTrafficLightsVisible(showsTrafficLights)
+  }
+
+  static func dismantleNSView(_ view: PlayerSurfaceView, coordinator: ()) {
+    view.detach()
+  }
+}
+
+/// `AVPlayerLayer` host. Chrome visibility is driven from SwiftUI (`showsTrafficLights`); what
+/// stays here is what only AppKit can do: window sizing/aspect lock, traffic lights, PiP, idle
+/// sleep, and trackpad scrub.
+final class PlayerSurfaceView: NSView {
+  private let playerLayer = AVPlayerLayer()
+  private var pictureInPictureController: AVPictureInPictureController?
+  private weak var bridge: PlayerSurfaceBridge?
   private weak var hostWindow: NSWindow?
   private weak var observedPlayer: AVPlayer?
   private var rateObservation: NSKeyValueObservation?
-  private var trackingArea: NSTrackingArea?
-  private var hideWorkItem: DispatchWorkItem?
-  private var chromeTransitionGeneration = 0
-  private var mouseUpMonitor: Any?
+  private var presentationSizeObservation: NSKeyValueObservation?
+  private var currentItemObservation: NSKeyValueObservation?
+  private var pipPossibleObservation: NSKeyValueObservation?
+  private var pipActiveObservation: NSKeyValueObservation?
   private var windowFocusObservers: [NSObjectProtocol] = []
   private var notificationCenter: NotificationCenter?
   private var displaySleepActivity: NSObjectProtocol?
   private var insertedFullSizeContentView = false
-  private var playerTitle = ""
-  private var originalWindowTitle: String?
-  private var originalTitleVisibility: NSWindow.TitleVisibility?
-  private var originalTitlebarTransparency: Bool?
-  private var originalToolbarVisibility: Bool?
-  private var didClearInitialControlFocus = false
+  private var trafficLightsVisible = true
   private var gestureSeekTarget: Double?
   private var wasPlayingBeforeGestureSeek = false
   private var gestureSeekEndWorkItem: DispatchWorkItem?
-  private var qualityMenu: NSMenu?
-  private var qualityMenuRootItem: NSMenuItem?
-  private var qualityMenuItems: [NSMenuItem] = []
-  private var onQualityChange: ((StreamQuality) -> Void)?
-  private var trafficLightsVisible = true
+
+  init() {
+    super.init(frame: .zero)
+    playerLayer.videoGravity = .resizeAspect
+    playerLayer.backgroundColor = NSColor.black.cgColor
+    // Layer-hosting: assign the layer first, then opt in — the reverse order makes AppKit create
+    // its own backing layer and quietly ignore this one.
+    layer = playerLayer
+    wantsLayer = true
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
   isolated deinit {
-    hideWorkItem?.cancel()
     gestureSeekEndWorkItem?.cancel()
-    if let mouseUpMonitor { NSEvent.removeMonitor(mouseUpMonitor) }
     if let notificationCenter {
       windowFocusObservers.forEach(notificationCenter.removeObserver)
     }
@@ -114,180 +122,251 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
     self.notificationCenter = notificationCenter
   }
 
-  func setPlayerTitle(_ title: String) {
-    playerTitle = title
-    // PlayerView owns the visible title. Keep AppKit's title hidden for the entire player route.
-    if let hostWindow {
-      hostWindow.title = ""
-      hostWindow.titleVisibility = .hidden
+  func attach(_ bridge: PlayerSurfaceBridge) {
+    guard self.bridge !== bridge else { return }
+    self.bridge = bridge
+    bridge.surface = self
+    publishPictureInPictureState()
+    bridge.update(isFullScreen: isFullScreen)
+  }
+
+  func detach() {
+    if bridge?.surface === self { bridge?.surface = nil }
+    pictureInPictureController?.delegate = nil
+    pictureInPictureController = nil
+    restoreWindowChrome()
+    playerLayer.player?.pause()
+    playerLayer.player = nil
+  }
+
+  // MARK: - Player
+
+  func setPlayer(_ player: AVPlayer) {
+    guard observedPlayer !== player else { return }
+    observedPlayer = player
+    playerLayer.player = player
+    configurePictureInPicture()
+    observeRate(of: player)
+    observeVideoSize(of: player)
+  }
+
+  private func observeRate(of player: AVPlayer) {
+    rateObservation = player.observe(\.rate, options: [.initial, .new]) { [weak self] _, _ in
+      Task { @MainActor in self?.updateDisplaySleepPrevention() }
     }
   }
+
+  /// The window is sized from the video itself, so the size has to come from the loaded item
+  /// rather than the file metadata (which is unavailable for HLS until the first variant loads).
+  private func observeVideoSize(of player: AVPlayer) {
+    currentItemObservation = player.observe(\.currentItem, options: [.initial, .new]) { [weak self] player, _ in
+      Task { @MainActor in
+        guard let self else { return }
+        self.presentationSizeObservation = player.currentItem?.observe(
+          \.presentationSize,
+           options: [.initial, .new]
+        ) { [weak self] item, _ in
+          let size = item.presentationSize
+          Task { @MainActor in self?.applyVideoSize(size) }
+        }
+      }
+    }
+  }
+
+  private func applyVideoSize(_ size: CGSize) {
+    guard size.width > 1, size.height > 1, let window = hostWindow else { return }
+    PlayerWindowSizing.apply(videoSize: size, to: window)
+  }
+
+  // MARK: - Picture in Picture
+
+  private func configurePictureInPicture() {
+    guard AVPictureInPictureController.isPictureInPictureSupported() else { return }
+    if pictureInPictureController == nil {
+      pictureInPictureController = AVPictureInPictureController(playerLayer: playerLayer)
+      pictureInPictureController?.delegate = self
+    }
+    guard let controller = pictureInPictureController else { return }
+    pipPossibleObservation = controller.observe(
+      \.isPictureInPicturePossible,
+       options: [.initial, .new]
+    ) { [weak self] _, _ in
+      Task { @MainActor in self?.publishPictureInPictureState() }
+    }
+    pipActiveObservation = controller.observe(
+      \.isPictureInPictureActive,
+       options: [.initial, .new]
+    ) { [weak self] _, _ in
+      Task { @MainActor in self?.publishPictureInPictureState() }
+    }
+  }
+
+  // MARK: - Fullscreen
+
+  /// Whether the host window is currently in native fullscreen.
+  var isFullScreen: Bool { hostWindow?.styleMask.contains(.fullScreen) ?? false }
+
+  func toggleFullScreen() {
+    hostWindow?.toggleFullScreen(nil)
+  }
+
+  /// Double-clicking the video toggles fullscreen, like every other video player on the platform.
+  override func mouseDown(with event: NSEvent) {
+    if event.clickCount == 2 {
+      toggleFullScreen()
+      return
+    }
+    super.mouseDown(with: event)
+  }
+
+  func togglePictureInPicture() {
+    guard let controller = pictureInPictureController else { return }
+    if controller.isPictureInPictureActive {
+      controller.stopPictureInPicture()
+    } else if controller.isPictureInPicturePossible {
+      controller.startPictureInPicture()
+    }
+  }
+
+  private func publishPictureInPictureState() {
+    bridge?.update(
+      isPossible: pictureInPictureController?.isPictureInPicturePossible ?? false,
+      isActive: pictureInPictureController?.isPictureInPictureActive ?? false)
+  }
+
+  // MARK: - Window chrome
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     guard let window else { return }
-    if hostWindow == nil {
+    if hostWindow !== window {
       hostWindow = window
       observeWindowFocus(window)
     }
-    guard window === hostWindow else { return }
     configureOverlayTitlebar()
-    showWindowChrome()
     updateDisplaySleepPrevention()
-
-    // AVKit otherwise auto-focuses and accent-highlights its first playback control on entry. Keep
-    // keyboard events on the player itself without selecting any individual button.
-    if !didClearInitialControlFocus {
-      didClearInitialControlFocus = true
-      clearControlFocus(in: window)
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self, weak window] in
-        guard let self, let window, self.window === window else { return }
-        self.clearControlFocus(in: window)
-      }
-    }
-
-    if mouseUpMonitor == nil {
-      mouseUpMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp) { [weak self, weak window] event in
-        guard let self, let window, event.window === window else { return event }
-        let point = self.convert(event.locationInWindow, from: nil)
-        guard self.bounds.contains(point) else { return event }
-        // AVKit makes a clicked play/pause/seek control the first responder and leaves it tinted.
-        // Clear that transient selection after AppKit finishes dispatching the click.
-        DispatchQueue.main.async { [weak self, weak window] in
-          guard let self, let window else { return }
-          self.clearControlFocus(in: window)
-        }
-        return event
-      }
-    }
-  }
-
-  private func clearControlFocus(in window: NSWindow) {
     window.makeFirstResponder(self)
+    // SwiftUI configures the window after the hosted view attaches; re-assert once it has.
+    DispatchQueue.main.async { [weak self] in self?.refreshWindowConfiguration() }
+    // The video may already have reported its size before this view had a window to resize.
+    if let size = observedPlayer?.currentItem?.presentationSize { applyVideoSize(size) }
   }
 
-  // Keep the SwiftUI player route mounted for the entire PiP session. Letting AVKit automatically
-  // dismiss or miniaturize this host races its layer hand-off against SwiftUI's hosting hierarchy.
-  // The documented delegate also gives AVKit an explicit, synchronous restoration acknowledgement.
-  func playerViewShouldAutomaticallyDismissAtPicture(inPictureStart playerView: AVPlayerView) -> Bool {
-    false
+  func setTrafficLightsVisible(_ visible: Bool) {
+    trafficLightsVisible = visible
+    guard let window = hostWindow else { return }
+    setTrafficLights(hidden: !visible, in: window)
   }
 
-  func playerViewWillStartPicture(inPicture playerView: AVPlayerView) {
-    showWindowChrome(scheduleHide: false)
+  private func configureOverlayTitlebar() {
+    guard let window = hostWindow else { return }
+    if !window.styleMask.contains(.fullSizeContentView) {
+      insertedFullSizeContentView = true
+      window.styleMask.insert(.fullSizeContentView)
+    }
+    window.titleVisibility = .hidden
+    window.titlebarAppearsTransparent = true
+    window.isRestorable = false
+    enableNativeFullScreen(in: window)
+    window.isMovableByWindowBackground = true
+    window.toolbar?.isVisible = false
+    window.backgroundColor = .black
+    setTrafficLights(hidden: !trafficLightsVisible, in: window)
   }
 
-  func playerView(
-    _ playerView: AVPlayerView,
-    restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void
-  ) {
-    showWindowChrome(scheduleHide: false)
-    completionHandler(true)
+  /// TV.app's player green button enters native fullscreen (`AXFullScreenButton`); without primary
+  /// fullscreen in the collection behaviour AppKit degrades it to a plain zoom button that only
+  /// maximises in place — and while already fullscreen, to one that cannot get back out.
+  ///
+  /// SwiftUI re-applies its own window configuration after this view attaches and again when the
+  /// scene rebuilds the window, so setting this once is a race: it has to be re-asserted on every
+  /// update, which is why `MacNativePlayer.updateNSView` calls back in here.
+  private func enableNativeFullScreen(in window: NSWindow) {
+    if !window.styleMask.contains(.resizable) {
+      window.styleMask.insert(.resizable)
+    }
+    var behavior = window.collectionBehavior
+    behavior.remove(.fullScreenNone)
+    behavior.remove(.fullScreenAuxiliary)
+    behavior.insert(.fullScreenPrimary)
+    guard behavior != window.collectionBehavior else { return }
+    window.collectionBehavior = behavior
   }
 
-  /// Uses AVKit's native action menu so quality appears with the standard audio, subtitle,
-  /// zoom, and playback-speed controls, including in fullscreen.
-  func configureQualityControl(
-    selection: StreamQuality,
-    maximumResolution: Int?,
-    isVisible: Bool,
-    onChange: @escaping (StreamQuality) -> Void
-  ) {
-    self.onQualityChange = onChange
+  /// Re-asserts the window configuration SwiftUI keeps overwriting. Idempotent.
+  func refreshWindowConfiguration() {
+    configureOverlayTitlebar()
+  }
 
-    if qualityMenu == nil {
-      let menu = NSMenu(title: "Video Quality".localized)
-      let qualityItem = NSMenuItem(
-        title: "Video Quality".localized,
-        action: nil,
-        keyEquivalent: "")
-      let submenu = NSMenu(title: "Video Quality".localized)
-      qualityMenuItems = StreamQuality.allCases.map { quality in
-        let item = NSMenuItem(
-          title: quality.title,
-          action: #selector(qualitySelectionChanged(_:)),
-          keyEquivalent: "")
-        item.target = self
-        item.representedObject = quality.rawValue
-        submenu.addItem(item)
-        return item
+  func restoreWindowChrome() {
+    stopPreventingDisplaySleep()
+    guard let window = hostWindow else { return }
+    // Never assign a captured style mask here. AppKit adds transient bits (notably `.fullScreen`),
+    // and replacing them while SwiftUI dismantles the representable raises an NSWindow exception.
+    // Remove only the bit this view actually added, and do it after the current graph transaction.
+    if insertedFullSizeContentView {
+      insertedFullSizeContentView = false
+      DispatchQueue.main.async { [weak window] in
+        guard let window, !window.styleMask.contains(.fullScreen) else { return }
+        window.styleMask.remove(.fullSizeContentView)
       }
-      menu.addItem(qualityItem)
-      menu.setSubmenu(submenu, for: qualityItem)
-      qualityMenuRootItem = qualityItem
-      qualityMenu = menu
     }
+    setTrafficLights(hidden: false, in: window)
+  }
 
-    qualityMenuRootItem?.title =
-    maximumResolution.map {
-      "\("Video Quality".localized) · \($0)p"
-    } ?? "Video Quality".localized
+  private func setTrafficLights(hidden: Bool, in window: NSWindow) {
+    // TV.app fades its traffic lights out with the rest of the playback chrome and brings them
+    // back on the next pointer movement; `PlayerView` drives both from the same `controlsVisible`.
+    // In fullscreen they live in the auto-revealing titlebar overlay, which is the only pointer
+    // route back to windowed mode — hiding them there would strand the user in fullscreen.
+    let hidden = hidden && !window.styleMask.contains(.fullScreen)
+    window.standardWindowButton(.closeButton)?.isHidden = hidden
+    window.standardWindowButton(.miniaturizeButton)?.isHidden = hidden
+    window.standardWindowButton(.zoomButton)?.isHidden = hidden
+  }
 
-    // A cap above the source maximum has the same effect as Auto for this title. Hide those
-    // impossible choices while preserving the stored preference for titles that do offer them.
-    let effectiveSelection: StreamQuality
-    if let maximumResolution,
-       let selectedCap = selection.maxResolution,
-       Int(selectedCap.height) > maximumResolution
-    {
-      effectiveSelection = .auto
-    } else {
-      effectiveSelection = selection
+  // MARK: - Display sleep
+
+  private func observeWindowFocus(_ window: NSWindow) {
+    guard let center = notificationCenter else { return }
+    for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+      windowFocusObservers.append(
+        center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+          Task { @MainActor [weak self] in self?.updateDisplaySleepPrevention() }
+        })
     }
-    for item in qualityMenuItems {
-      guard let rawValue = item.representedObject as? String,
-            let quality = StreamQuality(rawValue: rawValue)
-      else { continue }
-      item.isHidden =
-      maximumResolution.map { maximum in
-        quality.maxResolution.map { Int($0.height) > maximum } ?? false
-      } ?? false
-      item.state = quality == effectiveSelection ? .on : .off
+    for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+      windowFocusObservers.append(
+        center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+          Task { @MainActor [weak self] in
+            guard let self else { return }
+            bridge?.update(isFullScreen: isFullScreen)
+            refreshWindowConfiguration()
+            // Re-apply the current chrome state: the fullscreen clause above changes its meaning.
+            setTrafficLightsVisible(trafficLightsVisible)
+          }
+        })
     }
-    actionPopUpButtonMenu = isVisible ? qualityMenu : nil
   }
 
-  @objc private func qualitySelectionChanged(_ sender: NSMenuItem) {
-    guard let rawValue = sender.representedObject as? String,
-          let quality = StreamQuality(rawValue: rawValue)
-    else { return }
-    onQualityChange?(quality)
-  }
-
-  override func updateTrackingAreas() {
-    super.updateTrackingAreas()
-    if let trackingArea { removeTrackingArea(trackingArea) }
-    let area = NSTrackingArea(
-      rect: .zero,
-      options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
-      owner: self)
-    addTrackingArea(area)
-    trackingArea = area
-  }
-
-  override func mouseEntered(with event: NSEvent) {
-    showWindowChrome(scheduleHide: window?.isKeyWindow ?? true)
-    super.mouseEntered(with: event)
-  }
-
-  override func mouseExited(with event: NSEvent) {
-    if window?.isKeyWindow == false {
-      hideWindowChrome(requiresActivePlayback: false)
-    } else if observedPlayer?.rate ?? 0 > 0 {
-      scheduleChromeHide()
+  private func updateDisplaySleepPrevention() {
+    let shouldPreventSleep = hostWindow?.isKeyWindow == true && (observedPlayer?.rate ?? 0) > 0
+    if shouldPreventSleep, displaySleepActivity == nil {
+      displaySleepActivity = ProcessInfo.processInfo.beginActivity(
+        options: .idleDisplaySleepDisabled,
+        reason: "Video playback in focused window")
+    } else if !shouldPreventSleep {
+      stopPreventingDisplaySleep()
     }
-    super.mouseExited(with: event)
   }
 
-  override func mouseMoved(with event: NSEvent) {
-    showWindowChrome(scheduleHide: window?.isKeyWindow ?? true)
-    super.mouseMoved(with: event)
+  private func stopPreventingDisplaySleep() {
+    guard let displaySleepActivity else { return }
+    ProcessInfo.processInfo.endActivity(displaySleepActivity)
+    self.displaySleepActivity = nil
   }
 
-  override func mouseDown(with event: NSEvent) {
-    showWindowChrome()
-    super.mouseDown(with: event)
-  }
+  // MARK: - Trackpad scrubbing
 
   /// Two-finger horizontal scrolling scrubs continuously in either direction. Keep one logical
   /// target across gesture and momentum events so rapid deltas do not repeatedly seek from a stale
@@ -295,7 +374,7 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
   override func scrollWheel(with event: NSEvent) {
     let horizontal = event.scrollingDeltaX
     guard abs(horizontal) > abs(event.scrollingDeltaY), abs(horizontal) > 0.01,
-          let player,
+          let player = playerLayer.player,
           let item = player.currentItem,
           item.status == .readyToPlay
     else {
@@ -309,7 +388,6 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
       return
     }
 
-    showWindowChrome()
     if gestureSeekTarget == nil {
       gestureSeekTarget = player.currentTime().seconds.isFinite ? player.currentTime().seconds : 0
       wasPlayingBeforeGestureSeek = player.rate > 0
@@ -339,7 +417,7 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
   private func finishGestureSeek() {
     gestureSeekEndWorkItem?.cancel()
     gestureSeekEndWorkItem = nil
-    guard let player, let target = gestureSeekTarget else { return }
+    guard let player = playerLayer.player, let target = gestureSeekTarget else { return }
     gestureSeekTarget = nil
     let resume = wasPlayingBeforeGestureSeek
     wasPlayingBeforeGestureSeek = false
@@ -352,209 +430,57 @@ final class PlayerChromeView: AVPlayerView, AVPlayerViewPictureInPictureDelegate
       DispatchQueue.main.async { [weak player] in player?.play() }
     }
   }
+}
 
-  func observeChrome(for player: AVPlayer) {
-    guard player !== observedPlayer else { return }
-    observedPlayer = player
-    rateObservation = player.observe(\.rate, options: [.initial, .new]) { [weak self] player, _ in
-      Task { @MainActor in
-        guard let self else { return }
-        if player.rate > 0 {
-          self.scheduleChromeHide()
-        } else {
-          self.showWindowChrome(scheduleHide: false)
-        }
-        self.updateDisplaySleepPrevention()
-      }
-    }
+extension PlayerSurfaceView: AVPictureInPictureControllerDelegate {
+  /// The player window stays open behind PiP (`PlayerView` shows a placeholder): closing it would
+  /// dismantle the SwiftUI hierarchy that owns the player PiP is rendering from.
+  func pictureInPictureController(
+    _ controller: AVPictureInPictureController,
+    restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void
+  ) {
+    hostWindow?.makeKeyAndOrderFront(nil)
+    completionHandler(true)
   }
+}
 
-  func restoreWindowChrome() {
-    hideWorkItem?.cancel()
-    stopPreventingDisplaySleep()
-    guard let window = hostWindow else { return }
-    // Never assign a captured style mask here. AppKit adds transient bits (notably `.fullScreen`),
-    // and replacing them while SwiftUI dismantles the representable raises an NSWindow exception.
-    // Remove only the bit this view actually added, and do it after the current graph transaction.
-    if insertedFullSizeContentView {
-      insertedFullSizeContentView = false
-      DispatchQueue.main.async { [weak window] in
-        guard let window, !window.styleMask.contains(.fullScreen) else { return }
-        window.styleMask.remove(.fullSizeContentView)
-      }
-    }
-    chromeTransitionGeneration += 1
-    titlebarContainer(in: window)?.layer?.removeAnimation(forKey: "playerChromeTransition")
-    window.title = originalWindowTitle ?? window.title
-    window.titleVisibility = originalTitleVisibility ?? .visible
-    window.titlebarAppearsTransparent = originalTitlebarTransparency ?? false
-    if let originalToolbarVisibility { window.toolbar?.isVisible = originalToolbarVisibility }
-    setTrafficLights(hidden: false, in: window)
-  }
+// MARK: - Window sizing
 
-  private func observeWindowFocus(_ window: NSWindow) {
-    guard let center = notificationCenter else { return }
-    windowFocusObservers.append(
-      center.addObserver(
-        forName: NSWindow.didBecomeKeyNotification,
-        object: window,
-        queue: .main
-      ) { [weak self] _ in
-        Task { @MainActor [weak self] in
-          self?.updateDisplaySleepPrevention()
-        }
-      })
-    windowFocusObservers.append(
-      center.addObserver(
-        forName: NSWindow.didResignKeyNotification,
-        object: window,
-        queue: .main
-      ) { [weak self] _ in
-        Task { @MainActor [weak self, weak window] in
-          guard let self, let window else { return }
-          updateDisplaySleepPrevention()
-          if isMouseInsidePlayer(in: window) {
-            showWindowChrome(scheduleHide: false)
-          } else {
-            hideWindowChrome(requiresActivePlayback: false)
-          }
-        }
-      })
-  }
+/// Sizes the player window from the video. The first video in a freshly opened window dictates the
+/// whole frame; later ones (next episode, a title started while the window is open) keep the size
+/// the user has settled on and only correct the height to the new aspect ratio.
+@MainActor
+enum PlayerWindowSizing {
+  private static weak var sizedWindow: NSWindow?
 
-  private func isMouseInsidePlayer(in window: NSWindow) -> Bool {
-    let windowPoint = window.convertPoint(fromScreen: NSEvent.mouseLocation)
-    return bounds.contains(convert(windowPoint, from: nil))
-  }
+  static func apply(videoSize: CGSize, to window: NSWindow) {
+    // Fullscreen owns the frame; sizing it here would fight AppKit and strand the aspect lock.
+    guard !window.styleMask.contains(.fullScreen) else { return }
+    let aspect = NSSize(width: videoSize.width, height: videoSize.height)
+    guard window.contentAspectRatio != aspect else { return }
+    window.contentAspectRatio = aspect
 
-  private func updateDisplaySleepPrevention() {
-    let shouldPreventSleep = hostWindow?.isKeyWindow == true && (observedPlayer?.rate ?? 0) > 0
-    if shouldPreventSleep, displaySleepActivity == nil {
-      displaySleepActivity = ProcessInfo.processInfo.beginActivity(
-        options: .idleDisplaySleepDisabled,
-        reason: "Video playback in focused window"
-      )
-    } else if !shouldPreventSleep {
-      stopPreventingDisplaySleep()
-    }
-  }
-
-  private func stopPreventingDisplaySleep() {
-    guard let displaySleepActivity else { return }
-    ProcessInfo.processInfo.endActivity(displaySleepActivity)
-    self.displaySleepActivity = nil
-  }
-
-  func setTrafficLightsVisible(_ visible: Bool) {
-    trafficLightsVisible = visible
-    guard let window = hostWindow else { return }
-    setTrafficLights(hidden: !visible, in: window)
-  }
-
-  private func configureOverlayTitlebar() {
-    guard let window = hostWindow else { return }
-    if originalTitleVisibility == nil {
-      originalWindowTitle = window.title
-      originalTitleVisibility = window.titleVisibility
-      originalTitlebarTransparency = window.titlebarAppearsTransparent
-      originalToolbarVisibility = window.toolbar?.isVisible
-      if !window.styleMask.contains(.fullSizeContentView) {
-        insertedFullSizeContentView = true
-        window.styleMask.insert(.fullSizeContentView)
-      }
-    }
-    window.title = ""
-    window.titleVisibility = .hidden
-    window.titlebarAppearsTransparent = true
-    window.toolbar?.isVisible = false
-    // Keep only the standard macOS window controls. Their visibility follows PlayerView's shared
-    // controlsVisible state; the title, toolbar/sidebar and native Back remain hidden throughout.
-    setTrafficLights(hidden: !trafficLightsVisible, in: window)
-  }
-
-  /// Custom Apple TV chrome owns playback controls. The title and toolbar stay hidden while the
-  /// standard traffic lights remain visible independently of the auto-hiding playback overlay.
-  private func showWindowChrome(scheduleHide _: Bool = true) {
-    hideWorkItem?.cancel()
-    configureOverlayTitlebar()
-  }
-
-  private func scheduleChromeHide(after delay: TimeInterval = 2.0) {
-    hideWorkItem?.cancel()
-    let work = DispatchWorkItem { [weak self] in self?.hideWindowChrome() }
-    hideWorkItem = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
-  }
-
-  private func hideWindowChrome(requiresActivePlayback: Bool = true) {
-    if requiresActivePlayback, observedPlayer?.rate ?? 0 <= 0 { return }
-    guard let window = hostWindow else { return }
-    window.toolbar?.isVisible = false
-    setTrafficLights(hidden: !trafficLightsVisible, in: window)
-  }
-
-  private func animateTitlebar(in window: NSWindow, showing: Bool, generation: Int) {
-    guard let container = titlebarContainer(in: window) else {
-      if !showing {
-        window.toolbar?.isVisible = false
-        setTrafficLights(hidden: true, in: window)
-      }
+    if sizedWindow === window {
+      let width = window.contentRect(forFrameRect: window.frame).width
+      window.setContentSize(CGSize(width: width, height: (width * videoSize.height / videoSize.width).rounded()))
       return
     }
-    container.wantsLayer = true
-    guard let layer = container.layer else { return }
-    layer.removeAnimation(forKey: "playerChromeTransition")
+    sizedWindow = window
 
-    let distance = max(container.bounds.height, 44)
-    let translation = CABasicAnimation(keyPath: "transform.translation.y")
-    translation.fromValue = showing ? distance : 0
-    translation.toValue = showing ? 0 : distance
-    let opacity = CABasicAnimation(keyPath: "opacity")
-    opacity.fromValue = showing ? 0 : 1
-    opacity.toValue = showing ? 1 : 0
-
-    let group = CAAnimationGroup()
-    group.animations = [translation, opacity]
-    group.duration = 0.22
-    group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-    // Keep it hidden until AppKit has actually removes the toolbar
-    if !showing {
-      group.fillMode = .forwards
-      group.isRemovedOnCompletion = false
-    }
-    CATransaction.begin()
-    CATransaction.setCompletionBlock { [weak self, weak window, weak layer] in
-      guard let self, let window,
-            generation == self.chromeTransitionGeneration,
-            !showing
-      else { return }
-      self.setTrafficLights(hidden: true, in: window)
-      window.toolbar?.isVisible = false
-      layer?.removeAnimation(forKey: "playerChromeTransition")
-    }
-    layer.add(group, forKey: "playerChromeTransition")
-    CATransaction.commit()
-  }
-
-  private func titlebarContainer(in window: NSWindow) -> NSView? {
-    guard let frameView = window.contentView?.superview,
-          var candidate = window.standardWindowButton(.closeButton) as NSView?
-    else { return nil }
-    while let parent = candidate.superview, parent !== frameView {
-      candidate = parent
-    }
-    return candidate.superview === frameView ? candidate : nil
-  }
-
-  private func setTrafficLights(hidden: Bool, in window: NSWindow) {
-    window.standardWindowButton(.closeButton)?.isHidden = hidden
-    window.standardWindowButton(.miniaturizeButton)?.isHidden = hidden
-    window.standardWindowButton(.zoomButton)?.isHidden = hidden
+    // Natural size, shrunk to fit the screen it opened on.
+    let available = (window.screen ?? NSScreen.main)?.visibleFrame.size
+      ?? CGSize(width: videoSize.width, height: videoSize.height)
+    let scale = min(
+      1,
+      min(available.width * 0.9 / videoSize.width, available.height * 0.9 / videoSize.height))
+    window.setContentSize(
+      CGSize(width: (videoSize.width * scale).rounded(), height: (videoSize.height * scale).rounded()))
+    window.center()
   }
 }
 
 extension View {
-  /// Presents the player's failure diagnosis (and pops the player on dismiss) so an unplayable
+  /// Presents the player's failure diagnosis (and closes the player on dismiss) so an unplayable
   /// stream is visible on-device rather than just a silent crossed-out play.
   func playbackErrorAlert(
     title: String,

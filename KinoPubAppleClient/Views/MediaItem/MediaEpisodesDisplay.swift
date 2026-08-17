@@ -27,7 +27,7 @@ struct MediaEpisodeDisplay: Identifiable {
   let downloadVideo: Int?
   let downloadSeason: Int?
   /// Facet: push the episode player. `nil` disables the card.
-  let playRoute: (any Hashable)?
+  let playIntent: PlaybackIntent?
   /// Facet: long-press "Mark as watched/unwatched".
   let toggleWatched: () -> Void
   /// Facet: long-press download submenu (model-built; provider types stay inside).

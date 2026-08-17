@@ -147,11 +147,15 @@ B2B333041ED71DB71F793150 /* MediaDownloadBadge.swift in Sources */ = {isa = PBXB
 		CC09047F2A7BE95D00A71F53 /* AuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC09047E2A7BE95D00A71F53 /* AuthState.swift */; };
 		CC0904812A7C34D200A71F53 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0904802A7C34D200A71F53 /* PlayerView.swift */; };
 		CC0904832A7C353200A71F53 /* PlayerManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0904822A7C353200A71F53 /* PlayerManager.swift */; };
+		D0A1B0012B5C0001DEA00001 /* PlayerWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1B0012B5C0002DEA00001 /* PlayerWindow.swift */; };
+		D0A1B0012B5C0011DEA00011 /* AirPlayRouting.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1B0012B5C0012DEA00011 /* AirPlayRouting.swift */; };
 		CC21151D2A7A8FA7001996BD /* MediaItemModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC21151C2A7A8FA7001996BD /* MediaItemModel.swift */; };
 		DEADBEEF0000000000000001 /* LocalFirstHistoryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000002 /* LocalFirstHistoryRepository.swift */; };
 		DEADBEEF0000000000000003 /* BookmarkPageCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000004 /* BookmarkPageCache.swift */; };
 		DEADBEEF0000000000000005 /* JSONFileCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000006 /* JSONFileCache.swift */; };
 		DEADBEEF0000000000000007 /* MergedHomeFeedRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000008 /* MergedHomeFeedRepository.swift */; };
+		DEADBEEF0000000000000009 /* PosterCard+MediaSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000010 /* PosterCard+MediaSummary.swift */; };
+		DEADBEEF0000000000000011 /* PlayerView+Menus.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000012 /* PlayerView+Menus.swift */; };
 		C0DECAFE0000000000000001 /* MediaDetailCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DECAFE0000000000000002 /* MediaDetailCache.swift */; };
 		CC2115212A7AA6F8001996BD /* String+Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC2115202A7AA6F8001996BD /* String+Localization.swift */; };
 		CC439CF52A83CC1400E00B36 /* UserService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC439CF42A83CC1400E00B36 /* UserService.swift */; };
@@ -344,12 +348,16 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 		CC09047E2A7BE95D00A71F53 /* AuthState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthState.swift; sourceTree = "<group>"; };
 		CC0904802A7C34D200A71F53 /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerView.swift; sourceTree = "<group>"; };
 		CC0904822A7C353200A71F53 /* PlayerManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerManager.swift; sourceTree = "<group>"; };
+		D0A1B0012B5C0002DEA00001 /* PlayerWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerWindow.swift; sourceTree = "<group>"; };
+		D0A1B0012B5C0012DEA00011 /* AirPlayRouting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirPlayRouting.swift; sourceTree = "<group>"; };
 		CC21151C2A7A8FA7001996BD /* MediaItemModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaItemModel.swift; sourceTree = "<group>"; };
 		C0DECAFE0000000000000002 /* MediaDetailCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDetailCache.swift; path = "KinoPubAppleClient/Services/MediaDetailCache.swift"; sourceTree = SOURCE_ROOT; };
 		DEADBEEF0000000000000002 /* LocalFirstHistoryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalFirstHistoryRepository.swift; path = "KinoPubAppleClient/Services/LocalFirstHistoryRepository.swift"; sourceTree = SOURCE_ROOT; };
 		DEADBEEF0000000000000004 /* BookmarkPageCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BookmarkPageCache.swift; path = "KinoPubAppleClient/Services/BookmarkPageCache.swift"; sourceTree = SOURCE_ROOT; };
 		DEADBEEF0000000000000006 /* JSONFileCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = JSONFileCache.swift; path = "KinoPubAppleClient/Services/JSONFileCache.swift"; sourceTree = SOURCE_ROOT; };
 		DEADBEEF0000000000000008 /* MergedHomeFeedRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MergedHomeFeedRepository.swift; path = "KinoPubAppleClient/Services/MergedHomeFeedRepository.swift"; sourceTree = SOURCE_ROOT; };
+		DEADBEEF0000000000000010 /* PosterCard+MediaSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PosterCard+MediaSummary.swift"; path = "KinoPubAppleClient/Views/Components/PosterCard+MediaSummary.swift"; sourceTree = SOURCE_ROOT; };
+		DEADBEEF0000000000000012 /* PlayerView+Menus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlayerView+Menus.swift"; path = "KinoPubAppleClient/Views/Player/PlayerView+Menus.swift"; sourceTree = SOURCE_ROOT; };
 		CC2115202A7AA6F8001996BD /* String+Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "String+Localization.swift"; sourceTree = "<group>"; };
 		CC439CF42A83CC1400E00B36 /* UserService.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = UserService.swift; sourceTree = "<group>"; };
 		CC6025492AFE7191003D8391 /* DownloadMeta.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadMeta.swift; sourceTree = "<group>"; };
@@ -566,6 +574,8 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				DEADBEEF0000000000000004 /* BookmarkPageCache.swift */,
 				DEADBEEF0000000000000006 /* JSONFileCache.swift */,
 				DEADBEEF0000000000000008 /* MergedHomeFeedRepository.swift */,
+				DEADBEEF0000000000000010 /* PosterCard+MediaSummary.swift */,
+				DEADBEEF0000000000000012 /* PlayerView+Menus.swift */,
 				C0DECAFE0000000000000002 /* MediaDetailCache.swift */,
 				0140DF7FB5B8BE7013C4F614 /* Anime365Config.swift */,
 				15C033232177EB3AABA3AD4F /* IMDbTrailerProvider.swift */,
@@ -995,6 +1005,8 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				BBBBBBBB0000000000000003 /* MacNativePlayer.swift */,
 				CC0904802A7C34D200A71F53 /* PlayerView.swift */,
 				CC0904822A7C353200A71F53 /* PlayerManager.swift */,
+				D0A1B0012B5C0002DEA00001 /* PlayerWindow.swift */,
+				D0A1B0012B5C0012DEA00011 /* AirPlayRouting.swift */,
 			);
 			path = Player;
 			sourceTree = "<group>";
@@ -1309,6 +1321,8 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				DEADBEEF0000000000000003 /* BookmarkPageCache.swift in Sources */,
 				DEADBEEF0000000000000005 /* JSONFileCache.swift in Sources */,
 				DEADBEEF0000000000000007 /* MergedHomeFeedRepository.swift in Sources */,
+				DEADBEEF0000000000000009 /* PosterCard+MediaSummary.swift in Sources */,
+				DEADBEEF0000000000000011 /* PlayerView+Menus.swift in Sources */,
 				CC71E6F82A6C0626004AFB3F /* ProfileView.swift in Sources */,
 				CC88E1E72A6586E600E9387F /* RootView.swift in Sources */,
 				CCF3882F2A718EAA00242581 /* BundleConfiguration.swift in Sources */,
@@ -1407,6 +1421,8 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				CC60254D2AFF548B003D8391 /* UserActionsService.swift in Sources */,
 				CC8203022A86BB0F0041079A /* SidebarView.swift in Sources */,
 				CC0904832A7C353200A71F53 /* PlayerManager.swift in Sources */,
+				D0A1B0012B5C0001DEA00001 /* PlayerWindow.swift in Sources */,
+				D0A1B0012B5C0011DEA00011 /* AirPlayRouting.swift in Sources */,
 				E60000000000000000000001 /* PlaybackSession.swift in Sources */,
 				E60000000000000000000002 /* WatchProgressSync.swift in Sources */,
 				E60000000000000000000003 /* PlaybackSourceRepository.swift in Sources */,

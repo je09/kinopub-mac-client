@@ -3,10 +3,15 @@
 //  KinoPubAppleClient
 //
 
+import AppKit
 import SwiftUI
 import KinoPubKit
 import KinoPubUI
 
+/// Mirrors the macOS 26 System Settings chrome: a Liquid Glass sidebar (icons + titles)
+/// with a detail pane on the right. Built on `NavigationSplitView` — the same structure
+/// the main window uses — so the sidebar toggle can be removed without breaking layout
+/// (TabView + `.sidebarAdaptable` has no way to drop that button on macOS 26).
 struct SettingsView: View {
   @EnvironmentObject private var windowSettings: WindowSettings
   @EnvironmentObject private var appearance: AppearanceSettings
@@ -16,6 +21,7 @@ struct SettingsView: View {
   @StateObject private var model: PreferencesSettingsModel
   @State private var cacheBytes = 0
   @State private var showStorage = false
+  @State private var selection: SettingsPane? = .appearance
 
   private let imageCache: ImageCacheActions
   private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
@@ -29,33 +35,20 @@ struct SettingsView: View {
   }
 
   var body: some View {
-    TabView {
-      appearanceSettings
-        .tabItem { Label("Appearance".localized, systemImage: "paintbrush") }
-
-      NavigationStack { generalSettings }
-        .tabItem { Label("General".localized, systemImage: "gearshape") }
-
-      ProviderSettingsView(
-        preferences: features.providerPreferenceStore,
-        accounts: features.providerAccounts,
-        animeConfig: features.animeConfig)
-        .tabItem { Label("Sources".localized, systemImage: "globe") }
-
-      storageSettings
-        .tabItem { Label("Storage".localized, systemImage: "internaldrive") }
-
-      aboutSettings
-        .tabItem { Label("About".localized, systemImage: "info.circle") }
+    NavigationSplitView {
+      List(selection: $selection) {
+        ForEach(SettingsPane.allCases) { pane in
+          Label(pane.title.localized, systemImage: pane.icon)
+            .tag(pane)
+        }
+      }
+      .listStyle(.sidebar)
+      .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 240)
+    } detail: {
+      detailPane
     }
-    .padding(20)
-    .frame(
-      minWidth: 540,
-      idealWidth: 620,
-      maxWidth: 760,
-      minHeight: 440,
-      idealHeight: 520,
-      maxHeight: 700)
+    .task { SettingsWindowChrome.apply() }
+    .frame(minWidth: 620, idealWidth: 720, maxWidth: 880, minHeight: 440, idealHeight: 520, maxHeight: 720)
     .onAppear { refreshCacheUsage() }
     .sheet(isPresented: $showStorage) {
       StorageBreakdownView(store: features.downloads.makeStorageStore())
@@ -66,6 +59,20 @@ struct SettingsView: View {
         message: Text("The app will restart to apply the language change."),
         primaryButton: .default(Text("OK")) { model.restartApplication() },
         secondaryButton: .cancel())
+    }
+  }
+
+  @ViewBuilder
+  private var detailPane: some View {
+    switch selection ?? .appearance {
+    case .appearance: appearanceSettings
+    case .general: NavigationStack { generalSettings }
+    case .sources: ProviderSettingsView(
+      preferences: features.providerPreferenceStore,
+      accounts: features.providerAccounts,
+      animeConfig: features.animeConfig)
+    case .storage: storageSettings
+    case .about: aboutSettings
     }
   }
 
@@ -177,7 +184,6 @@ struct SettingsView: View {
       }
     }
     .formStyle(.grouped)
-    .navigationTitle("General".localized)
   }
 
   private var storageSettings: some View {
@@ -211,14 +217,14 @@ struct SettingsView: View {
       Section {
         creditRow(
           role: "Original author".localized,
-          name: "Kirill Kunst (leoru)",
+          name: "Kirill Kunst",
           url: "https://github.com/leoru/kinopub-apple-client")
         creditRow(
-          role: "Developer".localized,
+          role: "Major contributor".localized,
           name: "Dungeon Master",
           url: "https://github.com/dungeon-master-xx/kinopub-apple-client")
         creditRow(
-          role: "Current maintainer".localized,
+          role: "Maintainer".localized,
           name: "je09",
           url: "https://github.com/je09/kinopub-mac-client")
       } header: {
@@ -251,9 +257,12 @@ struct SettingsView: View {
   private func creditRow(role: String, name: String, url: String) -> some View {
     if let url = URL(string: url) {
       Link(destination: url) {
-        LabeledContent(role) {
-          Label(name, systemImage: "person.circle")
+        LabeledContent {
+          Label(name, systemImage: "person.crop.circle")
+        } label: {
+          Text(role)
         }
+        .foregroundStyle(appearance.accent.color)
       }
     }
   }
@@ -263,6 +272,7 @@ struct SettingsView: View {
     if let url = URL(string: url) {
       Link(destination: url) {
         Label(title.localized, systemImage: systemImage)
+          .foregroundStyle(appearance.accent.color)
           .frame(maxWidth: .infinity, alignment: .leading)
       }
     }
@@ -270,5 +280,51 @@ struct SettingsView: View {
 
   private func refreshCacheUsage() {
     cacheBytes = imageCache.diskUsageBytes()
+  }
+}
+
+/// Removes the sidebar toggle from the SwiftUI-owned Settings toolbar **without replacing the
+/// NSToolbar** (replacing it breaks the KVO observers SwiftUI installs on the window). The
+/// Settings scene's window has a stable identifier, and the toggle is a plain toolbar item that
+/// can be dropped in place; forcing `.unified` keeps the sidebar wrapping the traffic lights
+/// exactly like System Settings.
+private enum SettingsWindowChrome {
+  static func apply() {
+    guard let window = NSApp.windows.first(where: {
+      $0.identifier?.rawValue == "com_apple_SwiftUI_Settings_window"
+    }) else { return }
+
+    window.toolbarStyle = .unified
+    guard let toolbar = window.toolbar else { return }
+    let toggleID = "com.apple.SwiftUI.navigationSplitView.toggleSidebar"
+    let index = toolbar.items.firstIndex { $0.itemIdentifier.rawValue == toggleID }
+    if let index { toolbar.removeItem(at: index) }
+  }
+}
+
+/// Identifies the System-Settings-style sidebar panes.
+private enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
+  case appearance, general, sources, storage, about
+
+  var id: String { rawValue }
+
+  var title: String {
+    switch self {
+    case .appearance: "Appearance"
+    case .general: "General"
+    case .sources: "Sources"
+    case .storage: "Storage"
+    case .about: "About"
+    }
+  }
+
+  var icon: String {
+    switch self {
+    case .appearance: "paintbrush"
+    case .general: "gearshape"
+    case .sources: "globe"
+    case .storage: "internaldrive"
+    case .about: "info.circle"
+    }
   }
 }

@@ -49,6 +49,7 @@ struct KinoPubAppleClientApp: App {
     // destinations still own the visible navigation title inside the content hierarchy.
     WindowGroup("KinoPub") {
       RootView()
+        .playerWindowPresentation(dependencies.playerWindowCoordinator)
         .environment(\.featureFactories, dependencies.featureFactories)
         .environment(\.kinoImageLoader, dependencies.imageLoader)
         .environment(\.kinoBackdropVideoProvider, AppBackdropVideoProvider())
@@ -95,6 +96,32 @@ struct KinoPubAppleClientApp: App {
       SidebarCommands()
       KinoPubCommands(navigationState: navigationState)
     }
+
+    // One player window for the whole app (TV.app behaviour): starting new content while it is
+    // open swaps the item in place. `Window` — not `WindowGroup` — is what makes that single
+    // instance structural instead of something the coordinator has to police.
+    Window("Player".localized, id: PlayerWindowScene.identifier) {
+      PlayerWindowContent(coordinator: dependencies.playerWindowCoordinator)
+        .environment(\.featureFactories, dependencies.featureFactories)
+        .environment(
+          \.kinoRemoteVideoPlaybackEnabled,
+          dependencies.remoteVideoPlaybackEnabled)
+        .environment(\.appNotificationCenter, dependencies.notificationCenter)
+        .environment(\.libraryViewState, dependencies.libraryState)
+        .environmentObject(dependencies.libraryState)
+        .environmentObject(navigationState)
+    }
+    // Titlebar-less like TV.app's player: the traffic lights float over the video at the tight
+    // inset a toolbar-less window gives them, and `PlayerView` fades them with the rest of the
+    // chrome. Keep the style here — hiding the toolbar from inside the view removes the buttons.
+    .windowStyle(.hiddenTitleBar)
+    .defaultSize(
+      width: PlayerWindowScene.fallbackSize.width,
+      height: PlayerWindowScene.fallbackSize.height)
+    // The window resizes itself to the video's natural size on load and stays aspect-locked from
+    // there (see `PlayerSurfaceView.applyVideoSize`); this only keeps SwiftUI's floor in play.
+    .windowResizability(.contentMinSize)
+    .commandsRemoved()
 
     Settings {
       SettingsView(

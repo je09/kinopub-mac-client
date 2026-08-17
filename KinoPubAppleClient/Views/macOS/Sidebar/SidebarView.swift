@@ -155,6 +155,12 @@ struct SidebarView: View {
     // sidebar keeps its identity, scroll position, and selection animation.
     NavigationSplitView(columnVisibility: $navigationState.columnVisibility) {
       Sidebar(selection: $navigationState.sidebarSelection)
+        // Must live at the column call site: applied inside `Sidebar`'s own body SwiftUI ignores
+        // it, which is what left the sidebar at its default 148pt instead of TV.app's 220pt.
+        .navigationSplitViewColumnWidth(
+          min: AppleTVLayout.sidebarWidth,
+          ideal: AppleTVLayout.sidebarWidth,
+          max: AppleTVLayout.sidebarWidth)
     } detail: {
       detailContent
     }

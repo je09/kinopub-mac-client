@@ -34,6 +34,7 @@ struct AppDependencies {
   let homeBrowseSettings: HomeBrowseSettings
   let windowSettings: WindowSettings
   let sectionVisibility: SectionVisibilityStore
+  let playerWindowCoordinator: PlayerWindowCoordinator
   let libraryState: LibraryViewState
   let accountProfile: AccountProfileState
   let featureFactories: FeatureFactories
@@ -195,6 +196,7 @@ struct AppDependencies {
       windowLevel: .live)
     let sectionVisibility = SectionVisibilityStore(
       persistence: UserDefaultsSectionVisibilityPersistence(defaults: defaults))
+    let playerWindowCoordinator = PlayerWindowCoordinator()
 
     let storageRepository = StorageUsageRepository(
       fileMetadata: fileMetadata,
@@ -272,6 +274,7 @@ struct AppDependencies {
       homeBrowseSettings: homeBrowseSettings,
       windowSettings: windowSettings,
       sectionVisibility: sectionVisibility,
+      playerWindowCoordinator: playerWindowCoordinator,
       libraryState: libraryState,
       accountProfile: accountProfile,
       featureFactories: featureFactories,
@@ -360,6 +363,7 @@ struct AppDependencies {
       windowLevel: .disabled)
     let sectionVisibility = SectionVisibilityStore(
       persistence: InMemorySectionVisibilityPersistence())
+    let playerWindowCoordinator = PlayerWindowCoordinator()
 
     let featureFactories = makeFeatureFactories(
       authService: authService,
@@ -416,6 +420,7 @@ struct AppDependencies {
       homeBrowseSettings: homeBrowseSettings,
       windowSettings: windowSettings,
       sectionVisibility: sectionVisibility,
+      playerWindowCoordinator: playerWindowCoordinator,
       libraryState: libraryState,
       accountProfile: accountProfile,
       featureFactories: featureFactories,

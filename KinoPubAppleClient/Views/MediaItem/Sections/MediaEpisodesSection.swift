@@ -16,6 +16,7 @@ struct MediaEpisodesSection: View {
   @ObservedObject var model: MediaItemModel
   @EnvironmentObject private var libraryState: LibraryViewState
   @EnvironmentObject private var homeSettings: HomeBrowseSettings
+  @Environment(\.openPlayer) private var openPlayer
 
   @ViewBuilder
   var body: some View {
@@ -31,8 +32,10 @@ struct MediaEpisodesSection: View {
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: 14) {
               ForEach(model.episodeDisplays(in: season.number)) { episode in
-                if let playRoute = episode.playRoute {
-                  NavigationLink(value: playRoute) {
+                if let intent = episode.playIntent {
+                  Button {
+                    openPlayer(intent)
+                  } label: {
                     episodeCard(episode)
                   }
                   .buttonStyle(.plain)

@@ -23,7 +23,7 @@ nonisolated enum ThreeDMode: String, CaseIterable, Identifiable, Sendable {
   var isAnaglyph: Bool { self == .sbsAnaglyph || self == .ouAnaglyph }
 }
 
-nonisolated enum WatchMode: Sendable {
+nonisolated enum WatchMode: Hashable, Sendable {
   case media
   case trailer
 }

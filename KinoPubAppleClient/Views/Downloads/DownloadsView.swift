@@ -17,6 +17,7 @@ struct DownloadsView: View {
   private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   @StateObject private var catalog: DownloadsCatalog
   @Environment(\.sectionEmbedded) private var sectionEmbedded
+  @Environment(\.openPlayer) private var openPlayer
   @State private var showStorage = false
   
   init(catalog: @autoclosure @escaping () -> DownloadsCatalog) {
@@ -107,9 +108,9 @@ struct DownloadsView: View {
   }
   
   /// `NavigationLink` in a macOS `List` row can lose the click to the row itself, so push directly.
-  private func playRow<Label: View>(_ route: Route, @ViewBuilder label: () -> Label) -> some View {
+  private func playRow<Label: View>(_ intent: PlaybackIntent, @ViewBuilder label: () -> Label) -> some View {
     Button {
-      navigationState.downloadsRoutes.append(route)
+      openPlayer(intent)
     } label: {
       label()
     }
@@ -152,7 +153,7 @@ struct DownloadsView: View {
   
   var downloadedFilesList: some View {
     ForEach(catalog.downloadedItems, id: \.originalURL) { fileInfo in
-      playRow(Route.player(fileInfo.metadata.playbackItem)) {
+      playRow(PlaybackIntent(item: fileInfo.metadata.playbackItem)) {
         DownloadedItemView(
           mediaItem: fileInfo.metadata,
           progress: nil,
@@ -161,7 +162,7 @@ struct DownloadsView: View {
       }
       .contextMenu {
         Button {
-          navigationState.downloadsRoutes.append(.player(fileInfo.metadata.playbackItem))
+          openPlayer(fileInfo.metadata.playbackItem)
         } label: {
           Label("Play".localized, systemImage: "play.fill")
         }

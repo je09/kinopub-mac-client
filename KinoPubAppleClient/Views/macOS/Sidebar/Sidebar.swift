@@ -46,11 +46,6 @@ struct Sidebar: View {
         accent: appearance.accent.color)
     )
     .navigationTitle(Text(verbatim: "\u{200B}"))
-    .navigationSplitViewColumnWidth(
-      min: AppleTVLayout.sidebarWidth,
-      ideal: AppleTVLayout.sidebarWidth,
-      max: AppleTVLayout.sidebarWidth
-    )
     .animation(
       reduceMotion ? nil : .easeInOut(duration: 0.2),
       value: appearance.sidebarDensity)
