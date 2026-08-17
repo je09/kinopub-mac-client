@@ -9,6 +9,7 @@ import Foundation
 import SwiftUI
 
 /// ErrorHandler is a class that handles error states and provides methods to set and reset errors.
+@MainActor
 final class ErrorHandler: ObservableObject {
   
   /// State is a struct that holds the error message and a flag to indicate whether to show the error.

@@ -9,6 +9,7 @@ import Foundation
 import KinoPubDomain
 import SwiftUI
 
+@MainActor
 class NavigationState: ObservableObject {
   @Published var columnVisibility = NavigationSplitViewVisibility.all
   @Published var sidebarSelection: SidebarItem? = .new
