@@ -663,7 +663,7 @@ final class PlayerManager: ObservableObject {
   private func seedContinueTime() {
     guard watchMode == .media,
           let entry = localProgressStore.entry(
-            forId: playItem.contentID.integerValue ?? 0,
+            for: playItem.contentID,
             season: playItem.seasonNumber,
             episode: playItem.episodeNumber),
           entry.position > 0

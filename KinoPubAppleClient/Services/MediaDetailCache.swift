@@ -4,6 +4,7 @@
 //
 //  Last-known detail screen state (one JSON file per content id) — a thin typed view over the
 //  shared JSONFileCache. The screen opens from the cache instantly and refreshes in the background.
+//  Keys are provider-qualified (kino.pub-123 vs anime365-123) and entries are purged past a TTL.
 //
 
 import Foundation
@@ -26,10 +27,14 @@ struct MediaDetailCacheEntry: Codable {
 }
 
 final class MediaDetailCache {
+  /// Entries older than this are stale.
+  static let entryTTL: TimeInterval = 30 * 24 * 60 * 60
+
   private let cache: JSONFileCache<MediaDetailCacheEntry>
 
   init(directory: URL) {
     self.cache = JSONFileCache(directory: directory)
+    purgeStaleEntries()
   }
 
   static func defaultDirectory() -> URL {
@@ -37,10 +42,36 @@ final class MediaDetailCache {
   }
 
   func load(contentID: ContentID) -> MediaDetailCacheEntry? {
-    cache.load(forKey: contentID.rawValue)
+    guard let entry = cache.load(forKey: Self.key(for: contentID)),
+          Date().timeIntervalSince(entry.cachedAt) <= Self.entryTTL
+    else { return nil }
+    return entry
   }
 
   func save(contentID: ContentID, entry: MediaDetailCacheEntry) {
-    cache.save(entry, forKey: contentID.rawValue)
+    cache.save(entry, forKey: Self.key(for: contentID))
+  }
+
+  /// Removes every cached snapshot (account switch / logout).
+  func clearAll() {
+    cache.clearAll()
+  }
+
+  /// Provider-qualified cache key: numeric ids collide across providers, so the provider is part
+  /// of the key (e.g. `kino.pub-123` vs `anime365-123`).
+  private static func key(for contentID: ContentID) -> String {
+    "\(contentID.provider.rawValue)-\(contentID.rawValue)"
+  }
+
+  /// Bounds directory growth by dropping snapshots past the TTL (timestamped by `cachedAt`).
+  private func purgeStaleEntries() {
+    let now = Date()
+    for url in cache.fileURLs() {
+      guard let data = try? Data(contentsOf: url),
+            let entry = try? JSONDecoder().decode(MediaDetailCacheEntry.self, from: data),
+            now.timeIntervalSince(entry.cachedAt) > Self.entryTTL
+      else { continue }
+      try? FileManager.default.removeItem(at: url)
+    }
   }
 }

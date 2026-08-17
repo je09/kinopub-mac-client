@@ -23,7 +23,7 @@ final class HomeBrowseSettings: ObservableObject {
     didSet { defaults.set(showsEpisodeIMDbRatings, forKey: Self.episodeRatingsKey) }
   }
 
-  init(defaults: UserDefaults = .standard) {
+  init(defaults: UserDefaults) {
     self.defaults = defaults
     ratingSource = defaults.string(forKey: Self.ratingSourceKey)
       .flatMap(HomeRatingSource.init(rawValue:)) ?? .imdb

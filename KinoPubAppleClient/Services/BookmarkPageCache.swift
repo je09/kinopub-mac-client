@@ -22,10 +22,20 @@ final class BookmarkPageCache {
   }
 
   func load(folder: LibraryFolder) -> [MediaSummary]? {
-    cache.load(forKey: folder.id.rawValue)
+    cache.load(forKey: Self.key(for: folder.id))
   }
 
   func save(folder: LibraryFolder, items: [MediaSummary]) {
-    cache.save(items, forKey: folder.id.rawValue)
+    cache.save(items, forKey: Self.key(for: folder.id))
+  }
+
+  /// Removes every cached page (account switch / logout).
+  func clearAll() {
+    cache.clearAll()
+  }
+
+  /// Folder ids are numeric and collide across providers; the provider is part of the key.
+  private static func key(for folderID: BookmarkFolderID) -> String {
+    "\(folderID.provider.rawValue)-\(folderID.rawValue)"
   }
 }

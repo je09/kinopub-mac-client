@@ -18,6 +18,7 @@ struct ProviderSettingsView: View {
   @State private var connectError: String?
   @State private var isConnecting = false
   @State private var showCredentialsPrompt = false
+  @State private var pendingProvider: ProviderID?
   @State private var email = ""
   @State private var password = ""
 
@@ -115,7 +116,11 @@ struct ProviderSettingsView: View {
       Button("Connect".localized) {
         performConnect()
       }
-      Button("Cancel".localized, role: .cancel) {}
+      Button("Cancel".localized, role: .cancel) {
+        pendingProvider = nil
+        email = ""
+        password = ""
+      }
     } message: {
       Text("Sign in on smotret-anime.com to link your account.".localized)
     }
@@ -124,22 +129,38 @@ struct ProviderSettingsView: View {
 
   private func connect(_ provider: ProviderID) {
     guard !isConnecting else { return }
-    showCredentialsPrompt = true
+    pendingProvider = provider
+    if accounts.requiresCredentialsConnect(provider) {
+      showCredentialsPrompt = true
+    } else {
+      isConnecting = true
+      Task {
+        defer { isConnecting = false }
+        do {
+          try await accounts.connect(provider)
+        } catch {
+          connectError = error.localizedDescription
+        }
+      }
+    }
   }
 
   private func performConnect() {
     guard !isConnecting else { return }
+    guard pendingProvider != nil else { return }
     isConnecting = true
     Task {
       defer { isConnecting = false }
       do {
-        // The pending connect is always the Anime365 account (the only one connectable here);
-        // the provider identity stays in ProviderAccounts.
+        // Only the credential-connectable provider (Anime365) reaches this prompt.
         try await accounts.connectWithCredentials(email: email, password: password)
+        pendingProvider = nil
         email = ""
         password = ""
       } catch {
         connectError = error.localizedDescription
+        // Credentials are transient — never keep them after a failed attempt.
+        password = ""
       }
     }
   }

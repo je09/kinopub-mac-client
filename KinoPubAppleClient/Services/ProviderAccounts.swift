@@ -53,6 +53,12 @@ final class ProviderAccounts: ObservableObject {
     providerID != .kinoPub && status(for: providerID) == .unauthorized
   }
 
+  /// Whether connecting this provider from Settings needs the credentials prompt (kino.pub uses
+  /// device activation; Anime365 signs in with site credentials).
+  func requiresCredentialsConnect(_ providerID: ProviderID) -> Bool {
+    providerID == .anime365
+  }
+
   func connect(_ providerID: ProviderID) async throws {
     try await sessions.connect(providerID)
     refreshStatuses()
@@ -63,6 +69,7 @@ final class ProviderAccounts: ObservableObject {
   func connectWithCredentials(email: String, password: String) async throws {
     await anime365Credentials?.set(email: email, password: password)
     try await sessions.connect(.anime365)
+    refreshStatuses()
   }
 
   func disconnect(_ providerID: ProviderID) async {

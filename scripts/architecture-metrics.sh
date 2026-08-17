@@ -48,7 +48,7 @@ view_platform_dependency_violations="$(count_matches '(UserDefaults\.standard|Fi
 defaulted_live_dependency_violations="$(count_matches '((Service|Repository|Store|Clock|Preferences|Metadata|Command|Notification|Platform|Session|UserDefaults|FileManager)[^=]*= \.(live|continuous|shared|default)|startMonitoring[^=]*= true|URLSessionImpl\(session: \.shared\))' KinoPubAppleClient Packages/*/Sources -g '*.swift')"
 implicit_preview_environment_violations="$(count_matches 'appPreviewEnvironment\(\)' KinoPubAppleClient -g '*.swift')"
 live_image_environment_defaults="$(count_matches 'defaultValue.*ImageCache\.shared' Packages/KinoPubUI/Sources -g '*.swift')"
-live_video_environment_defaults="$(count_matches 'defaultValue = true' Packages/KinoPubUI/Sources/KinoPubUI/Components/AppleTV/HeroBackdrop.swift)"
+live_video_environment_defaults="$(count_matches 'defaultValue = true' Packages/KinoPubUI/Sources/KinoPubUI/Components/Hero/HeroBackdrop.swift)"
 dependency_lifecycle_docs="$(if [[ -s docs/dependency-lifecycle.md ]]; then echo 1; else echo 0; fi)"
 phase5_view_storage="$(count_matches '@AppStorage|UserDefaults' KinoPubAppleClient/Views/MediaItem KinoPubAppleClient/Views/Search KinoPubAppleClient/Views/Auth -g '*.swift')"
 phase5_view_filesystem="$(count_matches 'FileManager|NSHomeDirectory|attributesOfItem|enumerator' KinoPubAppleClient/Views/MediaItem KinoPubAppleClient/Views/Search KinoPubAppleClient/Views/Auth -g '*.swift')"

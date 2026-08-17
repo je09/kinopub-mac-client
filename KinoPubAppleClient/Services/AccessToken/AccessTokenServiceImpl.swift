@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import KinoPubBackend
 
 extension Key where Value: Token {
   static var token: Key { .init(rawValue: "com.kunst.kinopub.token") }
@@ -28,7 +29,8 @@ nonisolated public final class AccessTokenServiceImpl: AccessTokenService, Senda
   }
   
   func clear() {
-    storage.clear()
+    // Only this provider's token — the store is shared with per-provider sessions (ADR-0003 §5).
+    storage.setObject(nil as AccessToken?, for: .token)
   }
   
 }

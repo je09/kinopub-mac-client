@@ -219,6 +219,15 @@ final class LocalWatchProgressStore {
     clear(contentID)
   }
 
+  /// Removes every resume point for one provider (kino.pub logout must not wipe Anime365 marks).
+  func clear(provider: ProviderID) {
+    lock.lock(); defer { lock.unlock() }
+    let affected = entries.keys.filter { $0.provider == provider }
+    guard !affected.isEmpty else { return }
+    for key in affected { entries[key] = nil }
+    persist()
+  }
+
   // MARK: - Persistence
 
   private func load() {

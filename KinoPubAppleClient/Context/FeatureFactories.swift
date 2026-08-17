@@ -36,8 +36,6 @@ extension Optional where Wrapped == FeatureFactories {
 
 struct FeatureFactories {
   let providerPreferenceStore: ProviderPreferenceStore
-  let anime365Provider: Anime365Provider
-  let providerSessionStore: ProviderSessionStore
   let providerAccounts: ProviderAccounts
   let animeConfig: Anime365Config
   let auth: AuthFeatureFactory
@@ -167,8 +165,8 @@ struct LibraryFeatureFactory {
   let bookmarkItemsRepository: any BookmarkFolderItemsRepository
   let localProgressStore: LocalWatchProgressStore
   let libraryState: LibraryViewState
-  /// Last-known bookmark folder contents (one JSON file per folder); cache-first on open.
-  private let bookmarkPageCache = BookmarkPageCache(directory: BookmarkPageCache.defaultDirectory())
+  /// Last-known bookmark folder contents; owned by the composition root (cleared on logout).
+  let bookmarkPageCache: BookmarkPageCache
   let authState: AuthState
   let errorHandler: ErrorHandler
 
@@ -259,13 +257,13 @@ struct MediaFeatureFactory {
   let makeNotificationCenter: () -> NotificationCenter
   let errorHandler: ErrorHandler
 
+  /// Last-known detail screen state; owned by the composition root (cleared on logout).
+  let mediaDetailCache: MediaDetailCache
+
   /// kino.pub recommendation semantics (genre + director/cast filters).
   private nonisolated var kinoRecommendationAdapter: KinoPubRecommendationAdapter {
     KinoPubRecommendationAdapter(search: kinoSearchAdapter)
   }
-
-  /// Last-known detail screen state (one JSON file per content id).
-  private let mediaDetailCache = MediaDetailCache(directory: MediaDetailCache.defaultDirectory())
 
   @MainActor func makeMediaItemModel(id: Int) -> MediaItemModel {
     MediaItemModel(

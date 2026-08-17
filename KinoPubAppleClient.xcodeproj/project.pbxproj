@@ -43,6 +43,7 @@ E874E55BE6602B40900B8367 /* CastCrewMember.swift in Sources */ = {isa = PBXBuild
 		BBBBBBBB0000000000010001 /* DeviceAuthorizationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBBBBB0000000000000001 /* DeviceAuthorizationCoordinator.swift */; };
 		D00000000000000000000001 /* AuthModelPollingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000010 /* AuthModelPollingTests.swift */; };
 		D00000000000000000000004 /* LocalWatchProgressStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000014 /* LocalWatchProgressStoreTests.swift */; };
+		DEADBEEF0000000000000013 /* MediaDetailCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000014 /* MediaDetailCacheTests.swift */; };
 		D00000000000000000000005 /* MediaDetailsModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000015 /* MediaDetailsModelTests.swift */; };
 		D0000000000000000000001A /* MediaMetadataDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0000000000000000000001B /* MediaMetadataDisplayTests.swift */; };
 		D0000000000000000000001C /* MediaHeroDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0000000000000000000001D /* MediaHeroDisplayTests.swift */; };
@@ -258,6 +259,7 @@ DAFDC896B6E380D2898ADCDD /* HeroPlayFacet.swift */ = {isa = PBXFileReference; la
 		BBBBBBBB0000000000000001 /* DeviceAuthorizationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceAuthorizationCoordinator.swift; sourceTree = "<group>"; };
 		D00000000000000000000010 /* AuthModelPollingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthModelPollingTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000014 /* LocalWatchProgressStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalWatchProgressStoreTests.swift; sourceTree = "<group>"; };
+		DEADBEEF0000000000000014 /* MediaDetailCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaDetailCacheTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000015 /* MediaDetailsModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaDetailsModelTests.swift; sourceTree = "<group>"; };
 		D0000000000000000000001B /* MediaMetadataDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaMetadataDisplayTests.swift; sourceTree = "<group>"; };
 		D0000000000000000000001D /* MediaHeroDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaHeroDisplayTests.swift; sourceTree = "<group>"; };
@@ -803,6 +805,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				BBBBBBBB0000000000020001 /* MediaDetailHierarchyTests.swift */,
 				D00000000000000000000010 /* AuthModelPollingTests.swift */,
 				D00000000000000000000014 /* LocalWatchProgressStoreTests.swift */,
+				DEADBEEF0000000000000014 /* MediaDetailCacheTests.swift */,
 				D00000000000000000000015 /* MediaDetailsModelTests.swift */,
 				D0000000000000000000001B /* MediaMetadataDisplayTests.swift */,
 				D0000000000000000000001D /* MediaHeroDisplayTests.swift */,
@@ -1249,6 +1252,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				BBBBBBBB0000000000030001 /* MediaDetailHierarchyTests.swift in Sources */,
 				D00000000000000000000001 /* AuthModelPollingTests.swift in Sources */,
 				D00000000000000000000004 /* LocalWatchProgressStoreTests.swift in Sources */,
+				DEADBEEF0000000000000013 /* MediaDetailCacheTests.swift in Sources */,
 				D00000000000000000000005 /* MediaDetailsModelTests.swift in Sources */,
 				D0000000000000000000001A /* MediaMetadataDisplayTests.swift in Sources */,
 				D0000000000000000000001C /* MediaHeroDisplayTests.swift in Sources */,

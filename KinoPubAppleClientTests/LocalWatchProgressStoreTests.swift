@@ -103,6 +103,38 @@ final class LocalWatchProgressStoreTests: XCTestCase {
     
     XCTAssertTrue(store.allEntries().isEmpty)
   }
+
+  // The provider-aware read path must not route through the legacy numeric overload.
+  func testEntriesAreKeyedByProviderNotNumericId() {
+    let store = LocalWatchProgressStore(fileURL: fileURL)
+    let kino = ContentID(provider: .kinoPub, rawValue: "42")!
+    let anime = ContentID(provider: .anime365, rawValue: "42")!
+    store.register(kino)
+    store.register(anime)
+
+    store.recordProgress(contentID: kino, position: 30, duration: 100, season: 1, episode: 2)
+    store.recordProgress(contentID: anime, position: 80, duration: 100, season: 1, episode: 2)
+
+    // Same numeric id, different providers: each resolves its own resume point.
+    XCTAssertEqual(store.entry(for: kino, season: 1, episode: 2)?.position, 30)
+    XCTAssertEqual(store.entry(for: anime, season: 1, episode: 2)?.position, 80)
+  }
+
+  // Clearing one provider must never wipe another provider's marks.
+  func testClearProviderKeepsOtherProviders() {
+    let store = LocalWatchProgressStore(fileURL: fileURL)
+    let kino = ContentID(provider: .kinoPub, rawValue: "1")!
+    let anime = ContentID(provider: .anime365, rawValue: "1")!
+    store.register(kino)
+    store.register(anime)
+    store.recordProgress(contentID: kino, position: 40, duration: 100, season: nil, episode: nil)
+    store.recordProgress(contentID: anime, position: 50, duration: 100, season: nil, episode: nil)
+
+    store.clear(provider: .kinoPub)
+
+    XCTAssertNil(store.entry(for: kino, season: nil, episode: nil))
+    XCTAssertEqual(store.entry(for: anime, season: nil, episode: nil)?.position, 50)
+  }
 }
 
 private struct LegacyLocalWatchEntry: Codable {

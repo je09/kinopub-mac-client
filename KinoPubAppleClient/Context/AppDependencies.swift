@@ -128,6 +128,7 @@ struct AppDependencies {
           animelist: anime365Provider.animelist),
         catalog: anime365Provider.catalog))
     let auxiliarySession = URLSession(configuration: .default)
+    let mediaSession = URLSession(configuration: .default)
     let epgService = EPGServiceImpl(session: auxiliarySession)
     let collectionsRepository = CollectionsRepositoryAdapter(client: apiClient)
     let deviceService = DeviceServiceImpl(apiClient: apiClient)
@@ -161,18 +162,19 @@ struct AppDependencies {
       if let cached = defaults.string(forKey: accountKeyDefaultsKey), !cached.isEmpty {
         return cached
       }
-      let identity: String
-      if let user = try? await userService.fetchUserData() {
-        identity = "username:\(user.username.lowercased())"
-      } else if let token: AccessToken = accessTokenService.token() {
-        identity = "refresh:\(token.refreshToken)"
-      } else {
-        return nil
+      guard let user = try? await userService.fetchUserData() else {
+        // Offline fallback: a refresh-token identity is transient and rotates — freezing it as the
+        // partition key would strand the account in a per-token partition after the next refresh.
+        guard let token: AccessToken = accessTokenService.token() else { return nil }
+        return Self.stableAccountKey("refresh:\(token.refreshToken)")
       }
-      let key = Self.stableAccountKey(identity)
+      let key = Self.stableAccountKey("username:\(user.username.lowercased())")
       defaults.set(key, forKey: accountKeyDefaultsKey)
       return key
     }
+    let recentsRepository = UserDefaultsRecentSearchRepository(defaults: defaults)
+    let mediaDetailCache = MediaDetailCache(directory: MediaDetailCache.defaultDirectory())
+    let bookmarkPageCache = BookmarkPageCache(directory: BookmarkPageCache.defaultDirectory())
     let authState = AuthState(
       authService: authService,
       accessTokenService: accessTokenService,
@@ -180,9 +182,16 @@ struct AppDependencies {
       onAuthorized: { [libraryState] in
         await libraryState.activateAccount(key: await accountKeyProvider())
       },
-      onLogout: { [libraryState] in
+      onLogout: {
+        [libraryState, mediaDetailCache, bookmarkPageCache, localProgressStore, recentsRepository] in
         await libraryState.resetForLogout()
         defaults.removeObject(forKey: accountKeyDefaultsKey)
+        // Session-scoped state must not survive into the next account; the Anime365 session is
+        // untouched (ADR-0003 §5).
+        await localProgressStore.clear(provider: .kinoPub)
+        mediaDetailCache.clearAll()
+        bookmarkPageCache.clearAll()
+        recentsRepository.clear()
       })
     let providerAccounts = ProviderAccounts(
       authState: authState,
@@ -234,9 +243,11 @@ struct AppDependencies {
       searchRepository: aggregatingSearchRepository,
       kinoSearchAdapter: kinoSearchAdapter,
       catalogRepository: CatalogRepositoryAdapter(client: apiClient),
-      filterOptions: KinoPubFilterOptionsProvider(contentService: contentService),
       mediaDetailsRepository: MediaDetailsRepositoryAdapter(client: apiClient),
-      recentsRepository: UserDefaultsRecentSearchRepository(defaults: defaults),
+      recentsRepository: recentsRepository,
+      mediaDetailCache: mediaDetailCache,
+      bookmarkPageCache: bookmarkPageCache,
+      mediaSession: mediaSession,
       commentsRepository: CommentsRepositoryAdapter(client: apiClient),
       extrasService: KinopoiskExtrasService(session: auxiliarySession),
       episodeRatingsService: IMDbEpisodeRatingsService(session: auxiliarySession),
@@ -290,23 +301,27 @@ struct AppDependencies {
   /// monitoring/notifications, blocked downloads, mock repositories, and a fixed clock.
   @MainActor
   static func preview() -> AppDependencies {
+    // Every network session in the preview graph goes through the blocking URL protocol — an
+    // accidental remote call becomes a deterministic failure instead of a production request.
+    let sessionConfiguration = URLSessionConfiguration.ephemeral
+    sessionConfiguration.urlCache = nil
+    sessionConfiguration.protocolClasses = [PreviewBlockingURLProtocol.self]
+    let previewSession = URLSession(configuration: sessionConfiguration)
+
     let accessTokenService = AccessTokenServiceMock()
     let preferences = InMemoryUserPreferences()
-    let animeConfig = Anime365Config(
-      defaults: UserDefaults(suiteName: "KinoPubPreview") ?? .standard)
+    let previewPreferences = makePreviewDefaults()
+    let animeConfig = Anime365Config(defaults: previewPreferences)
     let anime365Provider = Anime365Provider(
-      session: URLSession(configuration: .ephemeral),
-      storage: KeychainStorageImpl(defaults: UserDefaults(suiteName: "KinoPubPreview") ?? .standard),
+      session: previewSession,
+      storage: KeychainStorageImpl(defaults: makePreviewDefaults()),
       appIDProvider: { animeConfig.appID() })
     let providerSessionStore = ProviderSessionStore(
       authenticators: [.anime365: anime365Provider.authentication])
     let providerPreferenceStore = ProviderPreferenceStore(
       defaults: UserDefaults(suiteName: "KinoPubPreview.\(UUID().uuidString)") ?? .standard,
       defaultOrder: [.kinoPub])
-    guard let previewDefaults = UserDefaults(suiteName: "KinoPubPreview.\(UUID().uuidString)") else {
-      preconditionFailure("Unable to create isolated preview preferences")
-    }
-    let homeBrowseSettings = HomeBrowseSettings(defaults: previewDefaults)
+    let homeBrowseSettings = HomeBrowseSettings(defaults: makePreviewDefaults())
     let fileMetadata = InMemoryFileMetadataReader()
     let notificationCenter = NotificationCenter()
     let clock = AppClock.fixed(Date(timeIntervalSince1970: 1_700_000_000))
@@ -315,9 +330,6 @@ struct AppDependencies {
     let downloadedFilesDatabase = DownloadedFilesDatabase<DownloadMeta>(
       inMemoryFiles: [],
       fileLocation: fileSaver)
-    let sessionConfiguration = URLSessionConfiguration.ephemeral
-    sessionConfiguration.urlCache = nil
-    sessionConfiguration.protocolClasses = [PreviewBlockingURLProtocol.self]
     let downloadNotifications = NoopDownloadNotifications()
     let (downloadManager, seasonDownloadManager) = makeDownloadStack(
       fileSaver: fileSaver,
@@ -365,6 +377,12 @@ struct AppDependencies {
       persistence: InMemorySectionVisibilityPersistence())
     let playerWindowCoordinator = PlayerWindowCoordinator()
 
+    let previewCacheDirectory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("preview-cache-\(UUID().uuidString)")
+    let mediaDetailCache = MediaDetailCache(
+      directory: previewCacheDirectory.appendingPathComponent("MediaDetailCache"))
+    let bookmarkPageCache = BookmarkPageCache(
+      directory: previewCacheDirectory.appendingPathComponent("BookmarkPageCache"))
     let featureFactories = makeFeatureFactories(
       authService: authService,
       contentService: contentService,
@@ -380,9 +398,11 @@ struct AppDependencies {
       searchRepository: SearchRepositoryStub(),
       kinoSearchAdapter: SearchRepositoryStub(),
       catalogRepository: CatalogRepositoryStub(),
-      filterOptions: KinoPubFilterOptionsProvider(contentService: contentService),
       mediaDetailsRepository: MediaDetailsRepositoryStub(),
       recentsRepository: InMemoryRecentSearchRepository(),
+      mediaDetailCache: mediaDetailCache,
+      bookmarkPageCache: bookmarkPageCache,
+      mediaSession: previewSession,
       commentsRepository: PreviewCommentsRepository(),
       extrasService: EmptyMediaExtrasService(),
       episodeRatingsService: NoopEpisodeRatingsService(),
@@ -437,6 +457,14 @@ struct AppDependencies {
     await deviceService.syncCapabilities()
   }
 
+  /// Transient, unique `UserDefaults` suite so previews/tests never touch the real preferences.
+  private static func makePreviewDefaults() -> UserDefaults {
+    guard let defaults = UserDefaults(suiteName: "KinoPubPreview.\(UUID().uuidString)") else {
+      preconditionFailure("Unable to create isolated preview preferences")
+    }
+    return defaults
+  }
+
   /// Stable, filesystem-safe per-account partition key. String.hashValue is randomized per
   /// process, so a real digest is required for cross-launch stability.
   private static func stableAccountKey(_ identity: String) -> String {
@@ -467,9 +495,11 @@ struct AppDependencies {
     searchRepository: any SearchRepository,
     kinoSearchAdapter: any SearchRepository,
     catalogRepository: any CatalogRepository,
-    filterOptions: any FilterOptionsProviding,
     mediaDetailsRepository: any MediaDetailsRepository,
     recentsRepository: any RecentSearchRepository,
+    mediaDetailCache: MediaDetailCache,
+    bookmarkPageCache: BookmarkPageCache,
+    mediaSession: URLSession,
     commentsRepository: any CommentsRepository,
     extrasService: any MediaExtrasProviding,
     episodeRatingsService: any EpisodeRatingsService,
@@ -501,8 +531,6 @@ struct AppDependencies {
     let newEpisodesProvider = NewEpisodesProvider(contentService: contentService)
     return FeatureFactories(
       providerPreferenceStore: providerPreferenceStore,
-      anime365Provider: anime365Provider,
-      providerSessionStore: providerSessionStore,
       providerAccounts: providerAccounts,
       animeConfig: animeConfig,
       auth: AuthFeatureFactory(
@@ -539,6 +567,7 @@ struct AppDependencies {
         bookmarkItemsRepository: bookmarkItemsRepository,
         localProgressStore: localProgressStore,
         libraryState: libraryState,
+        bookmarkPageCache: bookmarkPageCache,
         authState: authState,
         errorHandler: errorHandler),
       media: MediaFeatureFactory(
@@ -552,8 +581,7 @@ struct AppDependencies {
         anime365Watching: anime365Provider.watching,
         anime365Recommendations: Anime365RecommendationAdapter(
           catalog: anime365Provider.catalog),
-        imdbTrailerProvider: IMDbTrailerProvider(
-          session: URLSession(configuration: .default)),
+        imdbTrailerProvider: IMDbTrailerProvider(session: mediaSession),
         actionsService: actionsService,
         downloadManager: downloadManager,
         downloadedFilesDatabase: downloadedFilesDatabase,
@@ -562,18 +590,19 @@ struct AppDependencies {
         libraryState: libraryState,
         commentsRepository: commentsRepository,
         extrasService: extrasService,
-        reviewsProvider: AniListReviewsProvider(session: .shared),
-        imagesProvider: IMDbImagesProvider(session: .shared),
-        episodesProvider: IMDbEpisodesProvider(session: .shared),
-        creditsProvider: IMDbCreditsProvider(session: .shared),
-        imdbSearchProvider: IMDbSearchProvider(session: .shared),
+        reviewsProvider: AniListReviewsProvider(session: mediaSession),
+        imagesProvider: IMDbImagesProvider(session: mediaSession),
+        episodesProvider: IMDbEpisodesProvider(session: mediaSession),
+        creditsProvider: IMDbCreditsProvider(session: mediaSession),
+        imdbSearchProvider: IMDbSearchProvider(session: mediaSession),
         episodeRatingsService: episodeRatingsService,
         preferences: preferences,
         fileMetadata: fileMetadata,
         playbackActivity: playbackActivity,
         makeRemoteCommands: makeRemoteCommands,
         makeNotificationCenter: makeNotificationCenter,
-        errorHandler: errorHandler),
+        errorHandler: errorHandler,
+        mediaDetailCache: mediaDetailCache),
       downloads: DownloadsFeatureFactory(
         downloadsDatabase: downloadedFilesDatabase,
         downloadManager: downloadManager,

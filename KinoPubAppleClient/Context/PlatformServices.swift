@@ -119,7 +119,16 @@ struct WindowLevelActions {
 struct ApplicationLifecycleActions {
   let restart: () -> Void
 
-  static let live = ApplicationLifecycleActions(restart: { exit(0) })
+  /// Relaunches the app for settings that require a restart (e.g. language), then terminates.
+  static let live = ApplicationLifecycleActions(restart: {
+    if let executableURL = Bundle.main.executableURL {
+      let process = Process()
+      process.executableURL = executableURL
+      process.arguments = Array(ProcessInfo.processInfo.arguments.dropFirst())
+      try? process.run()
+    }
+    NSApp.terminate(nil)
+  })
   static let disabled = ApplicationLifecycleActions(restart: {})
 }
 

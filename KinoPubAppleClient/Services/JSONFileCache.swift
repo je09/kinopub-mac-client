@@ -37,7 +37,29 @@ final class JSONFileCache<Value: Codable>: @unchecked Sendable {
     try? data.write(to: fileURL(forKey: key), options: .atomic)
   }
 
+  /// Removes every cached file (logout/account switch).
+  func clearAll() {
+    for url in fileURLs() {
+      try? FileManager.default.removeItem(at: url)
+    }
+  }
+
+  /// Files currently in the cache directory (oldest first).
+  func fileURLs() -> [URL] {
+    let urls =
+      (try? FileManager.default.contentsOfDirectory(
+        at: directory, includingPropertiesForKeys: nil)) ?? []
+    return urls
+      .filter { $0.pathExtension == "json" }
+      .sorted { $0.lastPathComponent < $1.lastPathComponent }
+  }
+
   private func fileURL(forKey key: String) -> URL {
-    directory.appendingPathComponent("\(key).json")
+    // Keys can carry provider separators; sanitize so no key escapes the cache directory.
+    let safeKey = key.map { character -> Character in
+      character.isLetter || character.isNumber || character == "." || character == "-"
+        ? character : "-"
+    }
+    return directory.appendingPathComponent("\(safeKey).json")
   }
 }
