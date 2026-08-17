@@ -232,6 +232,65 @@ final class AccessibilityContractTests: XCTestCase {
       predictedEndTranslation: CGSize(width: 30, height: 3)))
   }
 
+  func testTrackpadSwipeStepsOncePerGesture() {
+    var recognizer = HeroTrackpadSwipeRecognizer()
+    var steps: [Int] = []
+    var time: TimeInterval = 0
+
+    func feed(deltaX: CGFloat, deltaY: CGFloat = 0, began: Bool = false, ended: Bool = false, momentum: Bool = false) {
+      time += 0.01
+      if let step = recognizer.step(for: .init(
+        deltaX: deltaX, deltaY: deltaY, isBegan: began, isEnded: ended, isMomentum: momentum, timestamp: time)) {
+        steps.append(step)
+      }
+    }
+
+    feed(deltaX: -30, began: true)
+    for _ in 0..<10 { feed(deltaX: -30) }
+    feed(deltaX: 0, ended: true)
+    for _ in 0..<10 { feed(deltaX: -40, momentum: true) }
+
+    XCTAssertEqual(steps, [1], "One flick plus its momentum must advance a single item")
+  }
+
+  func testTrackpadSwipeIgnoresVerticalScrollWithDrift() {
+    var recognizer = HeroTrackpadSwipeRecognizer()
+    var time: TimeInterval = 0
+
+    _ = recognizer.step(for: .init(deltaX: -10, deltaY: -40, isBegan: true, timestamp: time))
+    for _ in 0..<10 {
+      time += 0.01
+      XCTAssertNil(recognizer.step(for: .init(deltaX: -10, deltaY: -40, timestamp: time)))
+    }
+  }
+
+  func testTrackpadSwipeCooldownBlocksRapidRepeat() {
+    var recognizer = HeroTrackpadSwipeRecognizer()
+    var steps: [Int] = []
+    var time: TimeInterval = 0
+
+    func flick(sign: CGFloat) {
+      time += 0.01
+      _ = recognizer.step(for: .init(deltaX: 0, deltaY: 0, isBegan: true, timestamp: time))
+      for _ in 0..<5 {
+        time += 0.01
+        if let step = recognizer.step(for: .init(deltaX: sign * 30, deltaY: 0, timestamp: time)) {
+          steps.append(step)
+        }
+      }
+      time += 0.01
+      _ = recognizer.step(for: .init(deltaX: 0, deltaY: 0, isEnded: true, timestamp: time))
+    }
+
+    flick(sign: -1)
+    flick(sign: -1)
+    XCTAssertEqual(steps, [1], "A second flick inside the cooldown must not skip an item")
+
+    time += HeroTrackpadSwipeRecognizer.cooldown
+    flick(sign: 1)
+    XCTAssertEqual(steps, [1, -1], "After the cooldown a swipe the other way steps back")
+  }
+
   func testGenreContentTypeSwitchPreservesGenreID() {
     let movie = MediaQuery(
       kind: .movie,

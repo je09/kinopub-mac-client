@@ -2,6 +2,67 @@ import AppKit
 import SwiftUI
 import KinoPubUI
 
+
+struct HeroTrackpadSwipeRecognizer {
+  static let threshold: CGFloat = 90
+  static let horizontalDominance: CGFloat = 1.5
+  static let cooldown: TimeInterval = 0.4
+  static let idleReset: TimeInterval = 0.25
+
+  struct Event {
+    var deltaX: CGFloat
+    var deltaY: CGFloat
+    var isBegan: Bool = false
+    var isEnded: Bool = false
+    var isMomentum: Bool = false
+    var timestamp: TimeInterval
+  }
+
+  private var accumulatedX: CGFloat = 0
+  private var accumulatedY: CGFloat = 0
+  private var didStep = false
+  private var lastEventTime: TimeInterval = -.greatestFiniteMagnitude
+  private var lastStepTime: TimeInterval = -.greatestFiniteMagnitude
+
+  mutating func step(for event: Event) -> Int? {
+    if event.isMomentum {
+      didStep = true
+      accumulatedX = 0
+      accumulatedY = 0
+      lastEventTime = event.timestamp
+      return nil
+    }
+
+    if event.isBegan || event.timestamp - lastEventTime > Self.idleReset { resetGesture() }
+    lastEventTime = event.timestamp
+
+    if event.isEnded {
+      resetGesture()
+      return nil
+    }
+
+    guard !didStep else { return nil }
+
+    accumulatedX += event.deltaX
+    accumulatedY += event.deltaY
+
+    guard abs(accumulatedX) >= Self.threshold,
+          abs(accumulatedX) > abs(accumulatedY) * Self.horizontalDominance
+    else { return nil }
+
+    didStep = true
+    guard event.timestamp - lastStepTime >= Self.cooldown else { return nil }
+    lastStepTime = event.timestamp
+    return accumulatedX < 0 ? 1 : -1
+  }
+
+  private mutating func resetGesture() {
+    accumulatedX = 0
+    accumulatedY = 0
+    didStep = false
+  }
+}
+
 struct HeroTrackpadSwipeCapture: NSViewRepresentable {
   let onSwipe: (Int) -> Void
 
@@ -26,8 +87,7 @@ struct HeroTrackpadSwipeCapture: NSViewRepresentable {
     var onSwipe: (Int) -> Void
     private weak var view: NSView?
     private var monitor: Any?
-    private var accumulatedX: CGFloat = 0
-    private var didTrigger = false
+    private var recognizer = HeroTrackpadSwipeRecognizer()
 
     init(onSwipe: @escaping (Int) -> Void) {
       self.onSwipe = onSwipe
@@ -47,22 +107,21 @@ struct HeroTrackpadSwipeCapture: NSViewRepresentable {
     }
 
     private func handle(_ event: NSEvent) {
-      guard let view, view.window != nil,
+      // The monitor is app-wide, so restrict it to scrolls landing on this hero in its own window.
+      guard let view, let window = view.window, event.window === window,
             view.convert(view.bounds, to: nil).contains(event.locationInWindow)
       else { return }
 
-      if event.phase == .began || event.momentumPhase == .began {
-        accumulatedX = 0
-        didTrigger = false
-      }
-      guard !didTrigger,
-            abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) * 1.25
-      else { return }
+      let recognized = HeroTrackpadSwipeRecognizer.Event(
+        deltaX: event.scrollingDeltaX,
+        deltaY: event.scrollingDeltaY,
+        isBegan: event.phase.contains(.began),
+        isEnded: event.phase.contains(.ended) || event.phase.contains(.cancelled),
+        isMomentum: !event.momentumPhase.isEmpty,
+        timestamp: event.timestamp)
 
-      accumulatedX += event.scrollingDeltaX
-      guard abs(accumulatedX) >= 52 else { return }
-      didTrigger = true
-      onSwipe(accumulatedX > 0 ? 1 : -1)
+      guard let offset = recognizer.step(for: recognized) else { return }
+      onSwipe(offset)
     }
   }
 }
@@ -167,4 +226,3 @@ struct HomeBrowseSections: View {
     .buttonStyle(.plain)
   }
 }
-
