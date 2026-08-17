@@ -38,7 +38,10 @@ production_force_operations="$(count_force_operations KinoPubAppleClient Package
 comments_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Comments -g '*.swift')"
 search_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Search -g '*.swift')"
 collections_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Collections -g '*.swift')"
-view_provider_branch_violations="$(count_matches '\.(kinoPub|anime365)' KinoPubAppleClient/Views -g '*.swift')"
+# Bare provider identifiers in any view file. The Sources settings pane is the single sanctioned
+# exception: its job is describing the provider sources a user can connect (App ID, session status,
+# credentials prompt), so it must be able to name them. Everything else must stay provider-agnostic.
+view_provider_branch_violations="$(count_matches '(kinoPub|anime365)' KinoPubAppleClient/Views -g '*.swift' -g '!**/Settings/ProviderSettingsView.swift')"
 concrete_service_transport_dependencies="$(count_matches '(apiClient: APIClient|APIClient[),])' KinoPubAppleClient/Services -g '*ServiceImpl.swift')"
 library_mutation_bypasses="$(count_matches '(actionsService|userActionsService)\.(toggleBookmark|toggleWatchlist|toggleWatching|createBookmarkFolder|removeBookmarkFolder|vote)\(' KinoPubAppleClient/Views KinoPubAppleClient/States -g '*.swift')"
 library_repository_transport_violations="$(count_matches '(KinoPubBackend|UserActionsService|actionsService)' KinoPubAppleClient/Services/Library/LibraryRepository.swift)"

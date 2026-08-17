@@ -103,7 +103,7 @@ struct AppDependencies {
     // kino.pub id resolves through its transport item, anything else (anime365) through the
     // provider catalog.
     let resolveSummaryForLocalFirst: @Sendable (ContentID) async -> MediaSummary? = {
-      [kinoSearchAdapter, catalog = anime365Provider.catalog] contentID in
+      [catalog = anime365Provider.catalog] contentID in
       switch contentID.provider {
       case .kinoPub:
         guard let id = contentID.integerValue,
