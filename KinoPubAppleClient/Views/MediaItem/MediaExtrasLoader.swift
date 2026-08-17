@@ -60,10 +60,10 @@ final class MediaExtrasLoader: ObservableObject {
       async let r = service.reviews(filmId: filmId)
       async let s = service.staff(filmId: filmId)
       async let i = service.images(filmId: filmId)
-      let facts = ((try? await f) ?? []).map(KinoPubExtrasMapping.fact)
-      let reviews = KinoPubExtrasMapping.reviews((try? await r) ?? .empty)
-      let staff = ((try? await s) ?? []).map(KinoPubExtrasMapping.staffMember)
-      let images = ((try? await i) ?? []).map(KinoPubExtrasMapping.still)
+      let facts = (try? await f) ?? []
+      let reviews = (try? await r) ?? MediaReviewsSummary(items: [])
+      let staff = (try? await s) ?? []
+      let images = (try? await i) ?? []
       guard !Task.isCancelled else { return }
       self?.facts = facts
       self?.reviews = reviews

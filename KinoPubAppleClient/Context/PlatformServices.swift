@@ -16,19 +16,18 @@ import KinoPubImagePipeline
 import KinoPubUI
 
 nonisolated protocol MediaExtrasProviding: Sendable {
-  func facts(filmId: Int) async throws -> [KpFact]
-  func reviews(filmId: Int) async throws -> KpReviewsPage
-  func staff(filmId: Int) async throws -> [KpStaffMember]
-  func images(filmId: Int) async throws -> [KpImage]
+  func facts(filmId: Int) async throws -> [MediaFact]
+  func reviews(filmId: Int) async throws -> MediaReviewsSummary
+  func staff(filmId: Int) async throws -> [CastCrewMember]
+  func images(filmId: Int) async throws -> [MediaStill]
 }
 
-extension KinopoiskExtrasService: MediaExtrasProviding {}
-
+// The adapter owns the DTO boundary; consumers see only the neutral extra types.
 struct EmptyMediaExtrasService: MediaExtrasProviding {
-  func facts(filmId: Int) async throws -> [KpFact] { [] }
-  func reviews(filmId: Int) async throws -> KpReviewsPage { .empty }
-  func staff(filmId: Int) async throws -> [KpStaffMember] { [] }
-  func images(filmId: Int) async throws -> [KpImage] { [] }
+  func facts(filmId: Int) async throws -> [MediaFact] { [] }
+  func reviews(filmId: Int) async throws -> MediaReviewsSummary { MediaReviewsSummary(items: []) }
+  func staff(filmId: Int) async throws -> [CastCrewMember] { [] }
+  func images(filmId: Int) async throws -> [MediaStill] { [] }
 }
 
 private struct AppNotificationCenterKey: EnvironmentKey {

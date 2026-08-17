@@ -243,7 +243,7 @@ struct AppDependencies {
       bookmarkPageCache: bookmarkPageCache,
       mediaSession: mediaSession,
       commentsRepository: CommentsRepositoryAdapter(client: apiClient),
-      extrasService: KinopoiskExtrasService(session: auxiliarySession),
+      extrasService: KinopoiskExtrasAdapter(service: KinopoiskExtrasService(session: auxiliarySession)),
       episodeRatingsService: IMDbEpisodeRatingsService(session: auxiliarySession),
       downloadedFilesDatabase: downloadedFilesDatabase,
       downloadManager: downloadManager,

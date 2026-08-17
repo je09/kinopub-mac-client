@@ -1,9 +1,10 @@
 //
-//  MediaExtrasDisplay.swift
+//  MediaExtrasTypes.swift
 //  KinoPubAppleClient
 //
-//  Render-only Kinopoisk extras (facts / reviews / stills) for the media detail page. The loader
-//  maps the transport models into these display values, so the extras views stay provider-type-free.
+//  Provider-neutral supplementary content (facts / reviews / crew / stills) for the media detail
+//  page. The provider adapter maps its transport models into these values, so the loader and the
+//  extras views never see provider DTOs.
 //
 
 import Foundation
@@ -37,4 +38,15 @@ struct MediaStill: Identifiable, Hashable {
   let previewUrl: String?
   /// Landscape/backdrop hint (width ÷ height); the still shelf sorts backdrops first.
   var aspect: Double? = nil
+}
+
+/// Render-only crew member for the Cast & Crew shelf/modal.
+struct CastCrewMember: Identifiable, Hashable {
+  let id: Int
+  let displayName: String
+  let professionKey: String
+  let professionText: String?
+  let posterUrl: String?
+  /// The character played (actors).
+  let role: String?
 }
