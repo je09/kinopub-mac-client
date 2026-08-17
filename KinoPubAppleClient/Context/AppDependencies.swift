@@ -102,6 +102,9 @@ struct AppDependencies {
     // Provider-dispatched summary resolution for local-first screens (bookmarks + history): a
     // kino.pub id resolves through its transport item, anything else (anime365) through the
     // provider catalog.
+    // A signed-out secondary provider contributes nothing anywhere (ADR-0003 §5): the gate is read
+    // per call, so connecting Anime365 in Settings lights it up without a relaunch.
+    let providerGate = ProviderGate.live(providerSessionStore)
     let resolveSummaryForLocalFirst: @Sendable (ContentID) async -> MediaSummary? = {
       [catalog = anime365Provider.catalog] contentID in
       switch contentID.provider {
@@ -111,19 +114,30 @@ struct AppDependencies {
         else { return nil }
         return MediaSummaryMapper.map(item)
       default:
-        guard let details = try? await catalog.mediaDetails(contentID: contentID) else { return nil }
+        // Single choke point for the local-first screens: refusing to resolve a summary drops the
+        // provider's stored history and bookmark entries from the lists (the local data itself is
+        // kept on disk and returns when the provider is connected again).
+        guard await providerGate.isAuthorized(contentID.provider),
+              let details = try? await catalog.mediaDetails(contentID: contentID)
+        else { return nil }
         return MediaSummaryProjection.summary(from: details)
       }
     }
     let aggregatingSearchRepository = AggregatingSearchRepository(
       providers: [
         kinoSearchAdapter,
-        Anime365SearchRepository(catalog: anime365Provider.catalog),
+        GatedSearchRepository(
+          wrapping: Anime365SearchRepository(catalog: anime365Provider.catalog),
+          providerID: .anime365,
+          gate: providerGate),
       ],
       currentRanking: { [providerPreferenceStore] in providerPreferenceStore.ranking },
-      franchise: Anime365FranchiseAdapter(
-        watching: anime365Provider.watching,
-        catalog: anime365Provider.catalog))
+      franchise: GatedFranchiseProvider(
+        wrapping: Anime365FranchiseAdapter(
+          watching: anime365Provider.watching,
+          catalog: anime365Provider.catalog),
+        providerID: .anime365,
+        gate: providerGate))
     let auxiliarySession = URLSession(configuration: .default)
     let mediaSession = URLSession(configuration: .default)
     let epgService = EPGServiceImpl(session: auxiliarySession)
@@ -232,10 +246,12 @@ struct AppDependencies {
         resolveSummary: resolveSummaryForLocalFirst),
       watchingRepository: MergedWatchingRepository(
         kino: WatchingRepositoryAdapter(client: apiClient),
-        anime365: anime365Provider.watching),
+        anime365: anime365Provider.watching,
+        isAnime365Authorized: { await providerGate.isAuthorized(.anime365) }),
       homeFeedRepository: MergedHomeFeedRepository(
         kino: HomeFeedRepositoryAdapter(client: apiClient),
-        anime365: anime365Provider.catalog),
+        anime365: anime365Provider.catalog,
+        isAnime365Authorized: { await providerGate.isAuthorized(.anime365) }),
       searchRepository: aggregatingSearchRepository,
       kinoSearchAdapter: kinoSearchAdapter,
       catalogRepository: CatalogRepositoryAdapter(client: apiClient),
@@ -530,6 +546,7 @@ struct AppDependencies {
     makeNotificationCenter: @escaping () -> NotificationCenter
   ) -> FeatureFactories {
     let newEpisodesProvider = NewEpisodesProvider(contentService: contentService)
+    let providerGate = ProviderGate.live(providerSessionStore)
     return FeatureFactories(
       providerPreferenceStore: providerPreferenceStore,
       providerAccounts: providerAccounts,
@@ -546,6 +563,7 @@ struct AppDependencies {
         homeCache: homeFeedCache,
         watchingRepository: watchingRepository,
         secondaryWatching: anime365Provider.watching,
+        providerGate: providerGate,
         newEpisodesProvider: newEpisodesProvider,
         libraryState: libraryState,
         epgService: epgService,

@@ -71,6 +71,8 @@ struct BrowseFeatureFactory {
   let watchingRepository: any WatchingRepository
   /// Anime365 watching feeds (animelist + airing series); nil for previews without the provider.
   let secondaryWatching: Anime365WatchingRepository?
+  /// Suppresses the secondary provider's contributions while it is signed out.
+  var providerGate: ProviderGate = .alwaysAuthorized
   let newEpisodesProvider: NewEpisodesProvider
   let libraryState: LibraryViewState
   let epgService: EPGService
@@ -153,8 +155,10 @@ struct BrowseFeatureFactory {
       errorHandler: errorHandler,
       tab: tab,
       newEpisodesProvider: newEpisodesProvider,
-      secondaryNewEpisodes: { [secondaryWatching] in
-        guard let secondaryWatching else { return [] }
+      secondaryNewEpisodes: { [secondaryWatching, providerGate] in
+        guard let secondaryWatching,
+              await providerGate.isAuthorized(.anime365)
+        else { return [] }
         return try await secondaryWatching.newEpisodes()
       })
   }

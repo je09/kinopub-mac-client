@@ -15,6 +15,8 @@ final class ProviderSessionStore: ObservableObject {
   @Published private(set) var sessions: [ProviderID: ProviderSessionState] = [:]
 
   private let authenticators: [ProviderID: any ProviderAuthentication]
+  /// De-dupes the launch load so concurrent first readers share one keychain pass.
+  private var loadTask: Task<Void, Never>?
 
   init(authenticators: [ProviderID: any ProviderAuthentication]) {
     self.authenticators = authenticators
@@ -34,6 +36,27 @@ final class ProviderSessionStore: ObservableObject {
     for (providerID, authenticator) in authenticators {
       sessions[providerID] = await authenticator.currentSession()
     }
+    isLoaded = true
+  }
+
+  /// Whether `load()` has run at least once. Before that, `sessions` is empty and every provider
+  /// reads as unauthorized — which is indistinguishable from a real signed-out state.
+  private var isLoaded = false
+
+  /// Loads the stored sessions once per launch, then returns immediately.
+  ///
+  /// The gate consults this before answering, because the sessions used to be read only when the
+  /// Sources settings screen appeared: until the user opened Settings, a signed-in provider looked
+  /// signed out to anything asking.
+  func loadIfNeeded() async {
+    if isLoaded { return }
+    if let loadTask {
+      await loadTask.value
+      return
+    }
+    let task = Task { [weak self] in await self?.load() ?? () }
+    loadTask = task
+    await task.value
   }
 
   /// Full authorize flow (web login → token → profile).

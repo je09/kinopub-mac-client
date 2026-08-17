@@ -19,21 +19,26 @@ nonisolated struct MergedHomeFeedRepository: HomeFeedRepository {
 
   private let kino: any HomeFeedRepository
   private let anime365: (any SecondaryHomeFeedProviding)?
+  /// Signed-out secondary providers contribute nothing; checked per call because the user connects
+  /// and disconnects Anime365 from Settings while the app runs.
+  private let isAnime365Authorized: @Sendable () async -> Bool
   private let calendar: Calendar
 
   init(
     kino: any HomeFeedRepository,
     anime365: (any SecondaryHomeFeedProviding)?,
+    isAnime365Authorized: @escaping @Sendable () async -> Bool = { true },
     calendar: Calendar = .current
   ) {
     self.kino = kino
     self.anime365 = anime365
+    self.isAnime365Authorized = isAnime365Authorized
     self.calendar = calendar
   }
 
   func home(forceRefresh: Bool) async throws -> HomeFeed {
     let feed = try await kino.home(forceRefresh: forceRefresh)
-    guard let anime365 else { return feed }
+    guard let anime365, await isAnime365Authorized() else { return feed }
     let year = calendar.component(.year, from: Date())
     let current =
       (try? await anime365.currentYearReleases(year: year, limit: 200, forceRefresh: forceRefresh))
