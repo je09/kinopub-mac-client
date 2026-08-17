@@ -24,7 +24,7 @@ final class EpisodePaginationTests: XCTestCase {
     ]
 
     let service = IMDbEpisodeRatingsService(session: stubSession())
-    let ratings = try await service.ratings(imdbID: 1234567)
+    let ratings = try await service.ratings(imdbID: "1234567")
 
     XCTAssertEqual(ratings.count, 284)
     XCTAssertEqual(ratings[.init(season: 1, episode: 1)], 8.91)
@@ -42,8 +42,8 @@ final class EpisodePaginationTests: XCTestCase {
       (after: nil, edges: ratingsPage(seasons: 1...1, perSeason: 20), endCursor: nil, hasNext: false),
     ]
     let service = IMDbEpisodeRatingsService(session: stubSession())
-    _ = try await service.ratings(imdbID: 1234567)
-    _ = try await service.ratings(imdbID: 1234567)
+    _ = try await service.ratings(imdbID: "1234567")
+    _ = try await service.ratings(imdbID: "1234567")
     XCTAssertEqual(StubIMDbURLProtocol.requestCount, 1, "second call must be cache-served")
   }
 
@@ -52,9 +52,43 @@ final class EpisodePaginationTests: XCTestCase {
       (after: nil, edges: ratingsPage(seasons: 1...2, perSeason: 10), endCursor: "Y3Vyc29yMQ==", hasNext: false),
     ]
     let service = IMDbEpisodeRatingsService(session: stubSession())
-    let ratings = try await service.ratings(imdbID: 1234567)
+    let ratings = try await service.ratings(imdbID: "1234567")
     XCTAssertEqual(ratings.count, 20)
     XCTAssertEqual(StubIMDbURLProtocol.requestCount, 1)
+  }
+
+  // MARK: - Title id formatting
+
+  /// Regression: kino.pub stringifies its IMDb id from a JSON *integer*, so The Simpsons arrives as
+  /// `96697`, not `0096697`. Concatenating that onto `tt` yielded `tt96697`, which IMDb answers
+  /// with `data.title: null` — the ratings grid then came back empty for exactly the long-running
+  /// (older, short-id) series that need pagination.
+  func testShortIMDbIDIsZeroPaddedToTconst() throws {
+    XCTAssertEqual(IMDbTitleID.tconst("96697"), "tt0096697")
+    XCTAssertEqual(IMDbTitleID.tconst("0096697"), "tt0096697")
+    XCTAssertEqual(IMDbTitleID.tconst("tt0096697"), "tt0096697")
+    XCTAssertEqual(IMDbTitleID.tconst("388629"), "tt0388629")
+    // Ids already at or past 7 digits are untouched.
+    XCTAssertEqual(IMDbTitleID.tconst("1234567"), "tt1234567")
+    XCTAssertEqual(IMDbTitleID.tconst("10919420"), "tt10919420")
+  }
+
+  func testRatingsRequestSendsPaddedTconst() async throws {
+    StubIMDbURLProtocol.ratingsPages = [
+      (after: nil, edges: ratingsPage(seasons: 1...1, perSeason: 5), endCursor: nil, hasNext: false),
+    ]
+    let service = IMDbEpisodeRatingsService(session: stubSession())
+    _ = try await service.ratings(imdbID: "96697")
+    XCTAssertEqual(StubIMDbURLProtocol.requestTitleIDs, ["tt0096697"])
+  }
+
+  func testEpisodeMetadataRequestSendsPaddedTconst() async {
+    StubIMDbURLProtocol.stillsPages = [
+      (after: nil, positions: Array(1...5), endCursor: nil, hasNext: false),
+    ]
+    let provider = IMDbEpisodesProvider(session: stubSession())
+    _ = await provider.episodeMetadata(imdbID: "96697")
+    XCTAssertEqual(StubIMDbURLProtocol.requestTitleIDs, ["tt0096697"])
   }
 
   // MARK: - Episode stills/metadata
@@ -66,7 +100,7 @@ final class EpisodePaginationTests: XCTestCase {
       (after: "Y3Vyc29yMQ==", positions: Array(251...284), endCursor: "Y3Vyc29yMg==", hasNext: false),
     ]
     let provider = IMDbEpisodesProvider(session: stubSession())
-    let metadata = await provider.episodeMetadata(imdbID: 1234567)
+    let metadata = await provider.episodeMetadata(imdbID: "1234567")
 
     XCTAssertEqual(metadata.count, 284)
     XCTAssertEqual(metadata[1]?.title, "Episode 1")
@@ -81,7 +115,7 @@ final class EpisodePaginationTests: XCTestCase {
       (after: nil, positions: Array(1...40), endCursor: nil, hasNext: false),
     ]
     let provider = IMDbEpisodesProvider(session: stubSession())
-    let metadata = await provider.episodeMetadata(imdbID: 1234567)
+    let metadata = await provider.episodeMetadata(imdbID: "1234567")
     XCTAssertEqual(metadata.count, 40)
     XCTAssertEqual(StubIMDbURLProtocol.requestCount, 1)
   }
@@ -120,12 +154,14 @@ final class EpisodePaginationTests: XCTestCase {
 private final class StubIMDbURLProtocol: URLProtocol {
   nonisolated(unsafe) static var requestCount = 0
   nonisolated(unsafe) static var requestCursors: [String?] = []
+  nonisolated(unsafe) static var requestTitleIDs: [String?] = []
   nonisolated(unsafe) static var ratingsPages: [(after: String?, edges: [[String: Any]], endCursor: String?, hasNext: Bool)] = []
   nonisolated(unsafe) static var stillsPages: [(after: String?, positions: [Int], endCursor: String?, hasNext: Bool)] = []
 
   static func reset() {
     requestCount = 0
     requestCursors = []
+    requestTitleIDs = []
     ratingsPages = []
     stillsPages = []
   }
@@ -133,8 +169,26 @@ private final class StubIMDbURLProtocol: URLProtocol {
   override class func canInit(with request: URLRequest) -> Bool { true }
   override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
+  /// URLSession hands a `URLProtocol` the body as a stream and leaves `httpBody` nil, so the
+  /// stream is the only place the request JSON can be read from.
+  private var requestBodyData: Data? {
+    if let body = request.httpBody { return body }
+    guard let stream = request.httpBodyStream else { return nil }
+    stream.open()
+    defer { stream.close() }
+    var data = Data()
+    let size = 4096
+    var buffer = [UInt8](repeating: 0, count: size)
+    while stream.hasBytesAvailable {
+      let read = stream.read(&buffer, maxLength: size)
+      if read <= 0 { break }
+      data.append(buffer, count: read)
+    }
+    return data
+  }
+
   override func startLoading() {
-    guard let body = request.httpBody,
+    guard let body = requestBodyData,
           let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
           let variables = json["variables"] as? [String: Any] else {
       client?.urlProtocol(self, didFailWithError: URLError(.badURL))
@@ -143,6 +197,7 @@ private final class StubIMDbURLProtocol: URLProtocol {
     let cursor = variables["after"] as? String
     Self.requestCount += 1
     Self.requestCursors.append(cursor)
+    Self.requestTitleIDs.append(variables["id"] as? String)
 
     let operation = (json["operationName"] as? String) ?? ""
     let payload = operation == "EpisodeRatings"

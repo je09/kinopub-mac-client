@@ -53,6 +53,8 @@
 		D00000000000000000000009 /* FixtureContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000018 /* FixtureContractTests.swift */; };
 		D00000000000000000000050 /* AccessibilityContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000051 /* AccessibilityContractTests.swift */; };
 		F00000000000000000000010 /* ScreenHierarchyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000011 /* ScreenHierarchyTests.swift */; };
+		D00000000000000000000061 /* EpisodeRatingsDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000063 /* EpisodeRatingsDisplayTests.swift */; };
+		D00000000000000000000060 /* EpisodePaginationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000062 /* EpisodePaginationTests.swift */; };
 		D00000000000000000000002 /* Fixtures in Resources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000011 /* Fixtures */; };
 		D00000000000000000000003 /* KinoPubBackend in Frameworks */ = {isa = PBXBuildFile; productRef = CC71E7032A6DD119004AFB3F /* KinoPubBackend */; };
 		D20000000000000000000001 /* KinoPubDomain in Frameworks */ = {isa = PBXBuildFile; productRef = D20000000000000000000011 /* KinoPubDomain */; };
@@ -115,6 +117,7 @@ FF948F8025E80AD3908CA13C /* ProviderAccounts.swift in Sources */ = {isa = PBXBui
 		AB12CD34EF56789012345682 /* PlayerSubtitleOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF56789012345683 /* PlayerSubtitleOverlay.swift */; };
 		AB12CD34EF56789012345684 /* PlayerAudioMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF56789012345685 /* PlayerAudioMenu.swift */; };
 		AB12CD34EF56789012345686 /* IMDbEpisodesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF56789012345687 /* IMDbEpisodesProvider.swift */; };
+		AB12CD34EF567890123456C1 /* IMDbTitleID.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF567890123456C2 /* IMDbTitleID.swift */; };
 		AB12CD34EF56789012345688 /* IMDbCreditsProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF56789012345689 /* IMDbCreditsProvider.swift */; };
 		AB12CD34EF5678901234568A /* IMDbIDCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF5678901234568B /* IMDbIDCache.swift */; };
 		AB12CD34EF5678901234568C /* LocalFirstBookmarkItemsRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF5678901234568D /* LocalFirstBookmarkItemsRepository.swift */; };
@@ -268,6 +271,8 @@ DAFDC896B6E380D2898ADCDD /* HeroPlayFacet.swift */ = {isa = PBXFileReference; la
 		D00000000000000000000018 /* FixtureContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixtureContractTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000051 /* AccessibilityContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityContractTests.swift; sourceTree = "<group>"; };
 		F00000000000000000000011 /* ScreenHierarchyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenHierarchyTests.swift; sourceTree = "<group>"; };
+		D00000000000000000000062 /* EpisodePaginationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodePaginationTests.swift; sourceTree = "<group>"; };
+		D00000000000000000000063 /* EpisodeRatingsDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodeRatingsDisplayTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000011 /* Fixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fixtures; sourceTree = "<group>"; };
 		D00000000000000000000012 /* KinoPubAppleClientTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KinoPubAppleClientTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		0147169BF0594D23A485BA23 /* InlinePlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = InlinePlayerView.swift; path = KinoPubAppleClient/Views/Player/InlinePlayerView.swift; sourceTree = SOURCE_ROOT; };
@@ -318,6 +323,7 @@ B789B2255C7B89CFF2A455AC /* AggregatingSearchRepository.swift */ = {isa = PBXFil
 		AB12CD34EF56789012345683 /* PlayerSubtitleOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlayerSubtitleOverlay.swift; path = "KinoPubAppleClient/Views/Player/PlayerSubtitleOverlay.swift"; sourceTree = SOURCE_ROOT; };
 		AB12CD34EF56789012345685 /* PlayerAudioMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlayerAudioMenu.swift; path = "KinoPubAppleClient/Views/Player/PlayerAudioMenu.swift"; sourceTree = SOURCE_ROOT; };
 		AB12CD34EF56789012345687 /* IMDbEpisodesProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbEpisodesProvider.swift; path = "KinoPubAppleClient/Services/IMDbEpisodesProvider.swift"; sourceTree = SOURCE_ROOT; };
+		AB12CD34EF567890123456C2 /* IMDbTitleID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbTitleID.swift; path = "KinoPubAppleClient/Services/IMDbTitleID.swift"; sourceTree = SOURCE_ROOT; };
 		AB12CD34EF56789012345689 /* IMDbCreditsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbCreditsProvider.swift; path = "KinoPubAppleClient/Services/IMDbCreditsProvider.swift"; sourceTree = SOURCE_ROOT; };
 		AB12CD34EF5678901234568B /* IMDbIDCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbIDCache.swift; path = "KinoPubAppleClient/Services/IMDbIDCache.swift"; sourceTree = SOURCE_ROOT; };
 		AB12CD34EF5678901234568D /* LocalFirstBookmarkItemsRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalFirstBookmarkItemsRepository.swift; path = "KinoPubAppleClient/Services/Library/LocalFirstBookmarkItemsRepository.swift"; sourceTree = SOURCE_ROOT; };
@@ -594,6 +600,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				AB12CD34EF56789012345683 /* PlayerSubtitleOverlay.swift */,
 				AB12CD34EF56789012345685 /* PlayerAudioMenu.swift */,
 				AB12CD34EF56789012345687 /* IMDbEpisodesProvider.swift */,
+				AB12CD34EF567890123456C2 /* IMDbTitleID.swift */,
 				AB12CD34EF56789012345689 /* IMDbCreditsProvider.swift */,
 				AB12CD34EF5678901234568B /* IMDbIDCache.swift */,
 				AB12CD34EF5678901234568D /* LocalFirstBookmarkItemsRepository.swift */,
@@ -822,6 +829,8 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				D00000000000000000000051 /* AccessibilityContractTests.swift */,
 				F00000000000000000000011 /* ScreenHierarchyTests.swift */,
 				D20000000000000000000015 /* CommentsStoreTests.swift */,
+				D00000000000000000000062 /* EpisodePaginationTests.swift */,
+				D00000000000000000000063 /* EpisodeRatingsDisplayTests.swift */,
 				D00000000000000000000011 /* Fixtures */,
 			);
 			path = KinoPubAppleClientTests;
@@ -1267,6 +1276,9 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				D00000000000000000000050 /* AccessibilityContractTests.swift in Sources */,
 				F00000000000000000000010 /* ScreenHierarchyTests.swift in Sources */,
 				D20000000000000000000005 /* CommentsStoreTests.swift in Sources */,
+				D00000000000000000000060 /* EpisodePaginationTests.swift in Sources */,
+				D00000000000000000000061 /* EpisodeRatingsDisplayTests.swift in Sources */,
+
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1380,6 +1392,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				AB12CD34EF56789012345682 /* PlayerSubtitleOverlay.swift in Sources */,
 				AB12CD34EF56789012345684 /* PlayerAudioMenu.swift in Sources */,
 				AB12CD34EF56789012345686 /* IMDbEpisodesProvider.swift in Sources */,
+				AB12CD34EF567890123456C1 /* IMDbTitleID.swift in Sources */,
 				AB12CD34EF56789012345688 /* IMDbCreditsProvider.swift in Sources */,
 				AB12CD34EF5678901234568A /* IMDbIDCache.swift in Sources */,
 				AB12CD34EF5678901234568C /* LocalFirstBookmarkItemsRepository.swift in Sources */,

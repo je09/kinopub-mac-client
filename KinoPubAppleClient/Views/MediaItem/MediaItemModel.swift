@@ -70,10 +70,6 @@ class MediaItemModel: ObservableObject {
   /// IMDb principal cast/director names (Anime365 carries none).
   @Published private var imdbCastNames: [String] = []
   @Published private var imdbDirectorNames: [String] = []
-  private func episodeThumbnailURL(_ episode: MediaEpisode) -> URL? {
-    episodeMetadata[episode.number]?.imageURL
-  }
-
   /// IMDb episode metadata (title/runtime/still) keyed by episode number (Anime365's own data
   /// has generic "1 серия" labels, no runtimes and no per-episode art).
   @Published private var episodeMetadata: [Int: IMDbEpisodeInfo] = [:]
@@ -257,7 +253,10 @@ class MediaItemModel: ObservableObject {
             ?? sourceDetails.seasons.first
     else { return [] }
     let queue = heroPlayFacet.orderedEpisodes.compactMap { entry in
-      let imdbTitle = self.episodeMetadata[entry.episode.number]?.title
+      let imdbTitle = self.episodeMetadata[self.imdbEpisodePosition(
+        seasonNumber: entry.season.number,
+        episodeNumber: entry.episode.number,
+        sourceDetails: sourceDetails)]?.title
       return PlaybackItemMapping.map(
         episode: entry.episode,
         seasonNumber: entry.season.number,
@@ -266,21 +265,22 @@ class MediaItemModel: ObservableObject {
     }
     return season.episodes.map { episode in
       let watched = isEpisodeWatched(episode, season: season.number)
-      // The franchise-wide IMDb entry numbers the merged season continuously, so the episode's
-      // merged number maps to position `seasonOffset + number`; standalone titles use position 1..N.
-      let imdbPosition = (franchiseSeasons.count > 1 ? seasonIMDbOffset(season: season.number) : 0) + episode.number
+      let imdbPosition = imdbEpisodePosition(
+        seasonNumber: season.number,
+        episodeNumber: episode.number,
+        sourceDetails: sourceDetails)
       let imdb = episodeMetadata[imdbPosition]
       let imdbTitle = imdb?.title?.isEmpty == false ? imdb?.title : nil
       let resolvedDuration = imdb?.durationSeconds ?? episode.durationSeconds
       return MediaEpisodeDisplay(
         id: episode.id,
-        thumbnail: (imdb?.imageURL ?? episodeThumbnailURL(episode) ?? episode.thumbnailURL)?.absoluteString ?? "",
+        thumbnail: (imdb?.imageURL ?? episode.thumbnailURL)?.absoluteString ?? "",
         overline: "\(("Season".localized)) \(season.number) · \(("Episode".localized)) \(episode.number)",
         title: imdbTitle ?? episode.title,
         duration: resolvedDuration,
         progress: episodeProgress(episode, in: season),
         imdbRating: showsEpisodeRatings
-          ? episodeRating(for: episode, seasonNumber: season.number)
+          ? episodeRating(for: episode, seasonNumber: season.number, imdbPosition: imdbPosition)
           : nil,
         watched: watched,
         downloadItemId: mediaItemId,
@@ -325,9 +325,25 @@ class MediaItemModel: ObservableObject {
   /// Key for the episode-ratings fetch task id (reruns when the visible setting or the imdb id
   /// change). The resolved id is included because Anime365 titles carry none natively — the id
   /// only appears after the IMDb search resolves, and the task must re-run once it does.
-  var episodeRatingsTaskKey: Int {
-    let rawID = resolvedIMDbID ?? details?.metadata.externalIDs.imdb
-    return Int(rawID ?? "") ?? 0
+  var episodeRatingsTaskKey: String {
+    resolvedIMDbID ?? details?.metadata.externalIDs.imdb ?? ""
+  }
+
+  /// Maps a local (season, episode) to the IMDb entry's global episode position. Franchise-wide
+  /// entries number all episodes continuously (S1 1..23, S2 24..47) and plain multi-season titles
+  /// number across seasons too, so a season's episode sits after every earlier season's episodes.
+  /// Single-season titles map episode N straight to position N.
+  private func imdbEpisodePosition(seasonNumber: Int, episodeNumber: Int, sourceDetails: MediaDetails) -> Int {
+    if franchiseSeasons.count > 1 {
+      return seasonIMDbOffset(season: seasonNumber) + episodeNumber
+    }
+    if sourceDetails.seasons.count > 1 {
+      let priorCount = sourceDetails.seasons
+        .filter { $0.number < seasonNumber }
+        .reduce(0) { $0 + $1.episodes.count }
+      return priorCount + episodeNumber
+    }
+    return episodeNumber
   }
 
   private func episodeProgress(_ episode: MediaEpisode, in season: MediaSeason) -> Double? {
@@ -340,18 +356,27 @@ class MediaItemModel: ObservableObject {
 
   // MARK: - Cast / crew
 
-  /// Actor names parsed from the comma-separated `cast` field (trimmed, non-empty).
+  /// Actor names parsed from the comma-separated `cast` field (trimmed, non-empty). IMDb credits
+  /// repeat a person per role, so duplicates are collapsed case-insensitively.
   public var castNames: [String] {
-    imdbCastNames.isEmpty
+    let base = imdbCastNames.isEmpty
       ? MediaMetadataDisplay.names(from: details?.metadata.cast)
       : imdbCastNames
+    return Self.uniquePreservingOrder(base)
   }
 
   /// Director names parsed from the comma-separated `director` field.
   public var directorNames: [String] {
-    imdbDirectorNames.isEmpty
+    let base = imdbDirectorNames.isEmpty
       ? MediaMetadataDisplay.names(from: details?.metadata.director)
       : imdbDirectorNames
+    return Self.uniquePreservingOrder(base)
+  }
+
+  /// De-dupes display names while preserving their first-seen order (grids key on the names).
+  private static func uniquePreservingOrder(_ names: [String]) -> [String] {
+    var seen = Set<String>()
+    return names.filter { seen.insert($0.lowercased()).inserted }
   }
 
   // MARK: - Tappable metadata routes
@@ -463,8 +488,8 @@ class MediaItemModel: ObservableObject {
     // Only the display is gated; the cached data is never discarded, so a cached/offline screen
     // shows the stored ratings the moment the toggle flips on (no network round trip needed).
     guard visible,
-          let rawID = resolvedIMDbID ?? details?.metadata.externalIDs.imdb,
-          let imdbID = Int(rawID)
+          let imdbID = resolvedIMDbID ?? details?.metadata.externalIDs.imdb,
+          !imdbID.isEmpty
     else { return }
     Task {
       if let fresh = try? await episodeRatingsService.ratings(imdbID: imdbID) {
@@ -473,15 +498,21 @@ class MediaItemModel: ObservableObject {
     }
   }
 
-  /// The IMDb rating for one episode card. Merged franchise entries number episodes continuously
-  /// (S1 positions 1..23, S2 24..47), so when the direct `(season, episode)` key misses, fall back
-  /// to the franchise-wide position (the same position `episodeMetadata` uses).
-  private func episodeRating(for episode: MediaEpisode, seasonNumber: Int) -> Double? {
+  /// The IMDb rating for one episode card, by local `(season, episode)` with a global-position
+  /// fallback on `imdbPosition` (the same position `episodeMetadata` uses).
+  ///
+  /// Two cases need the fallback. Merged franchise entries number episodes continuously
+  /// (S1 1..23, S2 24..47). And long-running entries — anything past IMDb's 250-episode
+  /// paging cap, verified on tt0388629 — file *every* episode under season "1" with a
+  /// continuous episode number, while kino.pub splits the same run into real seasons; the
+  /// direct key then misses for every season past the first.
+  ///
+  /// Single-season titles are unaffected: `imdbPosition == episode.number`, so the fallback
+  /// key equals the direct key that already missed.
+  private func episodeRating(for episode: MediaEpisode, seasonNumber: Int, imdbPosition: Int) -> Double? {
     if let direct = episodeRatings[.init(season: seasonNumber, episode: episode.number)] {
       return direct
     }
-    guard franchiseSeasons.count > 1 else { return nil }
-    let imdbPosition = seasonIMDbOffset(season: seasonNumber) + episode.number
     return episodeRatings[.init(season: 1, episode: imdbPosition)]
   }
 
@@ -553,10 +584,13 @@ class MediaItemModel: ObservableObject {
   }
 
   private func loadIMDbRatings(imdbID: String) async {
-    // Per-episode IMDb ratings (the kino.pub flow keys off the native imdb id).
-    if let numericID = Int(imdbID) {
-      episodeRatings = (try? await episodeRatingsService.ratings(imdbID: numericID)) ?? [:]
-    }
+    // Per-episode IMDb ratings (the kino.pub flow keys off the native imdb id). The id stays a
+    // string all the way to the request: `Int(imdbID)` would drop the leading zeros that
+    // `tt0096697`-style tconsts need.
+    guard !imdbID.isEmpty else { return }
+    let fresh = (try? await episodeRatingsService.ratings(imdbID: imdbID)) ?? [:]
+    // Keep whatever was already loaded (cache/earlier pass) if this fetch came back empty.
+    if !fresh.isEmpty { episodeRatings = fresh }
   }
 
   /// Fetches IMDb episode metadata (title/runtime/still) and stores it keyed by episode number.

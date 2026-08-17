@@ -65,7 +65,7 @@ actor IMDbTrailerProvider: TrailerProviding {
     request.httpBody = try? JSONEncoder().encode(RequestBody(
       operationName: "Trailer",
       query: Self.query,
-      variables: ["id": "tt\(imdbID)"]))
+      variables: ["id": IMDbTitleID.tconst(imdbID)]))
 
     guard let (data, response) = try? await session.data(for: request),
           let http = response as? HTTPURLResponse, http.statusCode == 200

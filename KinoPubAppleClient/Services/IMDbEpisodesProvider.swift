@@ -73,7 +73,7 @@ actor IMDbEpisodesProvider: IMDbEpisodesProviding {
       request.httpBody = try? JSONEncoder().encode(RequestBody(
         operationName: "EpisodeStills",
         query: Self.query,
-        variables: .init(id: "tt\(imdbID)", first: Self.pageSize, after: after)))
+        variables: .init(id: IMDbTitleID.tconst(imdbID), first: Self.pageSize, after: after)))
 
       // Best-effort throughout: a failed page keeps what was already collected (the old
       // single-request behavior returned empty on failure; multi-page failures degrade to the

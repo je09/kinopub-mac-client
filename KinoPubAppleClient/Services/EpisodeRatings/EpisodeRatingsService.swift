@@ -5,24 +5,30 @@ nonisolated struct EpisodeRatingKey: Hashable, Sendable {
   let episode: Int
 }
 
+/// Per-episode IMDb ratings for a title, keyed by `(season, episode)`.
+///
+/// `imdbID` is the bare-digit id (`0096697`), NOT an `Int` — the leading zeros are significant and
+/// `IMDbTitleID.tconst` needs them (or re-pads them) to build a `tconst` IMDb resolves.
 nonisolated protocol EpisodeRatingsService: Sendable {
-  func ratings(imdbID: Int) async throws -> [EpisodeRatingKey: Double]
+  func ratings(imdbID: String) async throws -> [EpisodeRatingKey: Double]
 }
 
 nonisolated struct NoopEpisodeRatingsService: EpisodeRatingsService {
-  func ratings(imdbID: Int) async throws -> [EpisodeRatingKey: Double] { [:] }
+  func ratings(imdbID: String) async throws -> [EpisodeRatingKey: Double] { [:] }
 }
 
 actor IMDbEpisodeRatingsService: EpisodeRatingsService {
   private let session: URLSession
-  private var cache: [Int: [EpisodeRatingKey: Double]] = [:]
+  private var cache: [String: [EpisodeRatingKey: Double]] = [:]
 
   init(session: URLSession) {
     self.session = session
   }
 
-  func ratings(imdbID: Int) async throws -> [EpisodeRatingKey: Double] {
-    if let cached = cache[imdbID] { return cached }
+  func ratings(imdbID: String) async throws -> [EpisodeRatingKey: Double] {
+    // Cache on the normalized tconst so `96697` and `0096697` share one entry.
+    let tconst = IMDbTitleID.tconst(imdbID)
+    if let cached = cache[tconst] { return cached }
 
     guard let endpoint = URL(string: "https://api.graphql.imdb.com/") else {
       throw URLError(.badURL)
@@ -39,7 +45,7 @@ actor IMDbEpisodeRatingsService: EpisodeRatingsService {
       request.httpBody = try JSONEncoder().encode(RequestBody(
         operationName: "EpisodeRatings",
         query: Self.query,
-        variables: .init(id: "tt\(imdbID)", first: Self.pageSize, after: after)))
+        variables: .init(id: tconst, first: Self.pageSize, after: after)))
 
       let result: (Data, URLResponse)
       do {
@@ -74,7 +80,7 @@ actor IMDbEpisodeRatingsService: EpisodeRatingsService {
       else { break }
       after = next
     }
-    cache[imdbID] = ratings
+    cache[tconst] = ratings
     return ratings
   }
 

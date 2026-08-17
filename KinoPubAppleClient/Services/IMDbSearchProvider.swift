@@ -114,7 +114,7 @@ actor IMDbSearchProvider: IMDbSearchProviding {
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.setValue("imdb-web-next-localized", forHTTPHeaderField: "x-imdb-client-name")
-    request.httpBody = try? JSONEncoder().encode(RatingBody(variables: ["id": "tt\(imdbID)"]))
+    request.httpBody = try? JSONEncoder().encode(RatingBody(variables: ["id": IMDbTitleID.tconst(imdbID)]))
     guard let (data, response) = try? await session.data(for: request),
           let http = response as? HTTPURLResponse, http.statusCode == 200,
           let payload = try? JSONDecoder().decode(RatingResponse.self, from: data)
