@@ -81,36 +81,62 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
     contentID: ContentID,
     translation: TranslationID?
   ) async throws -> (files: [PlaybackFile], subtitleURL: URL?, audioLanguage: String?) {
-    var audioLanguage: String?
     let translationID: Int
+    var audioLanguage: String?
     if let chosen = translation?.integerValue {
       translationID = chosen
       // Label the audio option from the chosen translation when its metadata is at hand (the
       // picker path resolves the list before calling).
-    } else if let seriesID = contentID.integerValue {
-      // The series-wide `/translations` list omits some episodes (verified live: episode 1 of a
-      // new show has 25 renditions that never appear in the list). The `/episodes/{id}` detail
-      // carries the complete translation set, so the default picks only from this episode's.
-      let episode = try await client.performRequest(
-        with: EpisodeDetailRequest(id: episodeID),
-        decodingType: Envelope<Episode>.self).data
-      let translations = episode.translations ?? []
-      let active = translations.filter { $0.isActive == 1 }
-      // Default translation: a subtitled rendition first (the user's complaint is missing subs),
-      // then any active one. A translation picker is a player-level concern.
-      guard let chosen = Self.preferredTranslation(among: active) else {
+    } else {
+      guard let resolved = try? await resolveTranslation(
+        episodeID: episodeID, contentID: contentID) else {
         throw MediaError.unavailable(contentID)
       }
-      translationID = chosen.id
-      audioLanguage = Self.audioLanguageLabel(for: chosen)
-    } else {
-      throw MediaError.unavailable(contentID)
+      translationID = resolved.id
+      audioLanguage = resolved.audioLanguage
     }
     let embed = try await client.performRequest(
       with: TranslationEmbedRequest(id: translationID),
       decodingType: Envelope<GenericData>.self).data
     let subtitleURL = Anime365PlaybackAdapter.subtitleURL(from: embed)
     return (Anime365PlaybackAdapter.files(from: embed), subtitleURL, audioLanguage)
+  }
+
+  /// Picks the default translation for an episode: a subtitled rendition first (the user's
+  /// complaint is missing subs), then any active one. The series-wide `/translations` list omits
+  /// some episodes, so the `/episodes/{id}` detail carries the complete set.
+  private func resolveTranslation(
+    episodeID: Int,
+    contentID: ContentID
+  ) async throws -> (id: Int, audioLanguage: String?) {
+    let episode = try await client.performRequest(
+      with: EpisodeDetailRequest(id: episodeID),
+      decodingType: Envelope<Episode>.self).data
+    let active = (episode.translations ?? []).filter { $0.isActive == 1 }
+    guard let chosen = Self.preferredTranslation(among: active) else {
+      throw MediaError.unavailable(contentID)
+    }
+    return (chosen.id, Self.audioLanguageLabel(for: chosen))
+  }
+
+  /// Direct-download renditions for an episode — the embed's `download` list (one URL per height),
+  /// falling back to the `stream` list when no explicit download entries were provided.
+  /// The playback path keeps the first stream URL (HLS-friendly); offline storage wants the direct
+  /// file the site's download menu would save.
+  public func downloadOptions(
+    for contentID: ContentID,
+    episode: EpisodeID?
+  ) async throws -> [PlaybackFile] {
+    guard contentID.provider == .anime365 else {
+      throw MediaError.unavailable(contentID)
+    }
+    let episodeID = try await Self.resolveEpisodeID(
+      requested: episode, contentID: contentID, client: client)
+    let translation = try await resolveTranslation(episodeID: episodeID, contentID: contentID)
+    let embed = try await client.performRequest(
+      with: TranslationEmbedRequest(id: translation.id),
+      decodingType: Envelope<GenericData>.self).data
+    return Self.downloadableFiles(from: embed)
   }
 
   // MARK: - PlaybackRepository
@@ -255,17 +281,37 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
   /// The embed payload is an opaque object; extract URL lists from the common shapes:
   /// `{ video: { urlList: [...] } }`, `{ urlList: [...] }`, `{ videos: [{ urlList: [...] }] }`
   /// (older/assumed), and the live shape `{ stream: [{ height, urls: [...] }], download: [{ height, url }] }`.
+  /// The playback path wants the first stream rendition (the ordering below keeps stream URLs
+  /// ahead of the download list).
   static func files(from payload: GenericData) -> [PlaybackFile] {
     let urlLists: [[String]] = payload.stringList(
       keyPaths: ["video.urlList", "urlList", "videos.urlList", "stream.urls", "download.url"])
-    let urls = urlLists.flatMap { $0 }
-    // The live `stream` list is quality-ordered (height); dedupe + keep the first URL per entry.
-    return urls.enumerated().map { index, url in
+    return urlLists.flatMap { $0 }.enumerated().map { index, url in
       PlaybackFile(
         quality: "video-\(index)",
         qualityID: index,
         width: 0,
         height: 0,
+        filePath: nil,
+        httpURL: url,
+        hls4URL: nil)
+    }
+  }
+
+  /// Offline-download renditions: the live embed carries a `download` list — `[{ height, url }]`,
+  /// the same files the site's Download menu stores. Falls back to the stream list when the embed
+  /// has no explicit download entries. Label the quality by height when available.
+  static func downloadableFiles(from payload: GenericData) -> [PlaybackFile] {
+    let urls = payload.stringList(keyPaths: ["download.url"]).flatMap { $0 }
+    let heights = payload.intList(keyPath: "download.height")
+    guard !urls.isEmpty else { return files(from: payload) }
+    return urls.enumerated().compactMap { index, url in
+      let height = index < heights.count ? heights[index] : 0
+      return PlaybackFile(
+        quality: height > 0 ? "\(height)p" : "Download",
+        qualityID: index,
+        width: 0,
+        height: height,
         filePath: nil,
         httpURL: url,
         hls4URL: nil)
@@ -291,6 +337,25 @@ public struct GenericData: Decodable, Sendable {
     }
     guard case .string(let string) = final else { return nil }
     return string
+  }
+
+  /// Extracts integer fields from an array of objects (e.g. `download[].height` → [1080, 720]).
+  func intList(keyPath: String) -> [Int] {
+    let keys = keyPath.split(separator: ".")
+    guard let node = keys.first, let value = storage[String(node)] else { return [] }
+    let rest = keys.dropFirst()
+    let final = rest.reduce(value) { partial, key in
+      guard case .object(let dict) = partial else { return partial }
+      return dict[String(key)] ?? partial
+    }
+    guard case .array(let items) = final else { return [] }
+    return items.compactMap { item -> Int? in
+      guard case .object(let dict) = item else { return nil }
+      for value in dict.values {
+        if case .number(let number) = value { return Int(number) }
+      }
+      return nil
+    }
   }
 
   /// Extracts string arrays along dotted key paths (e.g. "video.urlList"). Supports two shapes:

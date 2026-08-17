@@ -337,6 +337,11 @@ struct MediaFeatureFactory {
         Route.content(contentID) as any Hashable
       },
       detailCache: mediaDetailCache,
+      downloadFileProvider: { [playback = anime365Playback] contentID, episode in
+        guard let playback else { return [] }
+        return try await playback.downloadOptions(for: contentID, episode: episode)
+      },
+      showsWatchlistForAnyKind: true,
       recommendationsRepository: anime365Recommendations ?? kinoRecommendationAdapter,
       downloadManager: downloadManager,
       linkProvider: RouteLinkProvider(),

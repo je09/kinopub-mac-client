@@ -52,6 +52,12 @@ class MediaItemModel: ObservableObject {
   /// The qualified content identity (provider dispatch stays in the composition).
   /// Provider-qualified identity of this item; views use it for provider-aware library intents.
   public let contentID: ContentID
+  /// Resolves direct-download renditions per episode; nil when details already carry the files
+  /// (kino.pub). Provider policy is decided at composition, never in this model.
+  private let downloadFileProvider: (@Sendable (ContentID, EpisodeID?) async throws -> [PlaybackFile])?
+  /// Hero watchlist control shows for every title of this provider (Anime365); kino.pub keeps the
+  /// series-only rule. Decided at composition.
+  private let showsWatchlistForAnyKind: Bool
 
   /// Provider-neutral projection of the loaded item; drives every section input.
   @Published public private(set) var details: MediaDetails?
@@ -385,6 +391,8 @@ class MediaItemModel: ObservableObject {
     franchiseProvider: (any FranchiseProviding)? = nil,
     franchiseSeasonRouteProvider: (@MainActor @Sendable (ContentID) -> (any Hashable)?)? = nil,
     detailCache: MediaDetailCache? = nil,
+    downloadFileProvider: (@Sendable (ContentID, EpisodeID?) async throws -> [PlaybackFile])? = nil,
+    showsWatchlistForAnyKind: Bool = false,
     recommendationsRepository: any RecommendationRepository,
     downloadManager: DownloadManager<DownloadMeta>,
     linkProvider: NavigationLinkProvider,
@@ -409,6 +417,8 @@ class MediaItemModel: ObservableObject {
     self.franchiseSeasonRouteProvider = franchiseSeasonRouteProvider
     self.detailCache = detailCache
     self.trailerResolver = trailerResolver
+    self.downloadFileProvider = downloadFileProvider
+    self.showsWatchlistForAnyKind = showsWatchlistForAnyKind
     self.episodesProvider = episodesProvider
     self.creditsProvider = creditsProvider
     self.recommendationsRepository = recommendationsRepository
@@ -603,14 +613,21 @@ class MediaItemModel: ObservableObject {
     (imdbTrailerThumbnailURL ?? details?.artwork.medium)?.absoluteString
   }
 
-  /// Whether the provider exposes HTTP files for offline download. Anime365 returns torrent
-  /// magnets, not streamable files, so its download actions are hidden.
+  /// Whether the provider exposes files for offline download. kino.pub files ride in the details;
+  /// Anime365 resolves direct-download renditions per episode on demand, so its download actions
+  /// are driven by the presence of a resolver rather than by the (empty) details file list.
   var canDownload: Bool {
+    if downloadFileProvider != nil { return true }
     guard let details else { return false }
     if details.kind.isSeries {
       return details.seasons.contains { $0.episodes.contains { !$0.files.isEmpty } }
     }
     return details.videos.contains { !$0.files.isEmpty }
+  }
+
+  /// Hero watchlist control: series always, plus any title for providers that opt in at composition.
+  var showsWatchlistButton: Bool {
+    showsWatchlistForAnyKind || (details?.kind.isSeries ?? false)
   }
 
   // MARK: - Hero play facet
@@ -778,9 +795,36 @@ class MediaItemModel: ObservableObject {
   // MARK: - Downloads
 
   func startDownload(request: MediaDownloadRequest) {
+    guard let resolve = downloadFileProvider else {
+      performDownload(request, files: request.files, chosen: request.file)
+      return
+    }
+    // Anime365: the menu can't know the rendition until the embed is resolved — resolve the
+    // direct-download list for this episode (nil = whole-item movie) on the spot.
+    Task { @MainActor [weak self] in
+      guard let self else { return }
+      do {
+        let files = try await resolve(contentID, request.episodeID)
+        guard let chosen = files.first else {
+          toastMessage = .warning("Nothing to download".localized)
+          return
+        }
+        performDownload(request, files: files, chosen: chosen)
+      } catch is CancellationError {
+      } catch {
+        toastMessage = .error("Couldn't start download".localized)
+      }
+    }
+  }
+
+  private func performDownload(
+    _ request: MediaDownloadRequest,
+    files: [PlaybackFile],
+    chosen: PlaybackFile
+  ) {
     let meta = DownloadMeta.make(
       id: request.mediaID,
-      files: request.files,
+      files: files,
       originalTitle: request.originalTitle,
       localizedTitle: request.localizedTitle,
       imageUrl: request.imageUrl,
@@ -789,8 +833,8 @@ class MediaItemModel: ObservableObject {
       season: request.season,
       name: request.name,
       isSeries: request.isSeries,
-      quality: request.file.quality)
-    guard let url = URL(string: request.file.httpURL) else {
+      quality: chosen.quality)
+    guard let url = URL(string: chosen.httpURL) else {
       toastMessage = .error("Couldn't start download".localized)
       return
     }
@@ -800,6 +844,26 @@ class MediaItemModel: ObservableObject {
 
   /// Enqueues every episode of `season`. `quality` of nil downloads the best available per episode.
   func downloadSeason(_ season: MediaSeason, quality: String?) {
+    if downloadFileProvider != nil {
+      // Anime365: each episode's renditions resolve separately; queue them one by one.
+      for episode in season.episodes {
+        startDownload(request: MediaDownloadRequest(
+          files: [],
+          name: "S\(season.number)E\(episode.number)",
+          localizedTitle: details?.localizedTitle ?? "",
+          originalTitle: episode.title,
+          imageUrl: episode.thumbnailURL?.absoluteString
+            ?? details?.artwork.small?.absoluteString ?? "",
+          mediaID: mediaItemId,
+          video: episode.number,
+          season: season.number,
+          isSeries: true,
+          file: MediaDownloadRequest.placeholderFile,
+          contentID: contentID,
+          episodeID: episode.id))
+      }
+      return
+    }
     let count = seasonDownloadManager.downloadSeason(
       mediaId: mediaItemId,
       seriesTitle: details?.localizedTitle ?? "",
@@ -978,6 +1042,7 @@ class MediaItemModel: ObservableObject {
         downloadStatus: { [weak self] video, season in
           self?.downloadStatus(video: video, season: season) ?? .none
         },
+        resolvesFilesOnDemand: downloadFileProvider != nil,
         start: { [weak self] request in
           self?.startDownload(request: request)
         },

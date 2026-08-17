@@ -10,7 +10,8 @@ import SwiftUI
 import KinoPubDomain
 import KinoPubUI
 
-/// A queued download request the model performs.
+/// A queued download request the model performs. For providers that resolve file URLs on demand
+/// (Anime365), `episodeID`/`contentID` drive the resolution and `files` is empty.
 struct MediaDownloadRequest {
   let files: [PlaybackFile]
   let name: String
@@ -22,11 +23,20 @@ struct MediaDownloadRequest {
   let season: Int?
   let isSeries: Bool
   let file: PlaybackFile
+  let contentID: ContentID?
+  let episodeID: EpisodeID?
+
+  /// Placeholder for on-demand requests; the model resolves the real URL when it handles the request.
+  static let placeholderFile = PlaybackFile(
+    quality: "Best quality", qualityID: 0, width: 0, height: 0,
+    filePath: nil, httpURL: "", hls4URL: nil)
 }
 
 /// Provider-free intents the download menu performs.
 struct MediaDownloadActions {
   let downloadStatus: (Int?, Int?) -> LibraryViewState.DownloadStatus
+  /// When true, episode files are resolved per request (Anime365) instead of read from details.
+  let resolvesFilesOnDemand: Bool
   let start: (MediaDownloadRequest) -> Void
   let downloadSeason: (MediaSeason, String?) -> Void
 }
@@ -63,7 +73,8 @@ struct MediaDownloadMenuBuilder {
   }
 
   /// Hero download menu: per-season episode lists with per-quality choices for series, plain
-  /// quality buttons for movies.
+  /// quality buttons for movies. Providers that resolve files on demand (Anime365) get a single
+  /// download action per title/episode — the best rendition the embed exposes.
   func heroDownloadMenu() -> some View {
     if let details, details.kind.isSeries, !details.seasons.isEmpty {
       return AnyView(
@@ -84,7 +95,27 @@ struct MediaDownloadMenuBuilder {
         case .downloading:
           Label("Downloading…".localized, systemImage: "arrow.down.circle")
         case .none:
-          qualityButtons(for: movieFiles, name: details?.localizedTitle ?? "")
+          if actions.resolvesFilesOnDemand {
+            Button {
+              actions.start(MediaDownloadRequest(
+                files: [],
+                name: details?.localizedTitle ?? "",
+                localizedTitle: details?.localizedTitle ?? "",
+                originalTitle: details?.originalTitle ?? "",
+                imageUrl: details?.artwork.small?.absoluteString ?? "",
+                mediaID: details?.contentID.integerValue ?? 0,
+                video: nil,
+                season: nil,
+                isSeries: false,
+                file: Self.onDemandFile,
+                contentID: details?.contentID,
+                episodeID: nil))
+            } label: {
+              Label("Download".localized, systemImage: "arrow.down.circle")
+            }
+          } else {
+            qualityButtons(for: movieFiles, name: details?.localizedTitle ?? "")
+          }
         }
       })
   }
@@ -92,6 +123,8 @@ struct MediaDownloadMenuBuilder {
   private var movieFiles: [PlaybackFile] {
     details?.videos.first?.files ?? []
   }
+
+  private static var onDemandFile: PlaybackFile { MediaDownloadRequest.placeholderFile }
 
   private func episodeDownloadSubmenu(_ episode: MediaEpisode, in season: MediaSeason) -> some View {
     let title = Self.episodeMenuTitle(episode, in: season)
@@ -101,6 +134,26 @@ struct MediaDownloadMenuBuilder {
     case .downloading:
       return AnyView(Label(title, systemImage: "arrow.down.circle"))
     case .none:
+      if actions.resolvesFilesOnDemand {
+        return AnyView(Button {
+          actions.start(MediaDownloadRequest(
+            files: [],
+            name: "S\(season.number)E\(episode.number)",
+            localizedTitle: details?.localizedTitle ?? title,
+            originalTitle: episode.title,
+            imageUrl: episode.thumbnailURL?.absoluteString
+              ?? details?.artwork.small?.absoluteString ?? "",
+            mediaID: details?.contentID.integerValue ?? 0,
+            video: episode.number,
+            season: season.number,
+            isSeries: true,
+            file: Self.onDemandFile,
+            contentID: details?.contentID,
+            episodeID: episode.id))
+        } label: {
+          Label("Download".localized, systemImage: "arrow.down.circle")
+        })
+      }
       return AnyView(Menu(title) {
         qualityButtons(for: episode.files, name: "S\(season.number)E\(episode.number)", episode: episode, season: season)
       })
@@ -114,8 +167,15 @@ struct MediaDownloadMenuBuilder {
   }
 
   private func seasonDownloadMenu(_ season: MediaSeason) -> some View {
+    if actions.resolvesFilesOnDemand {
+      return AnyView(Button {
+        actions.downloadSeason(season, nil)
+      } label: {
+        Label("Download whole season".localized, systemImage: "square.and.arrow.down.on.square")
+      })
+    }
     let qualities = SeasonDownloadManager.availableQualities(in: season)
-    return Menu {
+    return AnyView(Menu {
       Button("Best quality".localized) {
         actions.downloadSeason(season, nil)
       }
@@ -126,7 +186,7 @@ struct MediaDownloadMenuBuilder {
       }
     } label: {
       Label("Download whole season".localized, systemImage: "square.and.arrow.down.on.square")
-    }
+    })
   }
 
   /// One file per quality label (mirrors the transport `dedupedByQuality` behaviour).
@@ -154,7 +214,9 @@ struct MediaDownloadMenuBuilder {
           video: episode?.number,
           season: season?.number,
           isSeries: episode != nil,
-          file: file))
+          file: file,
+          contentID: details?.contentID,
+          episodeID: episode?.id))
       }
     }
   }
@@ -166,6 +228,26 @@ struct MediaDownloadMenuBuilder {
     case .downloading:
       return AnyView(Label("Downloading…".localized, systemImage: "arrow.down.circle"))
     case .none:
+      if actions.resolvesFilesOnDemand {
+        return AnyView(Button {
+          actions.start(MediaDownloadRequest(
+            files: [],
+            name: "S\(season.number)E\(episode.number)",
+            localizedTitle: details?.localizedTitle ?? "",
+            originalTitle: episode.title,
+            imageUrl: episode.thumbnailURL?.absoluteString
+              ?? details?.artwork.small?.absoluteString ?? "",
+            mediaID: details?.contentID.integerValue ?? 0,
+            video: episode.number,
+            season: season.number,
+            isSeries: true,
+            file: Self.onDemandFile,
+            contentID: details?.contentID,
+            episodeID: episode.id))
+        } label: {
+          Label("Download".localized, systemImage: "arrow.down.circle")
+        })
+      }
       return AnyView(Menu {
         qualityButtons(for: episode.files, name: "S\(season.number)E\(episode.number)", episode: episode, season: season)
       } label: {

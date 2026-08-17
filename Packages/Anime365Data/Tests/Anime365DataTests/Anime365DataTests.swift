@@ -186,6 +186,61 @@ final class Anime365AdapterTests: XCTestCase {
       XCTFail("unexpected \(error)")
     }
   }
+
+  // Downloads: the live embed carries a `download` list ({height, url}); the direct files must
+  // come out height-labelled and ahead of the stream URLs (which the player prefers).
+  func testDownloadableFilesPreferDownloadListWithHeights() throws {
+    let payload = try JSONDecoder().decode(
+      GenericData.self,
+      from: #"""
+      {"stream": [{"height": 1080, "urls": ["https://cdn.test/master.m3u8"]}],
+       "download": [
+         {"height": 1080, "url": "https://cdn.test/fullhd.mp4"},
+         {"height": 720, "url": "https://cdn.test/hd.mp4"}
+       ]}
+      """#.data(using: .utf8)!)
+
+    let files = Anime365PlaybackAdapter.downloadableFiles(from: payload)
+
+    XCTAssertEqual(files.count, 2)
+    XCTAssertEqual(files.first?.httpURL, "https://cdn.test/fullhd.mp4")
+    XCTAssertEqual(files.first?.quality, "1080p")
+    XCTAssertEqual(files.last?.quality, "720p")
+  }
+
+  func testDownloadableFilesFallBackToStreamWhenNoDownloadList() throws {
+    let payload = try JSONDecoder().decode(
+      GenericData.self,
+      from: #"""
+      {"stream": [{"height": 1080, "urls": ["https://cdn.test/a.mp4", "https://cdn.test/b.mp4"]}]}
+      """#.data(using: .utf8)!)
+
+    let files = Anime365PlaybackAdapter.downloadableFiles(from: payload)
+
+    // No explicit download list: the stream URLs are the only files, so the fallback serves them.
+    XCTAssertEqual(files.count, 1)
+    XCTAssertEqual(files.first?.httpURL, "https://cdn.test/a.mp4")
+  }
+
+  // The whole download flow: episode -> default translation -> embed -> direct file list.
+  func testDownloadOptionsResolveEpisodeRenditions() async throws {
+    let client = ScriptedAnimeClient()
+    client.translations = [
+      Anime365Backend.Translation(id: 7, isActive: 1, type: "voiceRu", typeLang: "ru", episodeId: 100),
+    ]
+    client.embedData = #"""
+    {"data": {"download": [{"height": 1080, "url": "https://cdn.test/fullhd.mp4"}]}}
+    """#.data(using: .utf8)
+    let adapter = Anime365PlaybackAdapter(client: client)
+
+    let files = try await adapter.downloadOptions(
+      for: ContentID(provider: .anime365, integerValue: 42)!,
+      episode: EpisodeID(provider: .anime365, integerValue: 100)!)
+
+    XCTAssertEqual(files.count, 1)
+    XCTAssertEqual(files.first?.httpURL, "https://cdn.test/fullhd.mp4")
+    XCTAssertEqual(files.first?.quality, "1080p")
+  }
 }
 
 // MARK: - Live-shape fixture (verified against smotret-anime.com)

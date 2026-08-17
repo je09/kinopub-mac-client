@@ -175,11 +175,11 @@ struct MediaHeroSection: View {
 
   @ViewBuilder
   private var secondaryActions: some View {
-    // Watchlist ("Буду смотреть") is a serials-only feature on kino.pub; for movies use Bookmarks.
-    if heroDisplay.isSeries {
+    // Watchlist ("Буду смотреть") is a serials-only feature on kino.pub; Anime365 titles opt in
+    // for every kind. Movies use the whole-item "watched" mark (per-episode for series).
+    if model.showsWatchlistButton {
       watchlistButton
     } else {
-      // Whole-item "watched" applies to movies; series are marked per-episode (long-press).
       watchedButton
     }
     bookmarkMenu
@@ -221,8 +221,10 @@ struct MediaHeroSection: View {
   }
 
   private var watchlistButton: some View {
-    // Optimistic client state first, server flag as the fallback.
-    let inWatchlist = libraryState.inWatchlist(itemId: model.mediaItemId) ?? (heroDisplay.inWatchlist == true)
+    // Optimistic local state first, server flag as the fallback. The lookup is provider-qualified:
+    // a kino.pub and an Anime365 title sharing a numeric id must never read each other's state.
+    let inWatchlist = libraryState.inWatchlist(itemId: model.contentID)
+      ?? (heroDisplay.inWatchlist == true)
     return circleIconButton(
       inWatchlist ? "checkmark" : "plus",
       accessibility: inWatchlist ? "Remove from Watchlist" : "Add to Watchlist"
