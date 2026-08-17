@@ -30,10 +30,10 @@ actor IMDbEpisodesProvider: IMDbEpisodesProviding {
   private var cache: [String: [Int: IMDbEpisodeInfo]] = [:]
 
   private nonisolated static let query = """
-  query EpisodeStills($id: ID!) {
+  query EpisodeStills($id: ID!, $first: Int!, $after: ID) {
     title(id: $id) {
       episodes {
-        episodes(first: 500) {
+        episodes(first: $first, after: $after) {
           edges {
             position
             node {
@@ -42,11 +42,15 @@ actor IMDbEpisodesProvider: IMDbEpisodesProviding {
               primaryImage { url }
             }
           }
+          pageInfo { hasNextPage endCursor }
         }
       }
     }
   }
   """
+
+  /// Requested edges per page; the API caps responses at 250 regardless of `first`.
+  private nonisolated static let pageSize = 250
 
   init(session: URLSession) {
     self.session = session
@@ -56,21 +60,45 @@ actor IMDbEpisodesProvider: IMDbEpisodesProviding {
     if let cached = cache[imdbID] { return cached }
 
     guard let endpoint = URL(string: "https://api.graphql.imdb.com/") else { return [:] }
-    var request = URLRequest(url: endpoint)
-    request.httpMethod = "POST"
-    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    request.setValue("imdb-web-next-localized", forHTTPHeaderField: "x-imdb-client-name")
-    request.httpBody = try? JSONEncoder().encode(RequestBody(
-      operationName: "EpisodeStills",
-      query: Self.query,
-      variables: ["id": "tt\(imdbID)"]))
+    var metadata: [Int: IMDbEpisodeInfo] = [:]
+    var after: String?
+    // The API hard-caps the episode list at 250 edges per request, so long series are walked
+    // with cursor pagination; `position` counts globally across the pages (page 2 starts at 251),
+    // so the position-keyed metadata merges unchanged.
+    while true {
+      var request = URLRequest(url: endpoint)
+      request.httpMethod = "POST"
+      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      request.setValue("imdb-web-next-localized", forHTTPHeaderField: "x-imdb-client-name")
+      request.httpBody = try? JSONEncoder().encode(RequestBody(
+        operationName: "EpisodeStills",
+        query: Self.query,
+        variables: .init(id: "tt\(imdbID)", first: Self.pageSize, after: after)))
 
-    guard let (data, response) = try? await session.data(for: request),
-          let http = response as? HTTPURLResponse, http.statusCode == 200,
-          let payload = try? JSONDecoder().decode(ResponseBody.self, from: data)
-    else { return [:] }
+      // Best-effort throughout: a failed page keeps what was already collected (the old
+      // single-request behavior returned empty on failure; multi-page failures degrade to the
+      // pages that did load). A broken body ends the walk like a terminal page.
+      guard let (data, response) = try? await session.data(for: request),
+            let http = response as? HTTPURLResponse, http.statusCode == 200,
+            let payload = try? JSONDecoder().decode(ResponseBody.self, from: data),
+            let connection = payload.data?.title?.episodes?.episodes
+      else { break }
 
-    let metadata = payload.metadata
+      for edge in connection.edges ?? [] {
+        guard let position = edge.position, position > 0 else { continue }
+        let node = edge.node
+        metadata[position] = IMDbEpisodeInfo(
+          title: node.titleText?.text,
+          durationSeconds: node.runtime?.seconds.map(TimeInterval.init),
+          imageURL: node.primaryImage?.url.flatMap(URL.init(string:)))
+      }
+      guard connection.pageInfo?.hasNextPage == true,
+            let next = connection.pageInfo?.endCursor,
+            !next.isEmpty,
+            next != after
+      else { break }
+      after = next
+    }
     cache[imdbID] = metadata
     return metadata
   }
@@ -78,7 +106,13 @@ actor IMDbEpisodesProvider: IMDbEpisodesProviding {
   private struct RequestBody: Encodable {
     let operationName: String
     let query: String
-    let variables: [String: String]
+    let variables: Variables
+  }
+
+  private struct Variables: Encodable {
+    let id: String
+    let first: Int
+    let after: String?
   }
 
   private struct ResponseBody: Decodable {
@@ -98,7 +132,9 @@ actor IMDbEpisodesProvider: IMDbEpisodesProviding {
               let position: Int?
               let node: Node
             }
+            struct PageInfo: Decodable { let hasNextPage: Bool?; let endCursor: String? }
             let edges: [Edge]?
+            let pageInfo: PageInfo?
           }
           let episodes: Connection?
         }
@@ -107,18 +143,5 @@ actor IMDbEpisodesProvider: IMDbEpisodesProviding {
       let title: Title?
     }
     let data: Data?
-
-    var metadata: [Int: IMDbEpisodeInfo] {
-      var result: [Int: IMDbEpisodeInfo] = [:]
-      for edge in (data?.title?.episodes?.episodes?.edges ?? []) {
-        guard let position = edge.position, position > 0 else { continue }
-        let node = edge.node
-        result[position] = IMDbEpisodeInfo(
-          title: node.titleText?.text,
-          durationSeconds: node.runtime?.seconds.map(TimeInterval.init),
-          imageURL: node.primaryImage?.url.flatMap(URL.init(string:)))
-      }
-      return result
-    }
   }
 }

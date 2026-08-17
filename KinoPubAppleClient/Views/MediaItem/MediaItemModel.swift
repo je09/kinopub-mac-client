@@ -84,7 +84,12 @@ class MediaItemModel: ObservableObject {
   /// The season selected in the merged franchise view (nil = the current series' season).
   @Published public var selectedFranchiseID: Int?
   @Published public var itemLoaded: Bool = false
+  /// Per-episode IMDb ratings (data only — kept regardless of the visibility toggle so the cache
+  /// preserves them and turning the toggle on needs no network round trip).
   @Published public private(set) var episodeRatings: [EpisodeRatingKey: Double] = [:]
+  /// Whether episode IMDb rating badges are visible. The data above is always kept; this flag
+  /// gates only what `episodeDisplays` passes to the cards, so toggling never throws data away.
+  @Published private var showsEpisodeRatings = false
   /// The user's like/dislike for this title this session. kino.pub voting is ONE-TIME (you can't
   /// change a cast vote), and there's no API to read a prior vote, so this starts `.none` each session.
   @Published public var myVote: UserVote = .none
@@ -274,7 +279,9 @@ class MediaItemModel: ObservableObject {
         title: imdbTitle ?? episode.title,
         duration: resolvedDuration,
         progress: episodeProgress(episode, in: season),
-        imdbRating: episodeRatings[.init(season: season.number, episode: episode.number)],
+        imdbRating: showsEpisodeRatings
+          ? episodeRating(for: episode, seasonNumber: season.number)
+          : nil,
         watched: watched,
         downloadItemId: mediaItemId,
         downloadVideo: episode.number,
@@ -315,9 +322,12 @@ class MediaItemModel: ObservableObject {
     return best
   }
 
-  /// Key for the episode-ratings fetch task id (reruns when the visible setting or the imdb id change).
+  /// Key for the episode-ratings fetch task id (reruns when the visible setting or the imdb id
+  /// change). The resolved id is included because Anime365 titles carry none natively — the id
+  /// only appears after the IMDb search resolves, and the task must re-run once it does.
   var episodeRatingsTaskKey: Int {
-    Int(details?.metadata.externalIDs.imdb ?? "") ?? 0
+    let rawID = resolvedIMDbID ?? details?.metadata.externalIDs.imdb
+    return Int(rawID ?? "") ?? 0
   }
 
   private func episodeProgress(_ episode: MediaEpisode, in season: MediaSeason) -> Double? {
@@ -449,16 +459,30 @@ class MediaItemModel: ObservableObject {
   }
 
   func setEpisodeRatingsVisible(_ visible: Bool) {
+    showsEpisodeRatings = visible
+    // Only the display is gated; the cached data is never discarded, so a cached/offline screen
+    // shows the stored ratings the moment the toggle flips on (no network round trip needed).
     guard visible,
           let rawID = resolvedIMDbID ?? details?.metadata.externalIDs.imdb,
           let imdbID = Int(rawID)
-    else {
-      episodeRatings = [:]
-      return
-    }
+    else { return }
     Task {
-      episodeRatings = (try? await episodeRatingsService.ratings(imdbID: imdbID)) ?? [:]
+      if let fresh = try? await episodeRatingsService.ratings(imdbID: imdbID) {
+        episodeRatings = fresh
+      }
     }
+  }
+
+  /// The IMDb rating for one episode card. Merged franchise entries number episodes continuously
+  /// (S1 positions 1..23, S2 24..47), so when the direct `(season, episode)` key misses, fall back
+  /// to the franchise-wide position (the same position `episodeMetadata` uses).
+  private func episodeRating(for episode: MediaEpisode, seasonNumber: Int) -> Double? {
+    if let direct = episodeRatings[.init(season: seasonNumber, episode: episode.number)] {
+      return direct
+    }
+    guard franchiseSeasons.count > 1 else { return nil }
+    let imdbPosition = seasonIMDbOffset(season: seasonNumber) + episode.number
+    return episodeRatings[.init(season: 1, episode: imdbPosition)]
   }
 
   func cacheLoadedItem() {
