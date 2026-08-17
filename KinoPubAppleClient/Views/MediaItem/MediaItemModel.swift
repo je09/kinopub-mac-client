@@ -149,8 +149,8 @@ class MediaItemModel: ObservableObject {
         downloadItemId: mediaItemId,
         downloadVideo: episode.number,
         downloadSeason: season.number,
-        playRoute: PlayableItemMapping.map(episode: episode, seasonNumber: season.number, details: details)
-          .map { linkProvider.episodePlayer(for: $0, queue: queue) },
+        playIntent: PlayableItemMapping.map(episode: episode, seasonNumber: season.number, details: details)
+          .map { PlaybackIntent(item: $0, episodeQueue: queue) },
         toggleWatched: { [weak self] in
           self?.toggleEpisodeWatched(episode: episode, season: season.number)
         },
@@ -322,20 +322,21 @@ class MediaItemModel: ObservableObject {
   /// Resume detail under "Continue": "S{n} · E{n} · {time}" for series, just time for movies.
   var heroResumeSubtitle: String? { heroPlayFacet.resumeSubtitle }
 
-  /// Route pushed by the hero play button: the episode player for series, the plain player otherwise.
-  var heroPlayRoute: (any Hashable)? {
+  /// What the hero play button sends to the player window: the resumed episode with its queue for
+  /// series, the item itself otherwise.
+  var heroPlayIntent: PlaybackIntent? {
     if heroDisplay.isSeries {
       guard let details, let target = heroPlayFacet.seriesPlayEntry,
             let playable = PlayableItemMapping.map(
               episode: target.episode, seasonNumber: target.season.number, details: details)
       else { return nil }
-      return linkProvider.episodePlayer(
-        for: playable,
-        queue: heroPlayFacet.orderedEpisodes.compactMap {
+      return PlaybackIntent(
+        item: playable,
+        episodeQueue: heroPlayFacet.orderedEpisodes.compactMap {
           PlayableItemMapping.map(episode: $0.episode, seasonNumber: $0.season.number, details: details)
         })
     }
-    return details.flatMap(PlayableItemMapping.map).map { linkProvider.player(for: $0) }
+    return details.flatMap(PlayableItemMapping.map).map { PlaybackIntent(item: $0) }
   }
 
   // MARK: - Description display (DTO-free section input)
@@ -352,12 +353,12 @@ class MediaItemModel: ObservableObject {
       genreRoute: { self.genreRoute(id: $0.id, title: $0.title) })
   }
 
-  /// Route to the trailer player, or nil when the item has no trailer.
-  func trailerRoute() -> (any Hashable)? {
+  /// Trailer playback for the player window, or nil when the item has no trailer.
+  func trailerIntent() -> PlaybackIntent? {
     guard let details, details.trailerURL != nil,
           let playable = PlayableItemMapping.map(details: details)
     else { return nil }
-    return linkProvider.trailerPlayer(for: playable)
+    return PlaybackIntent(item: playable, mode: .trailer)
   }
 
   func setPreferredThreeDMode(_ mode: ThreeDMode) {

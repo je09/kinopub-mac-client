@@ -11,12 +11,15 @@ import KinoPubUI
 
 struct MediaTrailersSection: View {
   @ObservedObject var model: MediaItemModel
+  @Environment(\.openPlayer) private var openPlayer
 
   @ViewBuilder
   var body: some View {
-    if model.heroDisplay.trailerURL != nil, let route = model.trailerRoute() {
+    if model.heroDisplay.trailerURL != nil, let intent = model.trailerIntent() {
       MediaShelf(title: "Trailers".localized, showsChevron: false) {
-        NavigationLink(value: route) {
+        Button {
+          openPlayer(intent)
+        } label: {
           EpisodeCard(
             imageURL: model.heroDisplay.posterURL,
             title: "Trailer",

@@ -11,12 +11,12 @@ import KinoPubUI
 
 struct PlayerView: View {
   @StateObject private var playerManager: PlayerManager
+  @StateObject private var surface = PlayerSurfaceBridge()
+  @StateObject private var airPlayRoutes = AirPlayRouteAvailability()
   @Environment(\.dismiss) private var dismiss
   @Environment(\.appNotificationCenter) private var notificationCenter
   @Environment(\.kinoRemoteVideoPlaybackEnabled) private var remoteVideoPlaybackEnabled
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @EnvironmentObject var navigationState: NavigationState
-  @State private var columnVisibilityBeforePlayback: NavigationSplitViewVisibility?
   @State private var controlsVisible = true
   @State private var hideControlsTask: Task<Void, Never>?
   @State private var isScrubbing = false
@@ -31,36 +31,38 @@ struct PlayerView: View {
       if remoteVideoPlaybackEnabled {
         MacNativePlayer(
           player: playerManager.player,
-          title: playerManager.playerTitle,
-          streamQuality: playerManager.streamQuality,
-          maximumStreamResolution: playerManager.maximumStreamResolution,
-          showsQualityControl: playerManager.offersStreamQualitySelection,
-          showsTrafficLights: controlsVisible,
+          showsTrafficLights: controlsVisible || surface.isPictureInPictureActive,
           notificationCenter: notificationCenter,
-          onQualityChange: playerManager.setStreamQuality)
+          surface: surface)
       } else {
         Color.black
       }
 
-      playerChrome
+      if surface.isPictureInPictureActive {
+        pictureInPicturePlaceholder
+      } else {
+        playerChrome
+      }
     }
     .background(Color.black)
     .ignoresSafeArea(.all)
-    .cinematicPlayerChrome()
+    // Names the window for the Dock and Window menu, like TV.app. The titlebar is hidden, so this
+    // never draws over the video — and SwiftUI wins over any AppKit `window.title` write.
+    .navigationTitle(playerManager.playerTitle)
     .onContinuousHover { phase in
       if case .active = phase { revealControls() }
     }
     .onTapGesture { revealControls() }
-    .onExitCommand { closePlayer() }
+    // Esc leaves fullscreen first — closing the window from under a fullscreen space would
+    // dump the user onto an empty desktop.
+    .onExitCommand { surface.isFullScreen ? surface.toggleFullScreen() : closePlayer() }
     .background { keyboardShortcuts }
     .onDisappear {
       hideControlsTask?.cancel()
       playerManager.stopPlayback()
-      restoreSidebarAfterPlayback()
     }
     .task {
       guard remoteVideoPlaybackEnabled else { return }
-      hideSidebarForPlayback()
       await playerManager.startPlayback()
       scheduleControlsHide()
     }
@@ -119,27 +121,6 @@ struct PlayerView: View {
       .padding(.horizontal, 40)
       .padding(.top, 28)
       .padding(.bottom, 30)
-
-      // Unlike TV.app's detached window this route retains Back, but it follows the same auto-hide
-      // lifecycle as the rest of the playback controls.
-      Button(action: closePlayer) {
-        Image(systemName: "chevron.left")
-          .font(.system(size: 18, weight: .semibold))
-          .frame(width: 44, height: 44)
-          .playerGlassCircle()
-          .contentShape(Circle())
-          .playerHoverEffect()
-      }
-      .buttonStyle(.plain)
-      .foregroundStyle(.white)
-      // Align the button's center with the bottom title's leading edge and keep it clear of the
-      // traffic lights above.
-      .padding(.leading, 18)
-      .padding(.top, 52)
-      .opacity(controlsVisible ? 1 : 0)
-      .allowsHitTesting(controlsVisible)
-      .accessibilityHidden(!controlsVisible)
-      .accessibilityLabel("Back".localized)
     }
     .foregroundStyle(.white)
     .tint(.white)
@@ -148,8 +129,7 @@ struct PlayerView: View {
 
   private var topControls: some View {
     HStack {
-      // Reserve the Back button's footprint; the real Back remains visible above the fading chrome.
-      Color.clear.frame(width: 44, height: 44)
+      routingControls
       Spacer()
       HStack(spacing: 9) {
         Slider(
@@ -168,12 +148,67 @@ struct PlayerView: View {
       }
       .padding(.leading, 14)
       .padding(.trailing, 9)
-      .frame(height: 44)
+      .frame(height: PlayerLayout.topCapsuleHeight)
       .playerGlassCapsule()
       .opacity(controlsVisible ? 1 : 0)
     }
-    // Keep the top-right volume capsule on the same horizontal axis as Back, below the titlebar.
-    .offset(y: 24)
+    // Both top capsules ride just under the traffic lights, on TV.app's axis.
+    .offset(y: PlayerLayout.topCapsuleOffset)
+  }
+
+  /// Picture in Picture, plus AirPlay when the network actually offers a receiver — matching how
+  /// macOS only surfaces the route picker once a route exists.
+  private var routingControls: some View {
+    HStack(spacing: 0) {
+      if surface.isPictureInPictureSupported {
+        Button {
+          surface.togglePictureInPicture()
+          revealControls()
+        } label: {
+          Image(systemName: "pip")
+            .frame(width: 34, height: 30)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(!surface.isPictureInPicturePossible)
+        .opacity(surface.isPictureInPicturePossible ? 1 : 0.4)
+        .playerAuxiliaryHover(width: 34)
+        .help("Picture in Picture".localized)
+        .accessibilityLabel("Picture in Picture".localized)
+      }
+      if airPlayRoutes.hasRoutes {
+        AirPlayRoutePicker()
+          .frame(width: 34, height: 30)
+          .playerAuxiliaryHover(width: 34)
+          .help("AirPlay".localized)
+      }
+    }
+    .foregroundStyle(.white.opacity(0.9))
+    .font(.system(size: 15, weight: .medium))
+    .padding(.horizontal, 8)
+    .frame(height: PlayerLayout.topCapsuleHeight)
+    .playerGlassCapsule()
+    .opacity(controlsVisible ? 1 : 0)
+    .allowsHitTesting(controlsVisible)
+    .accessibilityHidden(!controlsVisible)
+    // Only the pixels the capsule occupies; an empty capsule (no PiP, no routes) collapses away.
+    .fixedSize()
+  }
+
+  /// PiP renders the video in its own floating window, so the player window has nothing to draw.
+  private var pictureInPicturePlaceholder: some View {
+    VStack(spacing: 14) {
+      Image(systemName: "pip.fill")
+        .font(.system(size: 40, weight: .regular))
+      Text("Playing in Picture in Picture".localized)
+        .font(.system(size: 15, weight: .medium))
+      Button("Return".localized) { surface.togglePictureInPicture() }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 18)
+        .frame(height: 32)
+        .playerGlassCapsule()
+    }
+    .foregroundStyle(.white.opacity(0.85))
   }
 
   private var centerControls: some View {
@@ -380,25 +415,19 @@ struct PlayerView: View {
     }
   }
 
+  /// Closes the player window itself — playback has no in-app "back" any more.
   private func closePlayer() {
     playerManager.stopPlayback()
-    restoreSidebarAfterPlayback()
     dismiss()
   }
+}
 
-  private func hideSidebarForPlayback() {
-    guard columnVisibilityBeforePlayback == nil else { return }
-    columnVisibilityBeforePlayback = navigationState.columnVisibility
-    navigationState.columnVisibility = .detailOnly
-  }
-
-  private func restoreSidebarAfterPlayback() {
-    guard let previous = columnVisibilityBeforePlayback else { return }
-    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
-      navigationState.columnVisibility = previous
-    }
-    columnVisibilityBeforePlayback = nil
-  }
+/// Shared geometry for the window's overlay chrome, measured against TV.app's player window.
+private enum PlayerLayout {
+  /// Slimmer than the transport controls: roughly 2.2x the traffic lights' 16pt diameter.
+  static let topCapsuleHeight: CGFloat = 36
+  /// Puts the capsules' top edge ~40pt below the window top, clear of the traffic lights.
+  static let topCapsuleOffset: CGFloat = 12
 }
 
 private extension View {

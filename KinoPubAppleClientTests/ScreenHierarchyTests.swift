@@ -138,31 +138,29 @@ final class ScreenHierarchyTests: XCTestCase {
     XCTAssertNoThrow(try view.inspect().find(text: "Open Activation Page"))
   }
   
-  func testHomeLoadingHierarchyRendersSkeletonShelf() throws {
-    let errorHandler = ErrorHandler()
-    let authState = AuthState(
-      authService: AuthorizationServiceMock(),
-      accessTokenService: AccessTokenServiceMock(),
-      deviceService: DeviceServiceMock()
-    )
+  /// Home must offer its two skeleton shelves before any feed data arrives, so the screen has shape
+  /// while loading instead of collapsing to an empty scroll view.
+  ///
+  /// Asserted on the model rather than on rendered `HomeView` text: ViewInspector injects
+  /// `@EnvironmentObject`s by scanning a view's raw bytes for a zeroed slot and speculatively
+  /// writing into each candidate (`EnvironmentInjection.swift`, unchanged through 0.10.3). On
+  /// `HomeView` it guesses wrong, corrupts a property, and segfaults on the next reflection — and
+  /// whether it guesses wrong depends on unrelated allocation layout, so adding a stored property
+  /// anywhere in `AppDependencies` used to flip this test between passing and crashing the suite.
+  func testHomeLoadingStateOffersSkeletonShelves() {
     let dependencies = AppDependencies.preview()
-    let view = HomeView(model: HomeModel(
+    let model = HomeModel(
       homeFeedRepository: HomeFeedRepositoryStub(),
-      authState: authState,
-      errorHandler: errorHandler,
-      settings: dependencies.homeBrowseSettings),
-      browseSearchModel: dependencies.featureFactories.browse.makeSearchModel(),
-      browseCollectionsModel: dependencies.featureFactories.browse.makeCollectionsModel(previewLimit: 8))
-      .environmentObject(NavigationState())
-      .environmentObject(errorHandler)
-      .environmentObject(authState)
-      .environmentObject(
-        SectionVisibilityStore(persistence: InMemorySectionVisibilityPersistence()))
-      .environmentObject(dependencies.libraryState)
-      .environment(\.featureFactories, dependencies.featureFactories)
-    
-    XCTAssertNoThrow(try view.inspect().find(text: "New Movies"))
-    XCTAssertNoThrow(try view.inspect().find(text: "New Series"))
+      authState: AuthState(
+        authService: AuthorizationServiceMock(),
+        accessTokenService: AccessTokenServiceMock(),
+        deviceService: DeviceServiceMock()),
+      errorHandler: ErrorHandler(),
+      settings: dependencies.homeBrowseSettings)
+
+    XCTAssertEqual(model.shelves.map(\.title), ["New Movies".localized, "New Series".localized])
+    // Placeholder rows are what the shelf renders as redacted cards; an empty shelf draws nothing.
+    XCTAssertTrue(model.shelves.allSatisfy { !$0.items.isEmpty })
   }
   
   func testAuthLoadedHierarchyExposesCodeAndActivationAction() throws {

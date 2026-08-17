@@ -14,6 +14,7 @@ struct MediaHeroSection: View {
   @ObservedObject var model: MediaItemModel
   @EnvironmentObject private var libraryState: LibraryViewState
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.openPlayer) private var openPlayer
   @Binding var plotExpanded: Bool
   @Binding var showCastCrew: Bool
   @Binding var showCreateFolder: Bool
@@ -331,8 +332,10 @@ struct MediaHeroSection: View {
     let title = (model.heroHasResume ? "Continue" : (heroDisplay.isSeries ? "Watch" : "Play")).localized
     // On a narrow screen the play button spans the full width on its own row.
     let fullWidth = !usesSidebar
-    if let playRoute = model.heroPlayRoute {
-      NavigationLink(value: playRoute) {
+    if let intent = model.heroPlayIntent {
+      Button {
+        openPlayer(intent)
+      } label: {
         playLabel(title, subtitle: model.heroResumeSubtitle, fullWidth: fullWidth)
       }
       .buttonStyle(.plain)

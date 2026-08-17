@@ -70,10 +70,10 @@ final class MediaDescriptionDisplayTests: XCTestCase {
     XCTAssertNotNil(display.genres.first?.action)
   }
 
-  func testTrailerRouteFollowsTrailerPresence() {
+  func testTrailerIntentFollowsTrailerPresence() {
     let model = makeModel()
     // Mock has no trailer.
-    XCTAssertNil(model.trailerRoute())
+    XCTAssertNil(model.trailerIntent())
     XCTAssertNil(model.heroDisplay.trailerURL)
   }
 }
