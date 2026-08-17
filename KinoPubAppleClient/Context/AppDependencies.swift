@@ -122,10 +122,7 @@ struct AppDependencies {
       ],
       currentRanking: { [providerPreferenceStore] in providerPreferenceStore.ranking },
       franchise: Anime365FranchiseAdapter(
-        watching: Anime365WatchingRepository(
-          client: anime365Provider.client,
-          siteClient: anime365Provider.siteClient,
-          animelist: anime365Provider.animelist),
+        watching: anime365Provider.watching,
         catalog: anime365Provider.catalog))
     let auxiliarySession = URLSession(configuration: .default)
     let mediaSession = URLSession(configuration: .default)
@@ -233,10 +230,7 @@ struct AppDependencies {
         resolveSummary: resolveSummaryForLocalFirst),
       watchingRepository: MergedWatchingRepository(
         kino: WatchingRepositoryAdapter(client: apiClient),
-        anime365: Anime365WatchingRepository(
-          client: anime365Provider.client,
-          siteClient: anime365Provider.siteClient,
-          animelist: anime365Provider.animelist)),
+        anime365: anime365Provider.watching),
       homeFeedRepository: MergedHomeFeedRepository(
         kino: HomeFeedRepositoryAdapter(client: apiClient),
         anime365: anime365Provider.catalog),
@@ -543,10 +537,7 @@ struct AppDependencies {
         contentService: contentService,
         homeFeedRepository: homeFeedRepository,
         watchingRepository: watchingRepository,
-        secondaryWatching: Anime365WatchingRepository(
-          client: anime365Provider.client,
-          siteClient: anime365Provider.siteClient,
-          animelist: anime365Provider.animelist),
+        secondaryWatching: anime365Provider.watching,
         newEpisodesProvider: newEpisodesProvider,
         libraryState: libraryState,
         epgService: epgService,
@@ -690,6 +681,20 @@ struct AppDependencies {
       },
       clearImageCache: { await repository.clearImageCache() },
       clearEPGCache: { await repository.clearEPGCache() })
+  }
+}
+
+// The Anime365 catalog participates in the merged home feed through a capability (ADR-0002 §5);
+// the composition root owns the concrete adapter.
+extension Anime365CatalogAdapter: SecondaryHomeFeedProviding {
+  func currentYearReleases(
+    year: Int,
+    limit: Int,
+    forceRefresh: Bool
+  ) async throws -> [MediaSummary] {
+    try await mediaSummaries(
+      query: MediaQuery(year: String(year), limit: limit),
+      forceRefresh: forceRefresh).items
   }
 }
 

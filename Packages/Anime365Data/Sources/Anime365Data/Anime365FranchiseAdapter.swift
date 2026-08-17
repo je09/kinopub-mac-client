@@ -14,9 +14,21 @@ public final class Anime365FranchiseAdapter: FranchiseProviding, @unchecked Send
   private let watching: Anime365WatchingRepository
   private let catalog: Anime365CatalogAdapter
   /// The chain entries per requested title (the season details need the series ids the chain
-  /// resolution produced).
-  private let lock = NSLock()
-  private var entriesByTitle: [ContentID: [Anime365WatchOrderEntry]] = [:]
+  /// resolution produced). Actor-isolated: the watch order resolver is itself an actor and the
+  /// lookups may interleave across calls.
+  private let state = ChainEntryStore()
+
+  private actor ChainEntryStore {
+    var entriesByTitle: [ContentID: [Anime365WatchOrderEntry]] = [:]
+
+    func set(_ entries: [Anime365WatchOrderEntry], for contentID: ContentID) {
+      entriesByTitle[contentID] = entries
+    }
+
+    func entry(for contentID: ContentID, seasonNumber: Int) -> Anime365WatchOrderEntry? {
+      entriesByTitle[contentID]?.first(where: { $0.seasonNumber == seasonNumber })
+    }
+  }
 
   public init(watching: Anime365WatchingRepository, catalog: Anime365CatalogAdapter) {
     self.watching = watching
@@ -26,9 +38,7 @@ public final class Anime365FranchiseAdapter: FranchiseProviding, @unchecked Send
   public func franchise(for contentID: ContentID) async -> [FranchiseSeason] {
     guard contentID.provider == .anime365, let id = contentID.integerValue else { return [] }
     let entries = (try? await watching.watchOrder(seriesID: id)) ?? []
-    lock.lock()
-    entriesByTitle[contentID] = entries
-    lock.unlock()
+    await state.set(entries, for: contentID)
     return entries.compactMap { entry in
       guard let firstID = entry.seriesIDs.first,
             let seasonID = ContentID(provider: .anime365, integerValue: firstID)
@@ -41,9 +51,7 @@ public final class Anime365FranchiseAdapter: FranchiseProviding, @unchecked Send
   }
 
   public func seasonDetails(contentID: ContentID, season: FranchiseSeason) async -> MediaDetails? {
-    lock.lock()
-    let entry = entriesByTitle[contentID]?.first(where: { $0.seasonNumber == season.number })
-    lock.unlock()
+    let entry = await state.entry(for: contentID, seasonNumber: season.number)
     guard let entry
     else { return nil }
     var seriesDetails: [MediaDetails] = []

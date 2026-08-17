@@ -10,7 +10,6 @@
 //
 
 import Foundation
-import Anime365Data
 import KinoPubDomain
 
 nonisolated struct MergedHomeFeedRepository: HomeFeedRepository {
@@ -19,12 +18,12 @@ nonisolated struct MergedHomeFeedRepository: HomeFeedRepository {
   private static let ratingFloor: Double = 8.0
 
   private let kino: any HomeFeedRepository
-  private let anime365: Anime365CatalogAdapter?
+  private let anime365: (any SecondaryHomeFeedProviding)?
   private let calendar: Calendar
 
   init(
     kino: any HomeFeedRepository,
-    anime365: Anime365CatalogAdapter?,
+    anime365: (any SecondaryHomeFeedProviding)?,
     calendar: Calendar = .current
   ) {
     self.kino = kino
@@ -35,10 +34,10 @@ nonisolated struct MergedHomeFeedRepository: HomeFeedRepository {
   func home(forceRefresh: Bool) async throws -> HomeFeed {
     let feed = try await kino.home(forceRefresh: forceRefresh)
     guard let anime365 else { return feed }
-    let year = String(calendar.component(.year, from: Date()))
-    let current = (try? await anime365.mediaSummaries(
-      query: MediaQuery(year: year, limit: 200),
-      forceRefresh: forceRefresh))?.items ?? []
+    let year = calendar.component(.year, from: Date())
+    let current =
+      (try? await anime365.currentYearReleases(year: year, limit: 200, forceRefresh: forceRefresh))
+      ?? []
     let movies = current.filter { $0.type == "movie" }
     let serials = current.filter { $0.type != "movie" }
     return HomeFeed(

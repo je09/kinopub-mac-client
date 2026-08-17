@@ -7,14 +7,13 @@
 //
 
 import Foundation
-import Anime365Data
 import KinoPubDomain
 
 nonisolated struct MergedWatchingRepository: WatchingRepository {
   private let kino: any WatchingRepository
-  private let anime365: Anime365WatchingRepository?
+  private let anime365: (any WatchingRepository)?
 
-  init(kino: any WatchingRepository, anime365: Anime365WatchingRepository?) {
+  init(kino: any WatchingRepository, anime365: (any WatchingRepository)?) {
     self.kino = kino
     self.anime365 = anime365
   }
