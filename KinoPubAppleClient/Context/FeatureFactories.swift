@@ -67,6 +67,7 @@ struct AuthFeatureFactory {
 struct BrowseFeatureFactory {
   let contentService: VideoContentService
   let homeFeedRepository: any HomeFeedRepository
+  let homeCache: HomeFeedCache
   let watchingRepository: any WatchingRepository
   /// Anime365 watching feeds (animelist + airing series); nil for previews without the provider.
   let secondaryWatching: Anime365WatchingRepository?
@@ -96,7 +97,8 @@ struct BrowseFeatureFactory {
       homeFeedRepository: homeFeedRepository,
       authState: authState,
       errorHandler: errorHandler,
-      settings: homeSettings)
+      settings: homeSettings,
+      homeCache: homeCache)
   }
 
   @MainActor

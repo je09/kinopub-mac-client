@@ -25,11 +25,14 @@ final class JSONFileCache<Value: Codable>: @unchecked Sendable {
     return base.appendingPathComponent(name, isDirectory: true)
   }
 
+  /// Synchronous read of one small entry (the cache-first instant paint); returns nil when absent.
   func load(forKey key: String) -> Value? {
     guard let data = try? Data(contentsOf: fileURL(forKey: key)) else { return nil }
     return try? JSONDecoder().decode(Value.self, from: data)
   }
 
+  /// Entries are small (tens of KB) and writes are atomic; keeping them synchronous preserves
+  /// read-your-writes across cache instances without coordination.
   func save(_ value: Value, forKey key: String) {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

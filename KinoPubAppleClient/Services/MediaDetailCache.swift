@@ -63,13 +63,15 @@ final class MediaDetailCache {
     "\(contentID.provider.rawValue)-\(contentID.rawValue)"
   }
 
-  /// Bounds directory growth by dropping snapshots past the TTL (timestamped by `cachedAt`).
+  /// Bounds directory growth by dropping snapshots past the TTL. Uses the file modification date
+  /// (atomic writes keep it aligned with the entry's `cachedAt`) so purging never decodes every
+  /// cached entry.
   private func purgeStaleEntries() {
     let now = Date()
     for url in cache.fileURLs() {
-      guard let data = try? Data(contentsOf: url),
-            let entry = try? JSONDecoder().decode(MediaDetailCacheEntry.self, from: data),
-            now.timeIntervalSince(entry.cachedAt) > Self.entryTTL
+      let values = try? url.resourceValues(forKeys: [.contentModificationDateKey])
+      guard let modified = values?.contentModificationDate,
+            now.timeIntervalSince(modified) > Self.entryTTL
       else { continue }
       try? FileManager.default.removeItem(at: url)
     }

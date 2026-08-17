@@ -1,8 +1,8 @@
 import Foundation
 
 /// A provider-neutral Home shelf: a ranked/unranked row of media summaries.
-public struct HomeShelf: Equatable, Sendable, Identifiable {
-  public enum Category: String, Sendable {
+public struct HomeShelf: Equatable, Sendable, Identifiable, Codable {
+  public enum Category: String, Sendable, Codable {
     case movie
     case serial
   }
@@ -24,7 +24,7 @@ public struct HomeShelf: Equatable, Sendable, Identifiable {
 }
 
 /// A provider-neutral Home hero carousel item (playable preview with trailer).
-public struct HomeHeroItem: Equatable, Sendable, Identifiable {
+public struct HomeHeroItem: Equatable, Sendable, Identifiable, Codable {
   public let contentID: ContentID
   public let kind: MediaKind
   public let localizedTitle: String
@@ -60,7 +60,7 @@ public struct HomeHeroItem: Equatable, Sendable, Identifiable {
   }
 }
 
-public struct HomeFeed: Equatable, Sendable {
+public struct HomeFeed: Equatable, Sendable, Codable {
   public let shelves: [HomeShelf]
   public let hero: [HomeHeroItem]
 

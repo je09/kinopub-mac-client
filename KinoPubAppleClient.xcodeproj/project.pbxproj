@@ -154,6 +154,7 @@ B2B333041ED71DB71F793150 /* MediaDownloadBadge.swift in Sources */ = {isa = PBXB
 		DEADBEEF0000000000000007 /* MergedHomeFeedRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000008 /* MergedHomeFeedRepository.swift */; };
 		DEADBEEF0000000000000009 /* PosterCard+MediaSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000010 /* PosterCard+MediaSummary.swift */; };
 		DEADBEEF0000000000000015 /* SecondaryHomeFeedProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000016 /* SecondaryHomeFeedProviding.swift */; };
+		DEADBEEF0000000000000021 /* HomeFeedCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000022 /* HomeFeedCache.swift */; };
 		DEADBEEF0000000000000011 /* PlayerView+Menus.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000012 /* PlayerView+Menus.swift */; };
 		DEADBEEF0000000000000017 /* MediaExtrasTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000018 /* MediaExtrasTypes.swift */; };
 		DEADBEEF0000000000000019 /* KinopoiskExtrasAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0000000000000020 /* KinopoiskExtrasAdapter.swift */; };
@@ -357,6 +358,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 		DEADBEEF0000000000000008 /* MergedHomeFeedRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MergedHomeFeedRepository.swift; path = "KinoPubAppleClient/Services/MergedHomeFeedRepository.swift"; sourceTree = SOURCE_ROOT; };
 		DEADBEEF0000000000000010 /* PosterCard+MediaSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PosterCard+MediaSummary.swift"; path = "KinoPubAppleClient/Views/Components/PosterCard+MediaSummary.swift"; sourceTree = SOURCE_ROOT; };
 		DEADBEEF0000000000000016 /* SecondaryHomeFeedProviding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SecondaryHomeFeedProviding.swift; path = "KinoPubAppleClient/Services/SecondaryHomeFeedProviding.swift"; sourceTree = SOURCE_ROOT; };
+		DEADBEEF0000000000000022 /* HomeFeedCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HomeFeedCache.swift; path = "KinoPubAppleClient/Services/HomeFeedCache.swift"; sourceTree = SOURCE_ROOT; };
 		DEADBEEF0000000000000012 /* PlayerView+Menus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlayerView+Menus.swift"; path = "KinoPubAppleClient/Views/Player/PlayerView+Menus.swift"; sourceTree = SOURCE_ROOT; };
 		DEADBEEF0000000000000018 /* MediaExtrasTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaExtrasTypes.swift; path = "KinoPubAppleClient/Services/MediaExtrasTypes.swift"; sourceTree = SOURCE_ROOT; };
 		DEADBEEF0000000000000020 /* KinopoiskExtrasAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinopoiskExtrasAdapter.swift; path = "KinoPubAppleClient/Services/KinopoiskExtrasAdapter.swift"; sourceTree = SOURCE_ROOT; };
@@ -577,6 +579,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				DEADBEEF0000000000000008 /* MergedHomeFeedRepository.swift */,
 				DEADBEEF0000000000000010 /* PosterCard+MediaSummary.swift */,
 				DEADBEEF0000000000000016 /* SecondaryHomeFeedProviding.swift */,
+				DEADBEEF0000000000000022 /* HomeFeedCache.swift */,
 				DEADBEEF0000000000000012 /* PlayerView+Menus.swift */,
 				DEADBEEF0000000000000018 /* MediaExtrasTypes.swift */,
 				DEADBEEF0000000000000020 /* KinopoiskExtrasAdapter.swift */,
@@ -1325,6 +1328,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				DEADBEEF0000000000000007 /* MergedHomeFeedRepository.swift in Sources */,
 				DEADBEEF0000000000000009 /* PosterCard+MediaSummary.swift in Sources */,
 				DEADBEEF0000000000000015 /* SecondaryHomeFeedProviding.swift in Sources */,
+				DEADBEEF0000000000000021 /* HomeFeedCache.swift in Sources */,
 				DEADBEEF0000000000000011 /* PlayerView+Menus.swift in Sources */,
 				DEADBEEF0000000000000017 /* MediaExtrasTypes.swift in Sources */,
 				DEADBEEF0000000000000019 /* KinopoiskExtrasAdapter.swift in Sources */,

@@ -172,6 +172,7 @@ struct AppDependencies {
     let recentsRepository = UserDefaultsRecentSearchRepository(defaults: defaults)
     let mediaDetailCache = MediaDetailCache(directory: MediaDetailCache.defaultDirectory())
     let bookmarkPageCache = BookmarkPageCache(directory: BookmarkPageCache.defaultDirectory())
+    let homeFeedCache = HomeFeedCache(directory: HomeFeedCache.defaultDirectory())
     let authState = AuthState(
       authService: authService,
       accessTokenService: accessTokenService,
@@ -180,7 +181,7 @@ struct AppDependencies {
         await libraryState.activateAccount(key: await accountKeyProvider())
       },
       onLogout: {
-        [libraryState, mediaDetailCache, bookmarkPageCache, localProgressStore, recentsRepository] in
+        [libraryState, mediaDetailCache, bookmarkPageCache, homeFeedCache, localProgressStore, recentsRepository] in
         await libraryState.resetForLogout()
         defaults.removeObject(forKey: accountKeyDefaultsKey)
         // Session-scoped state must not survive into the next account; the Anime365 session is
@@ -188,6 +189,7 @@ struct AppDependencies {
         await localProgressStore.clear(provider: .kinoPub)
         mediaDetailCache.clearAll()
         bookmarkPageCache.clearAll()
+        homeFeedCache.clearAll()
         recentsRepository.clear()
       })
     let providerAccounts = ProviderAccounts(
@@ -241,6 +243,7 @@ struct AppDependencies {
       recentsRepository: recentsRepository,
       mediaDetailCache: mediaDetailCache,
       bookmarkPageCache: bookmarkPageCache,
+      homeFeedCache: homeFeedCache,
       mediaSession: mediaSession,
       commentsRepository: CommentsRepositoryAdapter(client: apiClient),
       extrasService: KinopoiskExtrasAdapter(service: KinopoiskExtrasService(session: auxiliarySession)),
@@ -377,6 +380,8 @@ struct AppDependencies {
       directory: previewCacheDirectory.appendingPathComponent("MediaDetailCache"))
     let bookmarkPageCache = BookmarkPageCache(
       directory: previewCacheDirectory.appendingPathComponent("BookmarkPageCache"))
+    let homeFeedCache = HomeFeedCache(
+      directory: previewCacheDirectory.appendingPathComponent("HomeFeedCache"))
     let featureFactories = makeFeatureFactories(
       authService: authService,
       contentService: contentService,
@@ -396,6 +401,7 @@ struct AppDependencies {
       recentsRepository: InMemoryRecentSearchRepository(),
       mediaDetailCache: mediaDetailCache,
       bookmarkPageCache: bookmarkPageCache,
+      homeFeedCache: homeFeedCache,
       mediaSession: previewSession,
       commentsRepository: PreviewCommentsRepository(),
       extrasService: EmptyMediaExtrasService(),
@@ -493,6 +499,7 @@ struct AppDependencies {
     recentsRepository: any RecentSearchRepository,
     mediaDetailCache: MediaDetailCache,
     bookmarkPageCache: BookmarkPageCache,
+    homeFeedCache: HomeFeedCache,
     mediaSession: URLSession,
     commentsRepository: any CommentsRepository,
     extrasService: any MediaExtrasProviding,
@@ -536,6 +543,7 @@ struct AppDependencies {
       browse: BrowseFeatureFactory(
         contentService: contentService,
         homeFeedRepository: homeFeedRepository,
+        homeCache: homeFeedCache,
         watchingRepository: watchingRepository,
         secondaryWatching: anime365Provider.watching,
         newEpisodesProvider: newEpisodesProvider,

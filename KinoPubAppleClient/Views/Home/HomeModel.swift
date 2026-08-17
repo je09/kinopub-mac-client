@@ -17,6 +17,7 @@ class HomeModel: ObservableObject {
   private let authState: AuthState
   private let errorHandler: ErrorHandler
   private let homeFeedRepository: any HomeFeedRepository
+  private let homeCache: HomeFeedCache
   private let settings: HomeBrowseSettings
   private var bag = Set<AnyCancellable>()
   private var freshShelves: [HomeShelf] = []
@@ -31,12 +32,21 @@ class HomeModel: ObservableObject {
     homeFeedRepository: any HomeFeedRepository,
     authState: AuthState,
     errorHandler: ErrorHandler,
-    settings: HomeBrowseSettings
+    settings: HomeBrowseSettings,
+    homeCache: HomeFeedCache
   ) {
     self.homeFeedRepository = homeFeedRepository
     self.authState = authState
     self.errorHandler = errorHandler
     self.settings = settings
+    self.homeCache = homeCache
+    // Cache-first: publish the last-known feed before any network work, then refresh in the
+    // background (same pattern as the detail/bookmark screens).
+    if let cached = homeCache.load() {
+      freshShelves = cached.shelves
+      publishFreshShelves()
+      featured = cached.hero
+    }
     settings.$ratingSource
       .removeDuplicates()
       .sink { [weak self] _ in self?.publishFreshShelves() }
@@ -67,10 +77,14 @@ class HomeModel: ObservableObject {
         freshShelves = feed.shelves
         publishFreshShelves()
         featured = feed.hero
+        homeCache.save(feed)
       } catch {
         guard !error.isCancellationError else { return }
         Logger.app.debug("fetch home feed error: \(error)")
-        errorHandler.setError(error)
+        // A failed refresh keeps the cached feed on screen (never blank it).
+        if freshShelves.isEmpty {
+          errorHandler.setError(error)
+        }
       }
     }
   }
