@@ -79,7 +79,11 @@ actor PlaybackSession {
     state = .preparing
   }
 
+  /// A ready item is proof the stream actually plays, so the recovery budget refills: the next
+  /// expiry hours into a movie gets its own three attempts instead of inheriting an exhausted
+  /// counter (which surfaced as an immediate, message-less "no accessible playback URL").
   func becameReady() {
+    recoveryAttempt = 0
     state = .ready
   }
 

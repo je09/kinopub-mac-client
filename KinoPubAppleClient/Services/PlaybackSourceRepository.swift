@@ -70,6 +70,11 @@ nonisolated enum PlaybackSourceError: LocalizedError, Sendable {
 
 nonisolated protocol PlaybackSourceRemote: Sendable {
   func files(mediaID: Int) async throws -> [PlaybackFile]
+  /// External (non-embedded) subtitle files for this media, with freshly signed URLs.
+  func subtitles(mediaID: Int) async throws -> [PlaybackSubtitleTrack]
+  /// The bytes of one of those subtitle files. Fetching them is the provider's business: kino.pub
+  /// links are self-signed CDN URLs, Anime365's need the provider session.
+  func subtitleData(at url: URL) async throws -> Data
   func signedURL(file: String, type: String) async throws -> URL
   /// Whether a failed stream can be recovered by re-resolving the source. Provider-specific policy:
   /// kino.pub refreshes expired signed URLs; other providers may have no recovery at all.
@@ -81,6 +86,22 @@ nonisolated struct VideoContentPlaybackSourceRemote: PlaybackSourceRemote {
 
   func files(mediaID: Int) async throws -> [PlaybackFile] {
     try await contentService.fetchMediaLinks(mediaID: mediaID).files.map(PlayableItemMapping.mapFile)
+  }
+
+  func subtitles(mediaID: Int) async throws -> [PlaybackSubtitleTrack] {
+    (try await contentService.fetchMediaLinks(mediaID: mediaID).subtitles ?? [])
+      .compactMap(PlayableItemMapping.mapSubtitle)
+  }
+
+  /// The subtitle link carries its own token, so this is a plain download — no API session.
+  func subtitleData(at url: URL) async throws -> Data {
+    let (data, response) = try await URLSession.shared.data(from: url)
+    // An expired link answers with an error page, not an error: treat any non-2xx as no subtitles
+    // rather than feeding HTML to the cue parser.
+    if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+      throw PlaybackSourceError.unavailable
+    }
+    return data
   }
 
   /// kino.pub signed media URLs expire; a refused stream is recovered by minting a fresh URL.
@@ -139,13 +160,16 @@ actor PlaybackSourceRepository {
 
     // Progressive (http) rendition: 3D always, and as a fallback when no HLS track is usable.
     if let url = progressiveURL(in: descriptor.files), (descriptor.isThreeDimensional || !hasUsableHLS(in: descriptor.files)) {
-      return .remote(RemotePlaybackSource(url: url, recovery: .http, subtitleURL: nil, audioLanguage: nil))
+      let fresh = await freshURL(for: progressiveFile(in: descriptor.files), type: .http) ?? url
+      return .remote(RemotePlaybackSource(url: fresh, recovery: .http, subtitleURL: nil, audioLanguage: nil))
     }
 
-    if let value = usableHLSURL(in: descriptor.files),
+    if let file = usableHLSFile(in: descriptor.files),
+       let value = file.hls4URL,
        let url = URL(string: value)
     {
-      return .remote(RemotePlaybackSource(url: url, recovery: .hls4, subtitleURL: nil, audioLanguage: nil))
+      let fresh = await freshURL(for: file, type: .hls4) ?? url
+      return .remote(RemotePlaybackSource(url: fresh, recovery: .hls4, subtitleURL: nil, audioLanguage: nil))
     }
 
     // No inline files: the provider's own playback resolver mints the URL (providers without
@@ -204,6 +228,25 @@ actor PlaybackSourceRepository {
     return (try? await playbackRepository.availableTranslations(for: contentID, episode: episode)) ?? []
   }
 
+  /// The item's external subtitle files (kino.pub ships them next to the stream, one per language).
+  /// Empty for providers that resolve playback themselves — those carry their subtitle in the
+  /// resolved source. Failures are not surfaced: no list simply means no subtitle menu entries.
+  func externalSubtitles(for descriptor: PlaybackSourceDescriptor) async -> [PlaybackSubtitleTrack] {
+    guard !descriptor.files.isEmpty else { return [] }
+    return (try? await remote.subtitles(mediaID: descriptor.mediaID)) ?? []
+  }
+
+  /// Downloads one external subtitle file. The URL is re-resolved from the media first: the listed
+  /// link is signed and short-lived, so a track chosen well into playback would otherwise 403.
+  func externalSubtitleData(
+    for track: PlaybackSubtitleTrack,
+    in descriptor: PlaybackSourceDescriptor
+  ) async -> Data? {
+    let refreshed = (try? await remote.subtitles(mediaID: descriptor.mediaID))?
+      .first { $0.id == track.id }
+    return try? await remote.subtitleData(at: (refreshed ?? track).url)
+  }
+
   /// Fetches the provider's subtitle file and writes it to a local temp file. Called off the
   /// playback critical path; a failure simply leaves subtitles absent.
   func materializeSubtitle(for remoteURL: URL?) async -> URL? {
@@ -245,20 +288,38 @@ actor PlaybackSourceRepository {
     return fileMetadata.fileExists(at: url) ? url : nil
   }
 
-  nonisolated private func usableHLSURL(in files: [PlaybackFile]) -> String? {
+  /// Mints a fresh signed URL for a file whose metadata URL may already have expired.
+  ///
+  /// kino.pub bakes a *signed, short-lived* URL into item metadata. That metadata is fetched while
+  /// browsing and can be minutes old by the time the user presses play, so the CDN answers the very
+  /// first request with 403 and playback only survives on the recovery path. Minting up front from
+  /// the file's stable path removes that race; a failure here is not fatal, the caller falls back
+  /// to the embedded URL.
+  private func freshURL(for file: PlaybackFile?, type: PlaybackRecoverySource) async -> URL? {
+    guard let path = file?.filePath, !path.isEmpty else { return nil }
+    return try? await remote.signedURL(file: path, type: type.rawValue)
+  }
+
+  nonisolated private func usableHLSFile(in files: [PlaybackFile]) -> PlaybackFile? {
     files.first { file in
       guard let value = file.hls4URL, !value.isEmpty, URL(string: value) != nil else { return false }
       return true
-    }?.hls4URL
+    }
   }
 
   nonisolated private func hasUsableHLS(in files: [PlaybackFile]) -> Bool {
-    usableHLSURL(in: files) != nil
+    usableHLSFile(in: files) != nil
   }
 
   nonisolated private func progressiveURL(in files: [PlaybackFile]) -> URL? {
     let value = BestVideoQualityFinder.bestProgressiveURL(for: files)
     return value.isEmpty ? nil : URL(string: value)
+  }
+
+  /// The file backing `progressiveURL`, so a fresh URL is minted for the same rendition.
+  nonisolated private func progressiveFile(in files: [PlaybackFile]) -> PlaybackFile? {
+    let value = BestVideoQualityFinder.bestProgressiveURL(for: files)
+    return files.first { $0.httpURL == value }
   }
 
   nonisolated private func preferredFile(in files: [PlaybackFile], maximumResolution: Int?) -> PlaybackFile? {
