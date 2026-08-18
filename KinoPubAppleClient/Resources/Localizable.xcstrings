@@ -10985,6 +10985,23 @@
         }
       }
     },
+    "Forced" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forced"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Форсированные"
+          }
+        }
+      }
+    },
     "Freed %@" : {
       "extractionState" : "stale",
       "localizations" : {

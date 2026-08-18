@@ -272,6 +272,7 @@ struct PlayerView: View {
       PlayerAudioMenu(manager: playerManager)
 
       if !playerManager.subtitleOptions.isEmpty || playerManager.externalSubtitleAvailable
+        || !playerManager.externalSubtitleTracks.isEmpty
         || playerManager.translationOptions.contains(where: { $0.kind == .subtitles }) {
         PlayerSubtitleMenu(manager: playerManager)
       }

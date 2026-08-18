@@ -2,9 +2,9 @@
 //  SubtitleCueParser.swift
 //  KinoPubAppleClient
 //
-//  Parses a WebVTT document into timed cues. The player renders external subtitles (Anime365)
-//  from these cues in its own overlay — deterministic, independent of AVFoundation's finicky
-//  composition text-track selection.
+//  Parses a WebVTT or SubRip document into timed cues. The player renders external subtitles
+//  (Anime365 .vtt, kino.pub .srt) from these cues in its own overlay — deterministic, independent
+//  of AVFoundation's finicky composition text-track selection.
 //
 
 import Foundation
@@ -16,12 +16,14 @@ nonisolated struct SubtitleCue: Equatable, Sendable {
 }
 
 nonisolated enum SubtitleCueParser {
-  /// Parses a WebVTT document (`WEBVTT` header + `HH:MM:SS.mmm --> HH:MM:SS.mmm` blocks).
-  /// Returns [] for any non-VTT content (the provider may return an HTML login page).
-  static func parse(_ data: Data) -> [SubtitleCue] {
-    guard let text = String(data: data, encoding: .utf8),
-          text.hasPrefix("WEBVTT")
-    else { return [] }
+  /// Parses a WebVTT (`WEBVTT` header) or SubRip document — both are cue blocks introduced by a
+  /// `HH:MM:SS,mmm --> HH:MM:SS,mmm` line, so one scanner covers them. `shift` is the provider's
+  /// declared timing offset, applied to every cue.
+  ///
+  /// Returns [] for anything that yields no timing line (a provider may answer a stale signed link
+  /// with an HTML error page).
+  static func parse(_ data: Data, shift: TimeInterval = 0) -> [SubtitleCue] {
+    guard let text = Self.decode(data), !Self.isMarkup(text) else { return [] }
 
     var cues: [SubtitleCue] = []
     let lines = text.components(separatedBy: .newlines)
@@ -41,7 +43,10 @@ nonisolated enum SubtitleCueParser {
         }
         let cueText = Self.stripTags(cueLines.joined(separator: "\n"))
         if !cueText.isEmpty {
-          cues.append(SubtitleCue(start: timing.0, end: timing.1, text: cueText))
+          cues.append(SubtitleCue(
+            start: max(timing.0 + shift, 0),
+            end: max(timing.1 + shift, 0),
+            text: cueText))
         }
         index = cursor
       } else {
@@ -51,14 +56,26 @@ nonisolated enum SubtitleCueParser {
     return cues
   }
 
-  /// WebVTT inline styling (<b>, <i>, <u>, <c>, <v>, ruby) renders as literal markup in a plain
-  /// Text overlay; strip all tag sequences from the cue text.
+  /// WebVTT inline styling (<b>, <i>, <u>, <c>, <v>, ruby) and SubRip's `{\an8}` positioning
+  /// render as literal markup in a plain Text overlay; strip both.
   private static func stripTags(_ text: String) -> String {
-    text.replacingOccurrences(
-      of: "<[^>]+>",
-      with: "",
-      options: .regularExpression)
+    text.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+      .replacingOccurrences(of: "\\{[^}]*\\}", with: "", options: .regularExpression)
       .trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  /// kino.pub's Russian .srt files are commonly windows-1251, which decodes as nil in UTF-8.
+  private static func decode(_ data: Data) -> String? {
+    if let text = String(data: data, encoding: .utf8) { return text }
+    let cp1251 = CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.windowsCyrillic.rawValue))
+    return String(data: data, encoding: String.Encoding(rawValue: cp1251))
+  }
+
+  /// An expired signed link answers with an HTML page; it has no timing lines, but bailing out
+  /// early keeps a whole error document from being scanned line by line.
+  private static func isMarkup(_ text: String) -> Bool {
+    let head = text.prefix(200).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    return head.hasPrefix("<!doctype") || head.hasPrefix("<html") || head.hasPrefix("{")
   }
 
   private static func timing(in line: String) -> (TimeInterval, TimeInterval)? {

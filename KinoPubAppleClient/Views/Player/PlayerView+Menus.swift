@@ -45,9 +45,11 @@ struct PlayerSubtitleMenu: View {
     Menu {
       Button {
         manager.selectSubtitle(nil)
+        manager.selectExternalSubtitleTrack(nil)
         manager.setExternalSubtitlesEnabled(false)
       } label: {
-        if manager.selectedSubtitleID == nil && !manager.externalSubtitlesEnabled {
+        if manager.selectedSubtitleID == nil && !manager.externalSubtitlesEnabled
+            && manager.selectedExternalSubtitleTrackID == nil {
           Label("Off".localized, systemImage: "checkmark")
         } else {
           Text("Off".localized)
@@ -75,6 +77,19 @@ struct PlayerSubtitleMenu: View {
             Label(option.title, systemImage: "checkmark")
           } else {
             Text(option.title)
+          }
+        }
+      }
+      // Sideloadable subtitle files shipped next to the stream (kino.pub .srt), rendered by the
+      // player's own overlay.
+      ForEach(manager.externalSubtitleTracks) { track in
+        Button {
+          manager.selectExternalSubtitleTrack(track.id)
+        } label: {
+          if track.id == manager.selectedExternalSubtitleTrackID {
+            Label(externalSubtitleTitle(track), systemImage: "checkmark")
+          } else {
+            Text(externalSubtitleTitle(track))
           }
         }
       }

@@ -2,7 +2,8 @@
 //  PlayerSubtitleOverlay.swift
 //  KinoPubAppleClient
 //
-//  The active external (Anime365 WebVTT) subtitle cue, centered above the bottom controls.
+//  The active external (Anime365 WebVTT, kino.pub SubRip) subtitle cue, centered above the bottom
+//  controls.
 //
 
 import SwiftUI
@@ -30,4 +31,13 @@ import KinoPubDomain
 /// Subtitle menu label: the provider-provided rendition title ("Русские субтитры", ...).
 func subtitleTranslationTitle(_ option: ProviderTranslationOption) -> String {
   option.displayTitle ?? "Subtitles".localized
+}
+
+/// Subtitle menu label for a sideloadable file: the language in the user's own locale ("rus" →
+/// "русский"), falling back to the raw provider code. Forced tracks are marked, since they caption
+/// only foreign-language lines and would otherwise look like a broken full track.
+func externalSubtitleTitle(_ track: PlaybackSubtitleTrack) -> String {
+  let name = Locale.current.localizedString(forLanguageCode: track.language)
+    ?? (track.language.isEmpty ? "Subtitles".localized : track.language)
+  return track.isForced ? "\(name) (\("Forced".localized))" : name
 }

@@ -42,6 +42,22 @@ final class PlaybackSessionTests: XCTestCase {
     XCTAssertNil(exhausted)
   }
 
+  /// A stream that reaches `ready` proves the URL works, so a later expiry gets a full ladder
+  /// again instead of inheriting the exhausted counter from the first recovery.
+  func testReadyPlaybackRefillsTheRecoveryBudget() async {
+    let session = PlaybackSession()
+    _ = await session.beginRecovery()
+    _ = await session.beginRecovery()
+    _ = await session.beginRecovery()
+    let exhausted = await session.beginRecovery()
+    XCTAssertNil(exhausted)
+
+    await session.becameReady()
+
+    let refilled = await session.beginRecovery()
+    XCTAssertEqual(refilled, .hls4)
+  }
+
   func testEpisodeTransitionsRespectQueueBounds() {
     let episodes = [QueueItem(id: 10), QueueItem(id: 20), QueueItem(id: 30)]
     let navigator = PlaybackQueueNavigator(items: episodes)
@@ -175,6 +191,126 @@ final class PlaybackSourceRepositoryTests: XCTestCase {
     XCTAssertEqual(requests.map(\.mediaID), [42, 42])
   }
 
+  /// kino.pub's embedded hls4 URL is already signed and short-lived: playing from stale item
+  /// metadata is the 403 the recovery ladder then has to clean up. The initial source mints its own.
+  func testInitialHLSSourceIsMintedInsteadOfReusingItemMetadata() async throws {
+    let file = makeFile()
+    let remote = PlaybackSourceRemoteStub(files: [file])
+    let repository = PlaybackSourceRepository(
+      downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: []),
+      remote: remote,
+      fileMetadata: InMemoryFileMetadataReader())
+
+    let source = try await repository.resolveInitialSource(for: makeDescriptor(files: [file]), mode: .media)
+
+    XCTAssertEqual(source.url, URL(string: "https://cdn.test/hls4"))
+    let requests = await remote.requests
+    XCTAssertEqual(requests, [.init(mediaID: 0, file: "/video/42.mp4", type: "hls4")])
+  }
+
+  func testInitialHLSSourceFallsBackToItemMetadataWhenMintingFails() async throws {
+    let file = makeFile()
+    let remote = PlaybackSourceRemoteStub(files: [file], mintFails: true)
+    let repository = PlaybackSourceRepository(
+      downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: []),
+      remote: remote,
+      fileMetadata: InMemoryFileMetadataReader())
+
+    let source = try await repository.resolveInitialSource(for: makeDescriptor(files: [file]), mode: .media)
+
+    XCTAssertEqual(source.url, URL(string: "https://cdn.test/hls4.m3u8"))
+  }
+
+  /// 3D always plays the progressive rendition, which carries the same expiring signature.
+  func testProgressiveSourceIsMintedForTheSelectedRendition() async throws {
+    let file = makeFile()
+    let remote = PlaybackSourceRemoteStub(files: [file])
+    let repository = PlaybackSourceRepository(
+      downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: []),
+      remote: remote,
+      fileMetadata: InMemoryFileMetadataReader())
+
+    let source = try await repository.resolveInitialSource(
+      for: makeDescriptor(files: [file], isThreeDimensional: true),
+      mode: .media)
+
+    XCTAssertEqual(source.url, URL(string: "https://cdn.test/http"))
+    let requests = await remote.requests
+    XCTAssertEqual(requests, [.init(mediaID: 0, file: "/video/42.mp4", type: "http")])
+  }
+
+  func testExternalSubtitlesComeFromTheItemsMediaLinks() async {
+    let track = makeSubtitleTrack()
+    let remote = PlaybackSourceRemoteStub(files: [makeFile()], subtitles: [track])
+    let repository = PlaybackSourceRepository(
+      downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: []),
+      remote: remote,
+      fileMetadata: InMemoryFileMetadataReader())
+
+    let tracks = await repository.externalSubtitles(for: makeDescriptor(files: [makeFile()]))
+
+    XCTAssertEqual(tracks, [track])
+  }
+
+  /// Items whose playback the provider resolves itself (Anime365) carry their subtitle in the
+  /// resolved source; there is no media-links call to make for them.
+  func testExternalSubtitlesAreEmptyWithoutInlineFiles() async {
+    let remote = PlaybackSourceRemoteStub(files: [], subtitles: [makeSubtitleTrack()])
+    let repository = PlaybackSourceRepository(
+      downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: []),
+      remote: remote,
+      fileMetadata: InMemoryFileMetadataReader())
+
+    let tracks = await repository.externalSubtitles(for: makeDescriptor(files: []))
+
+    XCTAssertTrue(tracks.isEmpty)
+  }
+
+  /// The listed subtitle link is signed and short-lived, so picking a track re-resolves it by id
+  /// rather than downloading whatever URL the menu was built from.
+  func testSubtitleDownloadUsesAFreshlyResolvedURL() async {
+    let listed = makeSubtitleTrack(url: "https://cdn.test/stale/rus.srt")
+    let fresh = makeSubtitleTrack(url: "https://cdn.test/fresh/rus.srt")
+    let remote = PlaybackSourceRemoteStub(
+      files: [makeFile()],
+      subtitles: [fresh],
+      subtitleBytes: Data("1\n00:00:01,000 --> 00:00:02,000\nПривет\n".utf8))
+    let repository = PlaybackSourceRepository(
+      downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: []),
+      remote: remote,
+      fileMetadata: InMemoryFileMetadataReader())
+
+    let data = await repository.externalSubtitleData(
+      for: listed,
+      in: makeDescriptor(files: [makeFile()]))
+
+    XCTAssertNotNil(data)
+    let downloads = await remote.subtitleDownloads
+    XCTAssertEqual(downloads, [URL(string: "https://cdn.test/fresh/rus.srt")!])
+  }
+
+  private func makeSubtitleTrack(url: String = "https://cdn.test/rus.srt") -> PlaybackSubtitleTrack {
+    PlaybackSubtitleTrack(
+      id: "/a/71/29725.srt",
+      language: "rus",
+      url: URL(string: url)!,
+      isForced: false,
+      shift: 0)
+  }
+
+  private func makeDescriptor(
+    files: [PlaybackFile],
+    isThreeDimensional: Bool = false
+  ) -> PlaybackSourceDescriptor {
+    PlaybackSourceDescriptor(
+      contentID: ContentID(provider: .kinoPub, integerValue: 1),
+      mediaID: 42,
+      episodeID: nil,
+      files: files,
+      trailerURL: nil,
+      isThreeDimensional: isThreeDimensional)
+  }
+
   private func makeFile() -> PlaybackFile {
     PlaybackFile(
       quality: "1080p",
@@ -194,12 +330,26 @@ private actor PlaybackSourceRemoteStub: PlaybackSourceRemote {
     let type: String
   }
 
+  struct MintFailure: Error {}
+
   let loadedFiles: [PlaybackFile]
+  let mintFails: Bool
+  let loadedSubtitles: [PlaybackSubtitleTrack]
+  let subtitleBytes: Data?
   private(set) var requests: [Request] = []
+  private(set) var subtitleDownloads: [URL] = []
   private var currentMediaID = 0
 
-  init(files: [PlaybackFile]) {
+  init(
+    files: [PlaybackFile],
+    mintFails: Bool = false,
+    subtitles: [PlaybackSubtitleTrack] = [],
+    subtitleBytes: Data? = nil
+  ) {
     self.loadedFiles = files
+    self.mintFails = mintFails
+    self.loadedSubtitles = subtitles
+    self.subtitleBytes = subtitleBytes
   }
 
   func files(mediaID: Int) async throws -> [PlaybackFile] {
@@ -207,8 +357,20 @@ private actor PlaybackSourceRemoteStub: PlaybackSourceRemote {
     return loadedFiles
   }
 
+  func subtitles(mediaID: Int) async throws -> [PlaybackSubtitleTrack] {
+    currentMediaID = mediaID
+    return loadedSubtitles
+  }
+
+  func subtitleData(at url: URL) async throws -> Data {
+    subtitleDownloads.append(url)
+    guard let subtitleBytes else { throw MintFailure() }
+    return subtitleBytes
+  }
+
   func signedURL(file: String, type: String) async throws -> URL {
     requests.append(.init(mediaID: currentMediaID, file: file, type: type))
+    if mintFails { throw MintFailure() }
     return URL(string: "https://cdn.test/\(type)")!
   }
 
@@ -309,6 +471,67 @@ final class SubtitleCueParserTests: XCTestCase {
     let cues = SubtitleCueParser.parse(vtt)
     XCTAssertEqual(cues.count, 1)
     XCTAssertEqual(cues[0].text, "Hi")
+  }
+
+  /// kino.pub ships SubRip, not WebVTT: numbered blocks and a comma before the milliseconds.
+  func testParsesSubRipBlocks() {
+    let srt = Data("""
+    1
+    00:00:14,550 --> 00:00:16,609
+    Пауэртрон!
+
+    2
+    01:02:03,000 --> 01:02:05,500
+    Специальная
+    атака!
+    """.utf8)
+    let cues = SubtitleCueParser.parse(srt)
+    XCTAssertEqual(cues.count, 2)
+    XCTAssertEqual(cues[0].start, 14.55, accuracy: 0.001)
+    XCTAssertEqual(cues[0].text, "Пауэртрон!")
+    XCTAssertEqual(cues[1].start, 3723, accuracy: 0.001)
+    XCTAssertEqual(cues[1].text, "Специальная\nатака!")
+  }
+
+  func testAppliesProviderDeclaredShiftAndClampsAtZero() {
+    let srt = Data("""
+    1
+    00:00:10,000 --> 00:00:12,000
+    Late
+
+    2
+    00:00:01,000 --> 00:00:02,000
+    Early
+    """.utf8)
+    let cues = SubtitleCueParser.parse(srt, shift: -3)
+    XCTAssertEqual(cues[0].start, 7, accuracy: 0.001)
+    XCTAssertEqual(cues[0].end, 9, accuracy: 0.001)
+    XCTAssertEqual(cues[1].start, 0, accuracy: 0.001)
+  }
+
+  /// Russian .srt files are commonly windows-1251, which is not valid UTF-8 at all.
+  func testDecodesWindows1251SubRip() throws {
+    let text = """
+    1
+    00:00:01,000 --> 00:00:02,000
+    Привет
+    """
+    let encoding = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(
+      CFStringEncoding(CFStringEncodings.windowsCyrillic.rawValue)))
+    let data = try XCTUnwrap(text.data(using: encoding))
+
+    let cues = SubtitleCueParser.parse(data)
+
+    XCTAssertEqual(cues.first?.text, "Привет")
+  }
+
+  func testStripsSubRipPositioningTags() {
+    let srt = Data("""
+    1
+    00:00:01,000 --> 00:00:02,000
+    {\\an8}Наверху
+    """.utf8)
+    XCTAssertEqual(SubtitleCueParser.parse(srt).first?.text, "Наверху")
   }
 }
 
