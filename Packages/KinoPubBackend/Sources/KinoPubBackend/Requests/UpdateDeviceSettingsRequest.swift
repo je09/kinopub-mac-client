@@ -26,12 +26,16 @@ public struct UpdateDeviceSettingsRequest: Endpoint {
   }
 
   public var parameters: HTTPParameters? {
-    // camelCase keys, booleans as 1/0, in the form body. The web modal posts streamingType/
-    // serverLocation/support4k/supportHevc; the endpoint also accepts mixedPlaylist + supportHdr
-    // (verified live). mixedPlaylist makes HEVC masters carry an h264 fallback (AVPlayer can't open
+    // camelCase keys, booleans as 1/0, in the form body. The web modal posts supportSsl/
+    // streamingType/serverLocation/support4k/supportHevc; the endpoint also accepts mixedPlaylist
+    // + supportHdr (verified live). mixedPlaylist makes HEVC masters carry an h264 fallback (AVPlayer can't open
     // an HEVC-only master); supportHdr makes the server include HDR/Dolby-Vision renditions so the
     // native player can pick HDR on capable displays.
     return [
+      // Every field the endpoint knows is posted: it applies the body as a whole, so an omitted
+      // key reads as "off" and silently clears that capability (supportSsl in particular — a
+      // non-SSL device profile gets cleartext media URLs, which ATS then refuses to load).
+      "supportSsl": settings.supportSsl ? 1 : 0,
       "streamingType": settings.streamingType,
       "serverLocation": settings.serverLocation,
       "support4k": settings.support4k ? 1 : 0,

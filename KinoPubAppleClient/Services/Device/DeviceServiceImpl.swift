@@ -77,11 +77,16 @@ final class DeviceServiceImpl: DeviceService {
       let device = try await fetchCurrentDevice()
       var settings = try await fetchSettings(deviceId: device.id)
       guard
-        settings.supportHevc != hevc
+        !settings.supportSsl
+          || settings.supportHevc != hevc
           || settings.support4k != hevc
           || settings.supportHdr != hevc
           || settings.mixedPlaylist != hevc
       else { return }
+      // App Transport Security refuses cleartext loads, and kino.pub hands out `http://` media
+      // URLs to a device profile that claims no TLS — so SSL is a capability of this client, not
+      // a preference.
+      settings.supportSsl = true
       settings.supportHevc = hevc
       settings.support4k = hevc
       // Advertise HDR too so kino.pub includes HDR/Dolby-Vision renditions; the native player picks
@@ -89,7 +94,7 @@ final class DeviceServiceImpl: DeviceService {
       settings.supportHdr = hevc
       settings.mixedPlaylist = hevc
       try await updateSettings(deviceId: device.id, settings: settings)
-      Logger.app.debug("device capabilities synced to HEVC-decodable=\(hevc) (+HDR +mixedPlaylist)")
+      Logger.app.debug("device capabilities synced to HEVC-decodable=\(hevc) (+SSL +HDR +mixedPlaylist)")
     } catch {
       Logger.app.debug("syncCapabilities error: \(error)")
     }

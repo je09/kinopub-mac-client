@@ -372,4 +372,34 @@ final class RequestEndpointsTests: XCTestCase {
     XCTAssertEqual(body["hardware"], "Mac15,3")
     XCTAssertEqual(body["software"], "macOS 26.0")
   }
+
+  // MARK: - UpdateDeviceSettingsRequest (POST -> form-urlencoded body)
+
+  /// The endpoint applies the posted body as the whole settings object, so every field it accepts
+  /// has to be present — an omitted `supportSsl` reads as "no TLS" and earns cleartext media URLs
+  /// that App Transport Security then refuses to load.
+  func testUpdateDeviceSettingsRequest_PostsEverySettingInFormBody() {
+    let settings = DeviceSettings(
+      supportSsl: true,
+      supportHevc: true,
+      supportHdr: true,
+      support4k: true,
+      mixedPlaylist: true,
+      streamingType: 4,
+      serverLocation: 1)
+    let endpoint = UpdateDeviceSettingsRequest(id: 123, settings: settings)
+    let request = requestBuilder.build(with: endpoint)
+    let body = bodyDictionary(for: endpoint)
+
+    XCTAssertEqual(request?.url?.path, "/v1/device/123/settings")
+    XCTAssertEqual(request?.httpMethod, "POST")
+    XCTAssertNil(request?.url?.query)
+    XCTAssertEqual(body["supportSsl"], "1")
+    XCTAssertEqual(body["supportHevc"], "1")
+    XCTAssertEqual(body["supportHdr"], "1")
+    XCTAssertEqual(body["support4k"], "1")
+    XCTAssertEqual(body["mixedPlaylist"], "1")
+    XCTAssertEqual(body["streamingType"], "4")
+    XCTAssertEqual(body["serverLocation"], "1")
+  }
 }
