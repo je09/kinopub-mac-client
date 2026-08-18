@@ -172,6 +172,20 @@ public struct Anime365PlaybackAdapter: PlaybackRepository {
       }
   }
 
+  /// Stream-level failure codes per the Anime365 API docs: the embed endpoint requires an
+  /// access_token from an account with an active subscription, so 403 means "not signed in or
+  /// no active subscription"; 404 means the translation is gone. Other codes use the shared
+  /// provider-neutral mapping.
+  public func failureMessage(nsError: NSError?, statusCode: Int?) -> String {
+    if statusCode == 403 || nsError?.code == NSURLErrorNoPermissionsToReadFile {
+      return NSLocalizedString("Sign in with an active subscription is required to watch this title.", comment: "Playback failure")
+    }
+    if statusCode == 404 {
+      return NSLocalizedString("This translation is no longer available on Anime365.", comment: "Playback failure")
+    }
+    return PlaybackFailureMessage.text(nsError: nsError, statusCode: statusCode)
+  }
+
   /// The API's own rendition name — the studio/fansub ("Оканэ", "NetFlix") — with a language
   /// prefix ("RU:", "ENG:"), falling back to the translation title and finally a type-derived label.
   static func displayTitle(for translation: Translation) -> String {

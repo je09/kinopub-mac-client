@@ -79,6 +79,16 @@ nonisolated protocol PlaybackSourceRemote: Sendable {
   /// Whether a failed stream can be recovered by re-resolving the source. Provider-specific policy:
   /// kino.pub refreshes expired signed URLs; other providers may have no recovery at all.
   func canRecover(after kind: PlaybackFailureKind) -> Bool
+  /// Human-readable text for a refused stream. HTTP codes are provider-specific (kino.pub: 403
+  /// is a rate limit, not a generic refusal), so each provider words its own failures. Default:
+  /// the shared provider-neutral mapping.
+  func failureMessage(nsError: NSError?, statusCode: Int?) -> String
+}
+
+nonisolated extension PlaybackSourceRemote {
+  func failureMessage(nsError: NSError?, statusCode: Int?) -> String {
+    PlaybackFailureMessage.text(nsError: nsError, statusCode: statusCode)
+  }
 }
 
 nonisolated struct VideoContentPlaybackSourceRemote: PlaybackSourceRemote {
@@ -102,6 +112,15 @@ nonisolated struct VideoContentPlaybackSourceRemote: PlaybackSourceRemote {
       throw PlaybackSourceError.unavailable
     }
     return data
+  }
+
+  /// kino.pub signals rate limiting with 403 (not 429), so a refused stream carries the
+  /// rate-limit wording; everything else uses the shared mapping.
+  nonisolated func failureMessage(nsError: NSError?, statusCode: Int?) -> String {
+    if statusCode == 403 || nsError?.code == NSURLErrorNoPermissionsToReadFile {
+      return NSLocalizedString("KinoPub has received too many requests. Wait a minute, then try again.", comment: "Playback failure")
+    }
+    return PlaybackFailureMessage.text(nsError: nsError, statusCode: statusCode)
   }
 
   /// kino.pub signed media URLs expire; a refused stream is recovered by minting a fresh URL.
@@ -270,6 +289,15 @@ actor PlaybackSourceRepository {
   /// Provider-scoped recovery policy: ask the playback adapter whether this failure is recoverable.
   func canRecover(after kind: PlaybackFailureKind) -> Bool {
     remote.canRecover(after: kind)
+  }
+
+  /// Provider-scoped failure wording: Anime365-style items resolve through the playback repository,
+  /// everything else through the remote source contract.
+  func failureMessage(nsError: NSError?, statusCode: Int?) -> String {
+    if let playbackRepository {
+      return playbackRepository.failureMessage(nsError: nsError, statusCode: statusCode)
+    }
+    return remote.failureMessage(nsError: nsError, statusCode: statusCode)
   }
 
   private func localURL(for descriptor: PlaybackSourceDescriptor) -> URL? {

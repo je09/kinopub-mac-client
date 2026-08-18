@@ -153,6 +153,11 @@ public protocol PlaybackRepository: Sendable {
     for contentID: ContentID,
     episode: EpisodeID?
   ) async throws -> [ProviderTranslationOption]
+
+  /// Human-readable text for a refused stream. HTTP codes are provider-specific (kino.pub: 403
+  /// is a rate limit; Anime365: 403 is a missing subscription), so each provider words its own
+  /// failures. Default: the shared provider-neutral mapping.
+  func failureMessage(nsError: NSError?, statusCode: Int?) -> String
 }
 
 public extension PlaybackRepository {
@@ -161,4 +166,7 @@ public extension PlaybackRepository {
     for contentID: ContentID,
     episode: EpisodeID?
   ) async throws -> [ProviderTranslationOption] { [] }
+  func failureMessage(nsError: NSError?, statusCode: Int?) -> String {
+    PlaybackFailureMessage.text(nsError: nsError, statusCode: statusCode)
+  }
 }

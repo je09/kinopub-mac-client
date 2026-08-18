@@ -416,6 +416,26 @@ final class ThreeDVideoCompositionTests: XCTestCase {
   }
 }
 
+final class VideoContentPlaybackSourceRemoteFailureMessageTests: XCTestCase {
+  func test403IsWordedAsRateLimitForKinoPub() {
+    let remote = VideoContentPlaybackSourceRemote(contentService: VideoContentServiceMock())
+    // kino.pub signals rate limiting with 403; an AVPlayer 403 also arrives as
+    // NSURLErrorNoPermissionsToReadFile.
+    XCTAssertEqual(
+      remote.failureMessage(nsError: nil, statusCode: 403),
+      "KinoPub has received too many requests. Wait a minute, then try again.")
+    XCTAssertEqual(
+      remote.failureMessage(
+        nsError: NSError(domain: NSURLErrorDomain, code: NSURLErrorNoPermissionsToReadFile),
+        statusCode: nil),
+      "KinoPub has received too many requests. Wait a minute, then try again.")
+    // Other codes keep the shared mapping.
+    XCTAssertEqual(
+      remote.failureMessage(nsError: nil, statusCode: 503),
+      "The video server is having problems. Try again later.")
+  }
+}
+
 nonisolated func XCTUnwrapAsync<T>(_ value: T?) async throws -> T {
   try XCTUnwrap(value)
 }

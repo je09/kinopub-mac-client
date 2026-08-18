@@ -1,6 +1,35 @@
 import XCTest
 @testable import KinoPubDomain
 
+final class PlaybackFailureMessageTests: XCTestCase {
+  func testMessagesAreHumanReadable() {
+    // Provider-neutral mapping: 403 is left generic here; providers word it themselves.
+    XCTAssertEqual(
+      PlaybackFailureMessage.text(nsError: nil, statusCode: 403),
+      "The video server refused the stream. Try again.")
+    XCTAssertEqual(
+      PlaybackFailureMessage.text(
+        nsError: NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet),
+        statusCode: nil),
+      "No internet connection. Check your connection and try again.")
+    XCTAssertEqual(
+      PlaybackFailureMessage.text(nsError: nil, statusCode: 503),
+      "The video server is having problems. Try again later.")
+    XCTAssertEqual(
+      PlaybackFailureMessage.text(nsError: nil, statusCode: 404),
+      "The video is no longer available on the server.")
+    // Unknown failures stay readable, with the raw code kept for bug reports.
+    XCTAssertEqual(
+      PlaybackFailureMessage.text(
+        nsError: NSError(domain: "AVFoundationErrorDomain", code: -11828),
+        statusCode: nil),
+      "The video couldn't be played (AVFoundationErrorDomain -11828). Try again.")
+    XCTAssertEqual(
+      PlaybackFailureMessage.text(nsError: nil, statusCode: nil),
+      "The video couldn't be played (unknown error). Try again.")
+  }
+}
+
 final class PlaybackRecordTests: XCTestCase {
   func testValidRecordRoundTrips() throws {
     let contentID = try XCTUnwrap(ContentID(provider: .anime365, integerValue: 12))

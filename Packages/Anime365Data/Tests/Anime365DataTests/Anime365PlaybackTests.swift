@@ -203,4 +203,26 @@ final class Anime365PlaybackTests: XCTestCase {
       XCTFail("unexpected \(error)")
     }
   }
+
+  func testStreamLevel403IsWordedAsMissingSubscription() {
+    let adapter = Anime365PlaybackAdapter(client: ScriptedPlaybackClient())
+    // Anime365's 403 means no login or no active subscription (docs: embed needs an access_token
+    // from an account with an active subscription) — unlike kino.pub where it is a rate limit.
+    XCTAssertEqual(
+      adapter.failureMessage(nsError: nil, statusCode: 403),
+      "Sign in with an active subscription is required to watch this title.")
+    XCTAssertEqual(
+      adapter.failureMessage(
+        nsError: NSError(domain: NSURLErrorDomain, code: NSURLErrorNoPermissionsToReadFile),
+        statusCode: nil),
+      "Sign in with an active subscription is required to watch this title.")
+    // Docs: 404 = translation not found.
+    XCTAssertEqual(
+      adapter.failureMessage(nsError: nil, statusCode: 404),
+      "This translation is no longer available on Anime365.")
+    // Other codes keep the shared mapping.
+    XCTAssertEqual(
+      adapter.failureMessage(nsError: nil, statusCode: 503),
+      "The video server is having problems. Try again later.")
+  }
 }

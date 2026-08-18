@@ -170,7 +170,8 @@ public final class APIClient: HTTPClient, Sendable {
             plugins.forEach { $0.willSend(prepared.redactedForLogging()) }
             continue
           }
-          if http.statusCode == 429, rateLimitAttempt < 2 {
+          // kino.pub signals rate limiting with 403 instead of 429, so both are retried.
+          if (http.statusCode == 429 || http.statusCode == 403), rateLimitAttempt < 2 {
             rateLimitAttempt += 1
             let delay = retryAfter ?? jitteredBackoff(forAttempt: rateLimitAttempt)
             await requestGate.pause(for: min(max(delay, 1), 60))

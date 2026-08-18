@@ -572,7 +572,10 @@ final class PlayerManager: ObservableObject {
       guard let self, let item else { return }
       // Whether this failure is recoverable is a provider playback-contract decision (kino.pub
       // refreshes expired signed URLs; other providers may not), so ask the source adapter.
-      let diagnostics = PlaybackFailureDiagnostics.message(for: item)
+      let signal = PlaybackFailureDiagnostics.signal(for: item)
+      let diagnostics = await self.sourceRepository.failureMessage(
+        nsError: signal.nsError,
+        statusCode: signal.statusCode)
       guard recoveryEligible, await self.sourceRepository.canRecover(after: failureKind) else {
         self.presentFailure(diagnostics)
         await self.session.fail(diagnostics)
