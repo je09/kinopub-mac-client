@@ -218,6 +218,7 @@ final class PlayerManager: ObservableObject {
     player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
                 toleranceBefore: .zero, toleranceAfter: .zero)
     currentTime = target
+    publishNowPlaying()
   }
 
   func selectAudio(_ id: Int) {
@@ -363,6 +364,7 @@ final class PlayerManager: ObservableObject {
     playerController.onRateChange = { [weak self] rate in
       guard let self else { return }
       self.isPlaying = rate > 0
+      self.publishNowPlaying()
       Task { await self.updateStateAfterRateChange(rate) }
     }
     playerController.onTimeControlStatusChange = { [weak self] status in
@@ -393,7 +395,10 @@ final class PlayerManager: ObservableObject {
     playerController.onPlaybackTime = { [weak self] current, duration in
       guard let self else { return }
       self.currentTime = current.isFinite ? max(current, 0) : 0
-      self.duration = duration.isFinite ? max(duration, 0) : 0
+      let duration = duration.isFinite ? max(duration, 0) : 0
+      guard duration != self.duration else { return }
+      self.duration = duration
+      self.publishNowPlaying()
     }
   }
 
@@ -697,6 +702,7 @@ final class PlayerManager: ObservableObject {
     else { return false }
     player.pause()
     playItem = episode
+    publishNowPlaying()
     continueTime = nil
     seedContinueTime()
     updateEpisodeNavigation()
@@ -722,10 +728,23 @@ final class PlayerManager: ObservableObject {
   }
 
   private func configureRemoteCommands() {
-    guard !episodeQueue.isEmpty else { return }
     remoteCommands.configure(
+      onPlay: { [weak self] in self?.player.play() },
+      onPause: { [weak self] in self?.player.pause() },
       onPrevious: { [weak self] in self?.playPreviousEpisode() },
       onNext: { [weak self] in self?.playNextEpisode() })
+    publishNowPlaying()
+  }
+
+  /// Keeps Control Center in step. Called on rate/seek/duration changes only: the system
+  /// extrapolates elapsed time from the published rate, so per-tick updates would be waste.
+  private func publishNowPlaying() {
+    remoteCommands.updateNowPlaying(
+      title: playerTitle,
+      subtitle: playerSubtitle,
+      duration: duration,
+      elapsed: currentTime,
+      isPlaying: isPlaying)
   }
 
   private func seedContinueTime() {

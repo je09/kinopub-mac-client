@@ -309,35 +309,49 @@ final class NoopPlaybackActivityCoordinator: PlaybackActivityCoordinating {
 @MainActor
 protocol PlayerRemoteCommandManaging: AnyObject {
   func configure(
+    onPlay: @escaping @MainActor () -> Void,
+    onPause: @escaping @MainActor () -> Void,
     onPrevious: @escaping @MainActor () -> Void,
     onNext: @escaping @MainActor () -> Void)
   func update(hasPrevious: Bool, hasNext: Bool)
+  /// Publishes what Control Center / the Now Playing widget shows. Also makes the app the system's
+  /// now-playing app, which is what routes the media keys to the commands above.
+  func updateNowPlaying(
+    title: String,
+    subtitle: String?,
+    duration: TimeInterval,
+    elapsed: TimeInterval,
+    isPlaying: Bool)
   func teardown()
 }
 
 @MainActor
 final class SystemPlayerRemoteCommands: PlayerRemoteCommandManaging {
   private let commands: MPRemoteCommandCenter
-  private var previousTarget: Any?
-  private var nextTarget: Any?
+  private let nowPlaying: MPNowPlayingInfoCenter
+  private var targets: [(MPRemoteCommand, Any)] = []
+  private var isPlaying = false
 
-  init(commands: MPRemoteCommandCenter) {
+  init(commands: MPRemoteCommandCenter, nowPlaying: MPNowPlayingInfoCenter = .default()) {
     self.commands = commands
+    self.nowPlaying = nowPlaying
   }
 
   func configure(
+    onPlay: @escaping @MainActor () -> Void,
+    onPause: @escaping @MainActor () -> Void,
     onPrevious: @escaping @MainActor () -> Void,
     onNext: @escaping @MainActor () -> Void
   ) {
     teardown()
-    previousTarget = commands.previousTrackCommand.addTarget { _ in
-      Task { @MainActor in onPrevious() }
-      return .success
+    addTarget(commands.playCommand, enabled: true, action: onPlay)
+    addTarget(commands.pauseCommand, enabled: true, action: onPause)
+    // The keyboard play/pause key sends only this one; route it by the last published state.
+    addTarget(commands.togglePlayPauseCommand, enabled: true) { [weak self] in
+      self?.isPlaying == true ? onPause() : onPlay()
     }
-    nextTarget = commands.nextTrackCommand.addTarget { _ in
-      Task { @MainActor in onNext() }
-      return .success
-    }
+    addTarget(commands.previousTrackCommand, enabled: false, action: onPrevious)
+    addTarget(commands.nextTrackCommand, enabled: false, action: onNext)
   }
 
   func update(hasPrevious: Bool, hasNext: Bool) {
@@ -345,23 +359,68 @@ final class SystemPlayerRemoteCommands: PlayerRemoteCommandManaging {
     commands.nextTrackCommand.isEnabled = hasNext
   }
 
+  func updateNowPlaying(
+    title: String,
+    subtitle: String?,
+    duration: TimeInterval,
+    elapsed: TimeInterval,
+    isPlaying: Bool
+  ) {
+    self.isPlaying = isPlaying
+    var info: [String: Any] = [
+      MPMediaItemPropertyTitle: title,
+      MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.video.rawValue,
+      MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
+      MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
+    ]
+    if let subtitle { info[MPMediaItemPropertyArtist] = subtitle }
+    if duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
+    nowPlaying.nowPlayingInfo = info
+    nowPlaying.playbackState = isPlaying ? .playing : .paused
+  }
+
   func teardown() {
-    if let previousTarget { commands.previousTrackCommand.removeTarget(previousTarget) }
-    if let nextTarget { commands.nextTrackCommand.removeTarget(nextTarget) }
-    previousTarget = nil
-    nextTarget = nil
+    for (command, target) in targets { command.removeTarget(target) }
+    targets = []
+    isPlaying = false
     commands.previousTrackCommand.isEnabled = false
     commands.nextTrackCommand.isEnabled = false
+    commands.playCommand.isEnabled = false
+    commands.pauseCommand.isEnabled = false
+    commands.togglePlayPauseCommand.isEnabled = false
+    nowPlaying.nowPlayingInfo = nil
+    nowPlaying.playbackState = .stopped
+  }
+
+  private func addTarget(
+    _ command: MPRemoteCommand,
+    enabled: Bool,
+    action: @escaping @MainActor () -> Void
+  ) {
+    command.isEnabled = enabled
+    targets.append((command, command.addTarget { _ in
+      Task { @MainActor in action() }
+      return .success
+    }))
   }
 }
 
 @MainActor
 final class NoopPlayerRemoteCommands: PlayerRemoteCommandManaging {
   func configure(
+    onPlay: @escaping @MainActor () -> Void,
+    onPause: @escaping @MainActor () -> Void,
     onPrevious: @escaping @MainActor () -> Void,
     onNext: @escaping @MainActor () -> Void
   ) {}
   func update(hasPrevious: Bool, hasNext: Bool) {}
+  func updateNowPlaying(
+    title: String,
+    subtitle: String?,
+    duration: TimeInterval,
+    elapsed: TimeInterval,
+    isPlaying: Bool
+  ) {}
   func teardown() {}
 }
 
