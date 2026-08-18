@@ -36,9 +36,14 @@ final class PlayerManager: ObservableObject {
   @Published private(set) var subtitleOptions: [PlayerMediaOption] = []
   @Published private(set) var selectedAudioID: Int?
   @Published private(set) var selectedSubtitleID: Int?
-  /// Parsed external WebVTT cues (Anime365). Rendered by the player's own overlay.
+  /// Parsed external subtitle cues (Anime365 .vtt, a chosen kino.pub .srt). Rendered by the
+  /// player's own overlay.
   @Published private(set) var externalSubtitleCues: [SubtitleCue] = []
   @Published private(set) var externalSubtitlesEnabled = false
+  /// The item's sideloadable subtitle files (kino.pub ships one per language); each becomes a
+  /// subtitle-menu entry, loaded only when picked.
+  @Published private(set) var externalSubtitleTracks: [PlaybackSubtitleTrack] = []
+  @Published private(set) var selectedExternalSubtitleTrackID: String?
   /// Provider translation options (Anime365 renditions); the subtitled ones drive the subtitle menu.
   @Published private(set) var translationOptions: [ProviderTranslationOption] = []
   @Published private(set) var selectedTranslationID: TranslationID?
@@ -59,6 +64,34 @@ final class PlayerManager: ObservableObject {
   func setExternalSubtitlesEnabled(_ enabled: Bool) {
     externalSubtitlesEnabled = enabled
     if enabled { selectedSubtitleID = nil }
+    if !enabled { selectedExternalSubtitleTrackID = nil }
+  }
+
+  /// Loads (or clears) one of the item's external subtitle files. The bytes are fetched on demand:
+  /// most playbacks never open the menu, and the signed link is short-lived anyway.
+  func selectExternalSubtitleTrack(_ id: String?) {
+    externalSubtitleTask?.cancel()
+    guard let id, let track = externalSubtitleTracks.first(where: { $0.id == id }) else {
+      selectedExternalSubtitleTrackID = nil
+      externalSubtitleCues = []
+      externalSubtitlesEnabled = false
+      return
+    }
+    selectedExternalSubtitleTrackID = id
+    // The AVPlayer-owned track and the overlay would otherwise render on top of each other.
+    selectSubtitle(nil)
+    let descriptor = currentDescriptor ?? sourceDescriptor
+    externalSubtitleTask = Task { [weak self] in
+      guard let self,
+            let data = await self.sourceRepository.externalSubtitleData(for: track, in: descriptor)
+      else { return }
+      let cues = SubtitleCueParser.parse(data, shift: track.shift)
+      guard !Task.isCancelled else { return }
+      Logger.app.debug("subtitle: parsed \(cues.count) cues for track \(track.id)")
+      self.externalSubtitleCues = cues
+      self.externalSubtitlesEnabled = !cues.isEmpty
+      if cues.isEmpty { self.selectedExternalSubtitleTrackID = nil }
+    }
   }
   var is3D: Bool {
     FeatureFlags.threeDEnabled && playItem.isThreeDimensional
@@ -138,6 +171,8 @@ final class PlayerManager: ObservableObject {
     bindPlayerController()
     updateEpisodeNavigation()
     configureRemoteCommands()
+    // Lets AppKit surfaces outside the SwiftUI tree (the Dock menu) drive this playback.
+    DockPlaybackCenter.shared.register(self)
   }
 
   deinit {
@@ -145,6 +180,7 @@ final class PlayerManager: ObservableObject {
     watchMarkSubmission?.cancel()
     subtitleRestoreTask?.cancel()
     MainActor.assumeIsolated {
+      DockPlaybackCenter.shared.unregister(self)
       playerController.teardown()
       remoteCommands.teardown()
       playbackActivity.endExclusivePlayback()
@@ -157,6 +193,7 @@ final class PlayerManager: ObservableObject {
   func startPlayback() async {
     didStop = false
     shouldReturnToContent = false
+    DockPlaybackCenter.shared.register(self)
     // The resume-store guard drops first-time writes for unregistered ids; the player registers
     // its own item so a direct play (without the details model) still records progress.
     localProgressStore.register(playItem.contentID)
@@ -223,8 +260,11 @@ final class PlayerManager: ObservableObject {
   func stopPlayback() {
     guard !didStop else { return }
     didStop = true
+    DockPlaybackCenter.shared.unregister(self)
     sourceTask?.cancel()
     subtitleRestoreTask?.cancel()
+    externalSubtitleTask?.cancel()
+    externalSubtitleListTask?.cancel()
     seekObservation?.invalidate()
     seekObservation = nil
     player.pause()
@@ -463,6 +503,26 @@ final class PlayerManager: ObservableObject {
     }
   }
 
+  /// Lists the item's sideloadable subtitle files so the menu can offer them. Only the list is
+  /// fetched here; a track's bytes are downloaded when the user picks it.
+  private func loadExternalSubtitleTracks() {
+    guard watchMode == .media else { return }
+    let descriptor = currentDescriptor ?? sourceDescriptor
+    externalSubtitleListTask?.cancel()
+    externalSubtitleListTask = Task { [weak self] in
+      guard let self else { return }
+      let tracks = await self.sourceRepository.externalSubtitles(for: descriptor)
+      guard !Task.isCancelled else { return }
+      self.externalSubtitleTracks = tracks
+      // A re-installed source (recovery, quality change) keeps the chosen track; a new episode
+      // has different files, so a stale selection is dropped.
+      if let selected = self.selectedExternalSubtitleTrackID,
+         !tracks.contains(where: { $0.id == selected }) {
+        self.selectExternalSubtitleTrack(nil)
+      }
+    }
+  }
+
   /// Reads the materialized local .vtt (if any) and parses its cues for the overlay.
   private func loadExternalSubtitles(from url: URL?) {
     externalSubtitleCues = []
@@ -477,6 +537,8 @@ final class PlayerManager: ObservableObject {
   }
 
   private var subtitleTask: Task<Void, Never>?
+  private var externalSubtitleTask: Task<Void, Never>?
+  private var externalSubtitleListTask: Task<Void, Never>?
 
   private func install(source: ResolvedPlaybackSource) {
     let subtitleURL = source.subtitleURL
@@ -486,6 +548,7 @@ final class PlayerManager: ObservableObject {
       guard let local = await self?.sourceRepository.materializeSubtitle(for: subtitleURL) else { return }
       self?.loadExternalSubtitles(from: local)
     }
+    loadExternalSubtitleTracks()
     let composition: AVVideoComposition?
     if is3D, threeDMode != .off {
       let asset = AVURLAsset(url: source.url)
@@ -509,18 +572,18 @@ final class PlayerManager: ObservableObject {
       guard let self, let item else { return }
       // Whether this failure is recoverable is a provider playback-contract decision (kino.pub
       // refreshes expired signed URLs; other providers may not), so ask the source adapter.
+      let diagnostics = PlaybackFailureDiagnostics.message(for: item)
       guard recoveryEligible, await self.sourceRepository.canRecover(after: failureKind) else {
-        let message = PlaybackFailureDiagnostics.message(for: item)
-        self.presentFailure(message)
-        await self.session.fail(message)
+        self.presentFailure(diagnostics)
+        await self.session.fail(diagnostics)
         await self.publishCurrentState()
         return
       }
-      await self.recoverPlayback(after: item)
+      await self.recoverPlayback(after: item, diagnostics: diagnostics)
     }
   }
 
-  private func recoverPlayback(after failedItem: AVPlayerItem) async {
+  private func recoverPlayback(after failedItem: AVPlayerItem, diagnostics: String) async {
     let resumeTime = failedItem.currentTime()
     player.pause()
     playerController.detachCurrentItem()
@@ -549,7 +612,9 @@ final class PlayerManager: ObservableObject {
         lastError = error
       }
     }
-    let message = lastError?.localizedDescription ?? "Could not obtain an accessible playback URL."
+    // With the budget exhausted the loop never ran, so there is no refresh error to report — the
+    // player's own diagnostics are what the user (and the log) need.
+    let message = lastError?.localizedDescription ?? diagnostics
     presentFailure(message)
     await session.fail(message)
     await publishCurrentState()

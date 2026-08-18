@@ -86,16 +86,85 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     return view === contentView || view.isDescendant(of: contentView)
   }
 
-  /// Replaces SwiftUI's invisible scene-title entry in the Dock menu with a semantic media action,
-  /// matching TV.app. Playback is disabled until the app exposes a resumable item to the delegate.
+  /// Replaces SwiftUI's invisible scene-title entry in the Dock menu with semantic media actions,
+  /// matching TV.app. The Dock rebuilds this menu on every click, so the items reflect the live
+  /// player: play/pause toggles the current item, and episode navigation appears only when the
+  /// playback queue has somewhere to go. Without a player, "Play" stays disabled.
   func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
     let menu = NSMenu()
-    let play = NSMenuItem(title: "Play".localized, action: nil, keyEquivalent: "")
-    play.isEnabled = false
-    menu.addItem(play)
+    menu.autoenablesItems = false
+    guard let player = DockPlaybackCenter.shared.player else {
+      let play = NSMenuItem(title: "Play".localized, action: nil, keyEquivalent: "")
+      play.isEnabled = false
+      menu.addItem(play)
+      return menu
+    }
+
+    // The item title tells the user *what* they are about to resume — the Dock menu can be the
+    // only visible surface when the player window is behind other apps.
+    let title = NSMenuItem(title: player.playerTitle, action: nil, keyEquivalent: "")
+    title.isEnabled = false
+    menu.addItem(title)
+    menu.addItem(.separator())
+
+    let toggle = NSMenuItem(
+      title: (player.isPlaying ? "Pause" : "Play").localized,
+      action: #selector(togglePlayback),
+      keyEquivalent: "")
+    toggle.target = self
+    menu.addItem(toggle)
+
+    if player.hasPreviousEpisode || player.hasNextEpisode {
+      let previous = NSMenuItem(
+        title: "Previous Episode".localized,
+        action: #selector(playPreviousEpisode),
+        keyEquivalent: "")
+      previous.target = self
+      previous.isEnabled = player.hasPreviousEpisode
+      menu.addItem(previous)
+
+      let next = NSMenuItem(
+        title: "Next Episode".localized,
+        action: #selector(playNextEpisode),
+        keyEquivalent: "")
+      next.target = self
+      next.isEnabled = player.hasNextEpisode
+      menu.addItem(next)
+    }
     return menu
+  }
+
+  @MainActor @objc private func togglePlayback() {
+    DockPlaybackCenter.shared.player?.togglePlayback()
+  }
+
+  @MainActor @objc private func playPreviousEpisode() {
+    DockPlaybackCenter.shared.player?.playPreviousEpisode()
+  }
+
+  @MainActor @objc private func playNextEpisode() {
+    DockPlaybackCenter.shared.player?.playNextEpisode()
   }
 
   /// Closing the last window quits the app, including from the activation screen.
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+/// The bridge between the player (owned by the player window's view tree) and AppKit surfaces that
+/// live outside SwiftUI — currently the Dock menu. The reference is weak, so a torn-down player
+/// leaves nothing behind and the menu falls back to its disabled state.
+@MainActor
+final class DockPlaybackCenter {
+  static let shared = DockPlaybackCenter()
+
+  private(set) weak var player: PlayerManager?
+
+  func register(_ player: PlayerManager) {
+    self.player = player
+  }
+
+  func unregister(_ player: PlayerManager) {
+    guard self.player === player else { return }
+    self.player = nil
+  }
 }
