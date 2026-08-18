@@ -31839,6 +31839,74 @@
           }
         }
       }
+    },
+    "Enable experimental features" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enable experimental features"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включить экспериментальные функции"
+          }
+        }
+      }
+    },
+    "Experimental" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экспериментальное"
+          }
+        }
+      }
+    },
+    "Experimental: Anime365 connection is a preview feature and may change or break." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental: Anime365 connection is a preview feature and may change or break."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экспериментально: подключение Anime365 — предварительная функция, которая может измениться или сломаться."
+          }
+        }
+      }
+    },
+    "Show experimental features. Note that they may be unfinished or buggy." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show experimental features. Note that they may be unfinished or buggy."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать экспериментальные функции. Обратите внимание: они могут быть недоделанными и содержать ошибки."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

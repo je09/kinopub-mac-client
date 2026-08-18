@@ -106,6 +106,7 @@ final class PreferencesSettingsModel: ObservableObject {
 
   @Published var selectedLanguage: String
   @Published var streamQuality: StreamQuality
+  @Published var experimentalFeaturesEnabled: Bool
   @Published var shouldShowRestartAlert = false
 
   let availableLanguages = [
@@ -120,6 +121,7 @@ final class PreferencesSettingsModel: ObservableObject {
     self.lifecycle = lifecycle
     selectedLanguage = preferences.selectedLanguage
     streamQuality = preferences.streamQuality
+    experimentalFeaturesEnabled = preferences.experimentalFeaturesEnabled
   }
 
   func changeLanguage(to language: String) {
@@ -131,6 +133,11 @@ final class PreferencesSettingsModel: ObservableObject {
   func changeStreamQuality(to quality: StreamQuality) {
     streamQuality = quality
     preferences.setStreamQuality(quality)
+  }
+
+  func setExperimentalFeaturesEnabled(_ enabled: Bool) {
+    experimentalFeaturesEnabled = enabled
+    preferences.setExperimentalFeaturesEnabled(enabled)
   }
 
   func restartApplication() { lifecycle.restart() }

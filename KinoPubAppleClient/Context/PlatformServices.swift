@@ -201,9 +201,11 @@ protocol UserPreferences: AnyObject {
   var selectedLanguage: String { get }
   var streamQuality: StreamQuality { get }
   var threeDMode: ThreeDMode { get }
+  var experimentalFeaturesEnabled: Bool { get }
   func setSelectedLanguage(_ language: String)
   func setStreamQuality(_ quality: StreamQuality)
   func setThreeDMode(_ mode: ThreeDMode)
+  func setExperimentalFeaturesEnabled(_ enabled: Bool)
 }
 
 @MainActor
@@ -212,6 +214,7 @@ final class UserDefaultsPreferences: UserPreferences {
     static let selectedLanguage = "selectedLanguage"
     static let appleLanguages = "AppleLanguages"
     static let threeDMode = "preferredThreeDMode"
+    static let experimentalFeaturesEnabled = "experimentalFeaturesEnabled"
   }
 
   private let defaults: UserDefaults
@@ -250,6 +253,14 @@ final class UserDefaultsPreferences: UserPreferences {
   func setThreeDMode(_ mode: ThreeDMode) {
     defaults.set(mode.rawValue, forKey: Key.threeDMode)
   }
+
+  var experimentalFeaturesEnabled: Bool {
+    defaults.bool(forKey: Key.experimentalFeaturesEnabled)
+  }
+
+  func setExperimentalFeaturesEnabled(_ enabled: Bool) {
+    defaults.set(enabled, forKey: Key.experimentalFeaturesEnabled)
+  }
 }
 
 @MainActor
@@ -257,20 +268,24 @@ final class InMemoryUserPreferences: UserPreferences {
   private(set) var selectedLanguage: String
   private(set) var streamQuality: StreamQuality
   private(set) var threeDMode: ThreeDMode
+  private(set) var experimentalFeaturesEnabled: Bool
 
   init(
     selectedLanguage: String = "en",
     streamQuality: StreamQuality = .auto,
-    threeDMode: ThreeDMode = .sbsMono
+    threeDMode: ThreeDMode = .sbsMono,
+    experimentalFeaturesEnabled: Bool = false
   ) {
     self.selectedLanguage = selectedLanguage
     self.streamQuality = streamQuality
     self.threeDMode = threeDMode
+    self.experimentalFeaturesEnabled = experimentalFeaturesEnabled
   }
 
   func setSelectedLanguage(_ language: String) { selectedLanguage = language }
   func setStreamQuality(_ quality: StreamQuality) { streamQuality = quality }
   func setThreeDMode(_ mode: ThreeDMode) { threeDMode = mode }
+  func setExperimentalFeaturesEnabled(_ enabled: Bool) { experimentalFeaturesEnabled = enabled }
 }
 
 @MainActor

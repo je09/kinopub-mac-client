@@ -37,7 +37,9 @@ struct SettingsView: View {
   var body: some View {
     NavigationSplitView {
       List(selection: $selection) {
-        ForEach(SettingsPane.allCases) { pane in
+        ForEach(SettingsPane.allCases.filter { pane in
+          pane != .sources || model.experimentalFeaturesEnabled
+        }) { pane in
           Label(pane.title.localized, systemImage: pane.icon)
             .tag(pane)
         }
@@ -49,6 +51,9 @@ struct SettingsView: View {
     }
     .task { SettingsWindowChrome.apply() }
     .frame(minWidth: 620, idealWidth: 720, maxWidth: 880, minHeight: 440, idealHeight: 520, maxHeight: 720)
+    .onChange(of: model.experimentalFeaturesEnabled) { enabled in
+      if !enabled, selection == .sources { selection = .general }
+    }
     .onAppear { refreshCacheUsage() }
     .sheet(isPresented: $showStorage) {
       StorageBreakdownView(store: features.downloads.makeStorageStore())
@@ -181,6 +186,13 @@ struct SettingsView: View {
         NavigationLink("Device settings".localized) {
           DeviceSettingsView(model: features.profile.makeDeviceSettingsModel())
         }
+      }
+
+      Section("Experimental".localized) {
+        Toggle("Enable experimental features".localized, isOn: $model.experimentalFeaturesEnabled)
+        Text("Show experimental features. Note that they may be unfinished or buggy.".localized)
+          .font(.caption)
+          .foregroundStyle(.secondary)
       }
     }
     .formStyle(.grouped)

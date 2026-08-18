@@ -96,6 +96,11 @@ struct ProviderSettingsView: View {
               }
             }
           }
+          if provider == .anime365 {
+            Text("Experimental: Anime365 connection is a preview feature and may change or break.".localized)
+              .font(.caption)
+              .foregroundStyle(Color.KinoPub.subtitle)
+          }
         }
       }
     }
