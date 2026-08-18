@@ -189,7 +189,11 @@ struct SettingsView: View {
       }
 
       Section("Experimental".localized) {
-        Toggle("Enable experimental features".localized, isOn: $model.experimentalFeaturesEnabled)
+        Toggle(
+          "Enable experimental features".localized,
+          isOn: Binding(
+            get: { model.experimentalFeaturesEnabled },
+            set: { model.setExperimentalFeaturesEnabled($0) }))
         Text("Show experimental features. Note that they may be unfinished or buggy.".localized)
           .font(.caption)
           .foregroundStyle(.secondary)
