@@ -133,5 +133,6 @@ public struct PosterCard: View {
     PosterCard(imageURL: nil, title: "Placeholder", width: width)
       .redacted(reason: .placeholder)
       .opacity(0.45)
+      .shimmering()
   }
 }

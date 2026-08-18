@@ -39,6 +39,7 @@ public struct ContentItemView<Item: ContentItemPresentable>: View {
     .background(Color.clear)
     .redacted(reason: item.isContentPlaceholder ? .placeholder : [])
     .opacity(item.isContentPlaceholder ? 0.45 : 1)
+    .shimmering(active: item.isContentPlaceholder)
   }
 
   private var image: some View {

@@ -39,5 +39,6 @@ private struct KinoPubSkeletonModifier: ViewModifier {
         }
       }
       .accessibilityHidden(enabled)
+      .shimmering(active: enabled)
   }
 }
