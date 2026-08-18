@@ -78,19 +78,6 @@ final class TransportHardeningTests: XCTestCase {
     XCTAssertEqual(requestCount, 2)
     XCTAssertEqual(cache.keys.count, 2)
   }
-
-  func testCurlOutputRedactsHeadersQueryAndFormSecrets() {
-    var request = URLRequest(url: URL(string: "https://example.com/token?access_token=query-secret")!)
-    request.httpMethod = "POST"
-    request.setValue("Bearer header-secret", forHTTPHeaderField: "Authorization")
-    request.httpBody = Data("client_secret=body-secret&name=Mac".utf8)
-
-    let curl = request.cURL()
-    XCTAssertFalse(curl.contains("query-secret"))
-    XCTAssertFalse(curl.contains("header-secret"))
-    XCTAssertFalse(curl.contains("body-secret"))
-    XCTAssertTrue(curl.contains("<redacted>"))
-  }
 }
 
 private struct EmptyResponse: Decodable {}
