@@ -478,27 +478,3 @@ enum PlayerWindowSizing {
     window.center()
   }
 }
-
-extension View {
-  /// Presents the player's failure diagnosis (and closes the player on dismiss) so an unplayable
-  /// stream is visible on-device rather than just a silent crossed-out play.
-  func playbackErrorAlert(
-    title: String,
-    error: Binding<String?>,
-    onDismiss: @escaping () -> Void
-  ) -> some View {
-    alert(
-      title.localized,
-      isPresented: Binding(
-        get: { error.wrappedValue != nil },
-        set: { if !$0 { error.wrappedValue = nil } })
-    ) {
-      Button("OK", role: .cancel) { onDismiss() }
-    } message: {
-      if let message = error.wrappedValue {
-        Text(message)
-          .accessibilityIdentifier(AccessibilityID.playerError)
-      }
-    }
-  }
-}

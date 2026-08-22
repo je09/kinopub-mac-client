@@ -21318,6 +21318,21 @@
           }
         }
       }
+    },    "Press Play to try again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press Play to try again"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите Play, чтобы повторить попытку"
+          }
+        }
+      }
     },
     "Premiere" : {
       "extractionState" : "stale",

@@ -26,7 +26,6 @@ enum AccessibilityID {
   static let searchLiveResults = "search.live-results"
   static let searchCommittedResults = "search.committed-results"
   static let searchPartialFailure = "search.partial-failure"
-  static let playerError = "player.error"
 }
 
 private struct SectionEmbeddedKey: EnvironmentKey {

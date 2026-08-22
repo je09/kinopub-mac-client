@@ -193,6 +193,7 @@ final class PlayerManager: ObservableObject {
   func startPlayback() async {
     didStop = false
     shouldReturnToContent = false
+    playbackError = nil
     DockPlaybackCenter.shared.register(self)
     // The resume-store guard drops first-time writes for unregistered ids; the player registers
     // its own item so a direct play (without the details model) still records progress.
@@ -205,7 +206,19 @@ final class PlayerManager: ObservableObject {
   }
 
   func togglePlayback() {
+    if playbackError != nil {
+      retryPlayback()
+      return
+    }
     isPlaying ? player.pause() : player.play()
+  }
+
+  /// A playback failure (kino.pub's 403 rate limit among them) leaves the player window open; the
+  /// play button retries from inside the player: fresh source resolution, resume from local
+  /// progress — no re-clicking the episode in the media view.
+  func retryPlayback() {
+    guard playbackError != nil else { return }
+    Task { await startPlayback() }
   }
 
   func seek(by offset: TimeInterval) {

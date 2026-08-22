@@ -73,10 +73,11 @@ struct PlayerView: View {
     .onChange(of: playerManager.shouldReturnToContent) { shouldReturn in
       if shouldReturn { closePlayer() }
     }
-    .playbackErrorAlert(
-      title: playerManager.playbackErrorTitle,
-      error: $playerManager.playbackError,
-      onDismiss: { closePlayer() })
+    .onChange(of: playerManager.playbackError) { error in
+      // A failure must be seen: reveal the chrome (which carries the retry play button) even if
+      // the controls had auto-hidden.
+      if error != nil { revealControls() }
+    }
   }
 
   private var keyboardShortcuts: some View {
@@ -212,22 +213,52 @@ struct PlayerView: View {
     .foregroundStyle(.white.opacity(0.85))
   }
 
+  @ViewBuilder
   private var centerControls: some View {
-    HStack(spacing: 62) {
-      transportButton(systemImage: "gobackward.10", size: 58) {
-        playerManager.seek(by: -10)
-      }
-      transportButton(
-        systemImage: playerManager.isPlaying ? "pause.fill" : "play.fill",
-        size: 88,
-        iconSize: 38
-      ) {
-        playerManager.togglePlayback()
-      }
-      transportButton(systemImage: "goforward.10", size: 58) {
-        playerManager.seek(by: 10)
+    if let error = playerManager.playbackError {
+      failedControls(error)
+    } else {
+      HStack(spacing: 62) {
+        transportButton(systemImage: "gobackward.10", size: 58) {
+          playerManager.seek(by: -10)
+        }
+        transportButton(
+          systemImage: playerManager.isPlaying ? "pause.fill" : "play.fill",
+          size: 88,
+          iconSize: 38
+        ) {
+          playerManager.togglePlayback()
+        }
+        transportButton(systemImage: "goforward.10", size: 58) {
+          playerManager.seek(by: 10)
+        }
       }
     }
+  }
+
+  /// Shown over the frozen frame after a playback failure (rate limits included). The play button
+  /// retries from inside the player instead of dumping the user back to the media view.
+  private func failedControls(_ message: String) -> some View {
+    VStack(spacing: 16) {
+      Image(systemName: "exclamationmark.triangle.fill")
+        .font(.system(size: 28))
+      Text(playerManager.playbackErrorTitle)
+        .font(.system(size: 20, weight: .semibold))
+      Text(message)
+        .font(.system(size: 14))
+        .foregroundStyle(.white.opacity(0.85))
+        .multilineTextAlignment(.center)
+      Text("Press Play to try again".localized)
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(.white.opacity(0.7))
+      transportButton(systemImage: "play.fill", size: 76, iconSize: 32) {
+        playerManager.retryPlayback()
+      }
+    }
+    .frame(maxWidth: 440)
+    .padding(.horizontal, 48)
+    .padding(.vertical, 30)
+    .playerGlassCapsule()
   }
 
   private var bottomControls: some View {
