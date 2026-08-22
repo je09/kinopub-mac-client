@@ -41,10 +41,3 @@ public struct EpisodeDetailRequest: Endpoint {
   public init(id: Int) { self.id = id }
   public var path: String { "/episodes/\(id)" }
 }
-
-/// `GET /videos/{id}` — video renditions for an episode.
-public struct VideoDetailRequest: Endpoint {
-  public let id: Int
-  public init(id: Int) { self.id = id }
-  public var path: String { "/videos/\(id)" }
-}

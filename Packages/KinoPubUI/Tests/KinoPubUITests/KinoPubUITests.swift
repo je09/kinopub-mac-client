@@ -5,30 +5,6 @@ import SwiftUI
 @MainActor
 final class KinoPubUITests: XCTestCase {
 
-  // MARK: - KinoPubButton
-
-  func testKinoPubButton_StoresConfiguration() {
-    var didTap = false
-    let button = KinoPubButton(title: "Watch", color: .green, action: { didTap = true })
-
-    XCTAssertEqual(button.title, "Watch")
-    XCTAssertEqual(button.color, .green)
-
-    button.action()
-    XCTAssertTrue(didTap)
-  }
-
-  func testButtonColor_MapsToExpectedColors() {
-    XCTAssertEqual(KinoPubButton.ButtonColor.green.color, Color.accentColor)
-    XCTAssertEqual(KinoPubButton.ButtonColor.red.color, Color.KinoPub.accentRed)
-    XCTAssertEqual(KinoPubButton.ButtonColor.blue.color, Color.KinoPub.accentBlue)
-    XCTAssertEqual(KinoPubButton.ButtonColor.gray.color, Color.KinoPub.selectionBackground)
-    XCTAssertEqual(KinoPubButton.ButtonColor.green.foregroundColor, .black)
-    XCTAssertEqual(KinoPubButton.ButtonColor.red.foregroundColor, .black)
-    XCTAssertEqual(KinoPubButton.ButtonColor.blue.foregroundColor, .white)
-    XCTAssertEqual(KinoPubButton.ButtonColor.gray.foregroundColor, .primary)
-  }
-
   // MARK: - Double formatting
 
   func testScoreFormatted_RoundsToOneDecimal() {

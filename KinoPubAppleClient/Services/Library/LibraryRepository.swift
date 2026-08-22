@@ -104,7 +104,7 @@ nonisolated struct LibraryCommand: Identifiable, Sendable {
 
 // MARK: - Repository
 
-actor LibraryRepository: LibraryReading, LibraryMutating {
+actor LibraryRepository {
 
   /// Remembered audio-track selection, captured from the AVPlayer's own media-selection option.
   struct AudioPreference: Codable, Equatable, Sendable {
