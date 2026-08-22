@@ -37,7 +37,9 @@ struct SettingsView: View {
   var body: some View {
     NavigationSplitView {
       List(selection: $selection) {
-        ForEach(SettingsPane.allCases) { pane in
+        ForEach(SettingsPane.allCases.filter { pane in
+          pane != .sources || model.experimentalFeaturesEnabled
+        }) { pane in
           Label(pane.title.localized, systemImage: pane.icon)
             .tag(pane)
         }
@@ -49,6 +51,9 @@ struct SettingsView: View {
     }
     .task { SettingsWindowChrome.apply() }
     .frame(minWidth: 620, idealWidth: 720, maxWidth: 880, minHeight: 440, idealHeight: 520, maxHeight: 720)
+    .onChange(of: model.experimentalFeaturesEnabled) { enabled in
+      if !enabled, selection == .sources { selection = .general }
+    }
     .onAppear { refreshCacheUsage() }
     .sheet(isPresented: $showStorage) {
       StorageBreakdownView(store: features.downloads.makeStorageStore())
@@ -67,6 +72,10 @@ struct SettingsView: View {
     switch selection ?? .appearance {
     case .appearance: appearanceSettings
     case .general: NavigationStack { generalSettings }
+    case .sources: ProviderSettingsView(
+      preferences: features.providerPreferenceStore,
+      accounts: features.providerAccounts,
+      animeConfig: features.animeConfig)
     case .storage: storageSettings
     case .about: aboutSettings
     }
@@ -170,7 +179,6 @@ struct SettingsView: View {
           }
         }
         Toggle("Show IMDb ratings on episodes", isOn: $homeSettings.showsEpisodeIMDbRatings)
-        NavigationLink("Sections".localized) { SectionsSettingsView() }
       }
 
       Section("Device".localized) {
@@ -178,6 +186,17 @@ struct SettingsView: View {
         NavigationLink("Device settings".localized) {
           DeviceSettingsView(model: features.profile.makeDeviceSettingsModel())
         }
+      }
+
+      Section("Experimental".localized) {
+        Toggle(
+          "Enable experimental features".localized,
+          isOn: Binding(
+            get: { model.experimentalFeaturesEnabled },
+            set: { model.setExperimentalFeaturesEnabled($0) }))
+        Text("Show experimental features. Note that they may be unfinished or buggy.".localized)
+          .font(.caption)
+          .foregroundStyle(.secondary)
       }
     }
     .formStyle(.grouped)
@@ -301,7 +320,7 @@ private enum SettingsWindowChrome {
 
 /// Identifies the System-Settings-style sidebar panes.
 private enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
-  case appearance, general, storage, about
+  case appearance, general, sources, storage, about
 
   var id: String { rawValue }
 
@@ -309,6 +328,7 @@ private enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
     switch self {
     case .appearance: "Appearance"
     case .general: "General"
+    case .sources: "Sources"
     case .storage: "Storage"
     case .about: "About"
     }
@@ -318,6 +338,7 @@ private enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
     switch self {
     case .appearance: "paintbrush"
     case .general: "gearshape"
+    case .sources: "globe"
     case .storage: "internaldrive"
     case .about: "info.circle"
     }

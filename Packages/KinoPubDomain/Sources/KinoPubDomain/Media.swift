@@ -5,7 +5,7 @@ import Foundation
 /// Stable, validated image URLs for a media title. All values are absolute https URLs or nil;
 /// malformed wire URLs are rejected by the mapping layer, never by presentation.
 /// A provider-scoped filter facet (genre/country) with the identifier the provider uses.
-public struct MediaFacet: Equatable, Hashable, Sendable {
+public struct MediaFacet: Equatable, Hashable, Sendable, Codable {
   public let id: Int
   public let title: String
 
@@ -15,7 +15,7 @@ public struct MediaFacet: Equatable, Hashable, Sendable {
   }
 }
 
-public struct MediaArtwork: Equatable, Hashable, Sendable {
+public struct MediaArtwork: Equatable, Hashable, Sendable, Codable {
   public let small: URL?
   public let medium: URL?
   public let large: URL?
@@ -33,7 +33,7 @@ public struct MediaArtwork: Equatable, Hashable, Sendable {
 }
 
 // MARK: - Metadata
-public struct MediaMetadata: Equatable, Hashable, Sendable {
+public struct MediaMetadata: Equatable, Hashable, Sendable, Codable {
   public let year: Int?
   public let plot: String?
   public let cast: String?
@@ -57,6 +57,8 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
   public let imdbRating: Double?
   public let kinopoiskRating: Double?
   public let kinopubRating: Double?
+  /// MyAnimeList score (anime titles; the live Anime365 API reports it as a string).
+  public let malRating: Double?
   /// Best advertised vertical resolution (e.g. 2160, 1080); 0 when unknown.
   public let quality: Int
   public let hasAC3: Bool
@@ -83,6 +85,7 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
     imdbRating: Double? = nil,
     kinopoiskRating: Double? = nil,
     kinopubRating: Double? = nil,
+    malRating: Double? = nil,
     quality: Int = 0,
     hasAC3: Bool = false,
     voice: String? = nil,
@@ -106,6 +109,7 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
     self.imdbRating = imdbRating
     self.kinopoiskRating = kinopoiskRating
     self.kinopubRating = kinopubRating
+    self.malRating = malRating
     self.quality = quality
     self.hasAC3 = hasAC3
     self.voice = voice
@@ -114,7 +118,7 @@ public struct MediaMetadata: Equatable, Hashable, Sendable {
 }
 
 /// References into third-party catalogs. Values are opaque; they are never used as local identities.
-public struct ExternalMediaIDs: Equatable, Hashable, Sendable {
+public struct ExternalMediaIDs: Equatable, Hashable, Sendable, Codable {
   public let imdb: String?
   public let kinopoisk: Int?
   public let mal: Int?
@@ -131,7 +135,7 @@ public struct ExternalMediaIDs: Equatable, Hashable, Sendable {
 // MARK: - Details
 
 /// Provider-neutral full media details used by the detail screen.
-public struct MediaDetails: Equatable, Hashable, Sendable {
+public struct MediaDetails: Equatable, Hashable, Sendable, Codable {
   public let contentID: ContentID
   public let kind: MediaKind
 
@@ -140,6 +144,10 @@ public struct MediaDetails: Equatable, Hashable, Sendable {
   public let artwork: MediaArtwork
   public let metadata: MediaMetadata
   public let trailerURL: URL?
+  /// A provider "trailer" entry that plays through the regular episode pipeline (Anime365 exposes
+  /// preview entries with episodeType "preview" — their stream is the trailer). nil for providers
+  /// with a direct trailer URL.
+  public let trailerEpisodeID: EpisodeID?
   public let seasons: [MediaSeason]
   public let videos: [MediaVideo]
   public let isInWatchlist: Bool?
@@ -155,6 +163,7 @@ public struct MediaDetails: Equatable, Hashable, Sendable {
     artwork: MediaArtwork,
     metadata: MediaMetadata,
     trailerURL: URL? = nil,
+    trailerEpisodeID: EpisodeID? = nil,
     seasons: [MediaSeason] = [],
     videos: [MediaVideo] = [],
     isInWatchlist: Bool? = nil,
@@ -168,11 +177,29 @@ public struct MediaDetails: Equatable, Hashable, Sendable {
     self.artwork = artwork
     self.metadata = metadata
     self.trailerURL = trailerURL
+    self.trailerEpisodeID = trailerEpisodeID
     self.seasons = seasons
     self.videos = videos
     self.isInWatchlist = isInWatchlist
     self.isSubscribed = isSubscribed
     self.bookmarkFolderIDs = bookmarkFolderIDs
+  }
+
+  /// A copy with the trailer URL replaced (used for provider trailer fallbacks).
+  public func withTrailer(_ trailerURL: URL?) -> MediaDetails {
+    MediaDetails(
+      contentID: contentID,
+      kind: kind,
+      localizedTitle: localizedTitle,
+      originalTitle: originalTitle,
+      artwork: artwork,
+      metadata: metadata,
+      trailerURL: trailerURL,
+      seasons: seasons,
+      videos: videos,
+      isInWatchlist: isInWatchlist,
+      isSubscribed: isSubscribed,
+      bookmarkFolderIDs: bookmarkFolderIDs)
   }
 
   /// Empty shell for the pre-load state (skeleton hero), identified by the content id.
@@ -187,7 +214,7 @@ public struct MediaDetails: Equatable, Hashable, Sendable {
   }
 }
 
-public struct MediaSeason: Equatable, Hashable, Sendable {
+public struct MediaSeason: Equatable, Hashable, Sendable, Codable {
   public let id: Int
   public let number: Int
   public let title: String
@@ -201,7 +228,7 @@ public struct MediaSeason: Equatable, Hashable, Sendable {
   }
 }
 
-public struct MediaEpisode: Equatable, Hashable, Sendable {
+public struct MediaEpisode: Equatable, Hashable, Sendable, Codable {
   public let id: EpisodeID
   public let number: Int
   public let title: String
@@ -236,7 +263,7 @@ public struct MediaEpisode: Equatable, Hashable, Sendable {
   }
 }
 
-public struct MediaTranslation: Equatable, Hashable, Sendable {
+public struct MediaTranslation: Equatable, Hashable, Sendable, Codable {
   public let id: TranslationID
   public let title: String
   public let author: String?
@@ -262,7 +289,7 @@ public struct MediaTranslation: Equatable, Hashable, Sendable {
 }
 
 /// Movie "video" tracks (movies use videos instead of seasons).
-public struct MediaVideo: Equatable, Hashable, Sendable {
+public struct MediaVideo: Equatable, Hashable, Sendable, Codable {
   public let id: Int
   public let number: Int
   public let title: String
@@ -297,7 +324,7 @@ public struct MediaVideo: Equatable, Hashable, Sendable {
   }
 }
 
-public struct MediaWatchProgress: Equatable, Hashable, Sendable {
+public struct MediaWatchProgress: Equatable, Hashable, Sendable, Codable {
   public let position: TimeInterval
   public let duration: TimeInterval
 
@@ -321,9 +348,16 @@ public struct MediaWatchProgress: Equatable, Hashable, Sendable {
 public struct PlaybackSource: Equatable, Sendable {
   public let url: URL
   public let isRemote: Bool
+  /// External subtitle file (WebVTT) to attach to the player item; nil when the provider has none.
+  public let subtitleURL: URL?
+  /// Human-readable label for the stream's audio track (the provider's rendition metadata), used
+  /// to label the player's audio option when the media file itself carries no language tag.
+  public let audioLanguage: String?
 
-  public init(url: URL, isRemote: Bool) {
+  public init(url: URL, isRemote: Bool, subtitleURL: URL? = nil, audioLanguage: String? = nil) {
     self.url = url
     self.isRemote = isRemote
+    self.subtitleURL = subtitleURL
+    self.audioLanguage = audioLanguage
   }
 }

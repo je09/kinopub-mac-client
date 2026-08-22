@@ -49,7 +49,7 @@ final class MediaDetailHierarchyTests: XCTestCase {
   func testVotePillsAndPrimaryActionsRender() throws {
     let deps = AppDependencies.preview()
     let model = makeModel(deps: deps)
-    model.injectDetails(KinoPubMediaMapper.mapDetails(MediaItem.mock())!)
+    model.injectDetails(KinoPubMediaMapper.mapDetails(Self.mediaItemWithDownload())!)
     // The hero is exercised directly: HeroBackdrop (an AppKit-backed container) is not traversable
     // through the composition by ViewInspector, but the section itself is.
     let hero = MediaHeroSection(
@@ -73,6 +73,37 @@ final class MediaDetailHierarchyTests: XCTestCase {
     // AccessibilityContractTests; ViewInspector cannot extract macOS .plain-style modifiers).
     let menus = heroInspect.findAll(ViewType.Menu.self)
     XCTAssertGreaterThanOrEqual(menus.count, 2, "expected bookmark + download menus")
+  }
+
+  /// A kino.pub item with a video + file so the download action is available.
+  private static func mediaItemWithDownload() -> MediaItem {
+    let json = """
+    {
+      "id": 1, "type": "movie", "subtype": "movie", "title": "Guardians",
+      "year": 2023, "cast": "Крис Пратт, Зои Салдана, Дэйв Батиста", "director": "Джеймс Ганн",
+      "genres": [{"id": 1, "title": "Action"}], "countries": [],
+      "voice": null, "duration": {"average": 0, "total": 9000}, "langs": 0, "quality": 1080,
+      "plot": "Plot", "imdb": 0, "imdb_rating": 8.1, "imdb_votes": 0, "kinopoisk": null,
+      "kinopoisk_rating": 8.3, "kinopoisk_votes": 0, "rating": 0, "rating_votes": 0,
+      "rating_percentage": 0, "views": 1, "comments": 0,
+      "posters": {"small": "", "medium": "", "big": "", "wide": ""},
+      "trailer": null, "finished": true, "advert": false, "poor_quality": false,
+      "created_at": null, "updated_at": null, "in_watchlist": false, "subscribed": null,
+      "ac3": 0, "bookmarks": null, "seasons": null,
+      "videos": [
+        {"id": 7, "title": "", "thumbnail": "", "duration": 9000, "tracks": 1, "number": 1,
+         "ac3": 0, "audios": [], "watched": 0, "watching": {"status": 0, "time": 0},
+         "subtitles": [],
+         "files": [
+           {"codec": "h264", "w": 1920, "h": 1080, "quality": "1080p", "quality_id": 4,
+            "file": "/media/1/1080",
+            "url": {"http": "https://cdn.test/f.mp4", "hls": "", "hls4": "https://cdn.test/h.m3u8", "hls2": ""}}
+         ]}
+      ],
+      "skeleton": false
+    }
+    """.data(using: .utf8)!
+    return try! JSONDecoder().decode(MediaItem.self, from: json)
   }
 
   // MARK: - Fixtures

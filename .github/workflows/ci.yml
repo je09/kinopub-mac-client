@@ -42,6 +42,8 @@ jobs:
           - Packages/KinoPubKit
           - Packages/KinoPubLogging
           - Packages/KinoPubUI
+          - Packages/Anime365Backend
+          - Packages/Anime365Data
     steps:
       - uses: actions/checkout@v5
 

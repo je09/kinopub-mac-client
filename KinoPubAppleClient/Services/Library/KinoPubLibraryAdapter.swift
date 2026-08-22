@@ -48,11 +48,13 @@ nonisolated struct KinoPubLibraryAdapter:
     _ mutation: LibraryMutation,
     for contentID: ContentID
   ) async throws -> LibrarySynchronizationResult {
-    let numericID = try kinoPubContentID(contentID)
+    // Local-first: the local library is the source of truth; this adapter only mirrors kino.pub.
+    // Unsupported providers/folders commit locally without a server call instead of failing.
+    guard let numericID = kinoPubContentID(contentID) else { return .committed }
     switch mutation {
     case .bookmark(let folderID, let isOn):
       guard folderID.provider == .kinoPub, let numericFolderID = folderID.integerValue else {
-        throw AdapterError.unsupportedFolderID(folderID)
+        return .committed
       }
       try await actionsService.setBookmark(
         itemId: numericID,
@@ -69,7 +71,7 @@ nonisolated struct KinoPubLibraryAdapter:
       guard locator.id.provider == .kinoPub,
             let assetID = locator.providerAssetID.flatMap(Int.init),
             let season = locator.seasonNumber
-      else { throw AdapterError.unsupportedEpisode(locator) }
+      else { return .committed }
       try await actionsService.toggleWatching(id: numericID, video: assetID, season: season)
       return .committed
     case .vote(let isPositive):
@@ -82,7 +84,9 @@ nonisolated struct KinoPubLibraryAdapter:
   }
 
   func membership(for contentID: ContentID) async throws -> BookmarkFolderMembership {
-    let numericID = try kinoPubContentID(contentID)
+    guard let numericID = kinoPubContentID(contentID) else {
+      return BookmarkFolderMembership(folders: [], folderIDs: [])
+    }
     async let loadedFolders = actionsService.fetchBookmarks()
     async let loadedMemberships = actionsService.foldersContaining(itemId: numericID)
     let (folders, memberships) = try await (loadedFolders, loadedMemberships)
@@ -128,10 +132,8 @@ nonisolated struct KinoPubLibraryAdapter:
     try await actionsService.removeBookmarkFolder(id: numericID)
   }
 
-  private func kinoPubContentID(_ contentID: ContentID) throws -> Int {
-    guard contentID.provider == .kinoPub, let numericID = contentID.integerValue else {
-      throw AdapterError.unsupportedContentID(contentID)
-    }
-    return numericID
+  private func kinoPubContentID(_ contentID: ContentID) -> Int? {
+    guard contentID.provider == .kinoPub else { return nil }
+    return contentID.integerValue
   }
 }

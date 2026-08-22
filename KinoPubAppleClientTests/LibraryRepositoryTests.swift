@@ -329,17 +329,40 @@ final class LibraryRepositoryTests: XCTestCase {
     XCTAssertEqual(calls, [.bookmark(itemId: 42, folderId: 7)])
   }
 
-  func testKinoPubMembershipAdapterRejectsOtherProviders() async throws {
+  func testMembershipAdapterIsLocalFirstForOtherProviders() async throws {
     let service = ScriptedUserActionsService()
     let adapter = KinoPubLibraryAdapter(actionsService: service)
     let contentID = try XCTUnwrap(ContentID(provider: .anime365, integerValue: 42))
 
-    do {
-      _ = try await adapter.membership(for: contentID)
-      XCTFail("Expected unsupported provider error")
-    } catch is KinoPubLibraryAdapter.AdapterError {
-      // Expected: provider dispatch belongs to composition, not Search presentation.
+    // Local-first: unsupported providers yield an empty membership instead of failing the UI.
+    let membership = try await adapter.membership(for: contentID)
+    XCTAssertTrue(membership.folders.isEmpty)
+    XCTAssertTrue(membership.folderIDs.isEmpty)
+    let calls = await service.calls()
+    XCTAssertTrue(calls.isEmpty)
+  }
+
+  func testLocalOnlyFolderMembershipPersistsAndSurvivesRelaunch() async throws {
+    // Anime365 items bookmarked into the shared (kino.pub) folder session must commit locally
+    // (the sync no-ops) and survive a relaunch via the persisted file.
+    let service = ScriptedUserActionsService()
+    let fileURL = directory.appendingPathComponent("local-first-bookmark.json")
+    let first = makeState(actionsService: service, fileURL: fileURL)
+    let anime365ID = try XCTUnwrap(ContentID(provider: .anime365, integerValue: 1226))
+    let folderID = try XCTUnwrap(BookmarkFolderID(provider: .kinoPub, integerValue: 2816983))
+
+    try await first.viewState.setBookmark(itemId: anime365ID, folderId: folderID, isOn: true)
+    XCTAssertTrue(first.viewState.isBookmarked(itemId: anime365ID, folderId: folderID))
+    try await first.viewState.reloadBookmarkFolders()
+    XCTAssertTrue(first.viewState.isBookmarked(itemId: anime365ID, folderId: folderID), "survives the reload")
+
+    // Relaunch: a fresh repository reads the same file; the snapshot mirror arrives async.
+    let second = makeState(actionsService: ScriptedUserActionsService(), fileURL: fileURL)
+    await second.viewState.reloadBookmarkFolders()
+    await waitUntil("bookmark survives relaunch") {
+      second.viewState.isBookmarked(itemId: anime365ID, folderId: folderID)
     }
+    XCTAssertEqual(second.viewState.localItemIDs(in: folderID), [anime365ID])
   }
 
   // MARK: - Persistence: relaunch, corruption recovery, account partitioning
@@ -802,4 +825,68 @@ private actor ScriptedUserActionsService: UserActionsService {
   }
   func clearHistory(forItem id: Int) async throws {}
   func clearHistory(forMedia id: Int) async throws {}
+}
+
+// MARK: - Provider session isolation
+
+@MainActor
+final class ProviderSessionStoreTests: XCTestCase {
+  private final class FakeAuth: ProviderAuthentication, @unchecked Sendable {
+    let providerID: ProviderID
+    var authorized = false
+    init(providerID: ProviderID) { self.providerID = providerID }
+
+    func currentSession() async -> ProviderSessionState {
+      authorized
+        ? ProviderSessionState(providerID: providerID, status: .authorized, capabilities: [.catalog])
+        : .unauthorized(providerID)
+    }
+
+    func authorize() async throws -> ProviderSessionState {
+      authorized = true
+      return await currentSession()
+    }
+
+    func refresh() async throws -> ProviderSessionState { await currentSession() }
+
+    func logout() async {
+      authorized = false
+    }
+  }
+
+  func testTwoProvidersCanStayLoggedInSimultaneously() async throws {
+    let kino = FakeAuth(providerID: .kinoPub)
+    let anime = FakeAuth(providerID: .anime365)
+    let store = ProviderSessionStore(authenticators: [.kinoPub: kino, .anime365: anime])
+
+    try await store.connect(.kinoPub)
+    try await store.connect(.anime365)
+
+    XCTAssertEqual(store.session(for: .kinoPub).status, .authorized)
+    XCTAssertEqual(store.session(for: .anime365).status, .authorized)
+    XCTAssertEqual(Set(store.authorizedProviders), Set([.kinoPub, .anime365]))
+  }
+
+  func testDisconnectingOneProviderLeavesTheOther() async throws {
+    let kino = FakeAuth(providerID: .kinoPub)
+    let anime = FakeAuth(providerID: .anime365)
+    let store = ProviderSessionStore(authenticators: [.kinoPub: kino, .anime365: anime])
+    try await store.connect(.kinoPub)
+    try await store.connect(.anime365)
+
+    await store.disconnect(.anime365)
+
+    XCTAssertEqual(store.session(for: .anime365).status, .unauthorized)
+    XCTAssertEqual(store.session(for: .kinoPub).status, .authorized)
+  }
+
+  func testLoadReflectsStoredSessions() async {
+    let kino = FakeAuth(providerID: .kinoPub)
+    kino.authorized = true
+    let store = ProviderSessionStore(authenticators: [.kinoPub: kino])
+
+    await store.load()
+
+    XCTAssertEqual(store.session(for: .kinoPub).status, .authorized)
+  }
 }

@@ -83,8 +83,18 @@ actor AccessTokenCredentialRefresher: CredentialRefreshing {
       accessTokenService.set(token: replacement)
     }
     inFlight = task
-    defer { inFlight = nil }
+    // Release the slot only when the refresh settles, never on this caller's unwind: a cancelled
+    // caller must not allow a duplicate refresh with the same (soon-to-rotate) refresh token.
+    Task { [weak self] in
+      _ = try? await task.value
+      await self?.releaseInFlight()
+    }
     try await task.value
+  }
+
+  /// The refresh task finished (success or failure): allow a new refresh to start.
+  private func releaseInFlight() {
+    inFlight = nil
   }
 }
 

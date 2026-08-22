@@ -81,12 +81,7 @@ struct BookmarksView: View {
             if let items = catalog.folderItems[folder.id] {
               ForEach(items) { item in
                 NavigationLink(value: Route.content(item.id)) {
-                  PosterCard(
-                    imageURL: item.posters.medium,
-                    title: item.localizedTitle,
-                    imdbRating: item.imdbRating,
-                    kinopoiskRating: item.kinopoiskRating
-                  )
+                  PosterCard(media: item)
                   .overlay(alignment: .topTrailing) { MediaCardStatusBadge(summary: item) }
                 }
                 .buttonStyle(.plain)

@@ -47,6 +47,45 @@ final class APIClientRateLimitTests: XCTestCase {
     XCTAssertEqual(clock.sleepIntervals, [1, 1.5])
   }
 
+  /// kino.pub signals rate limiting with 403 instead of 429; both are retried with backoff.
+  func test403IsRetriedAsRateLimit() async throws {
+    let session = ScriptedURLSession(steps: [
+      .response(status: 403, headers: ["Retry-After": "4"]),
+      .response(status: 200, headers: [:])
+    ])
+    let clock = AdvancingAPIClock()
+    let client = APIClient(
+      baseUrl: "https://api.example.com",
+      session: session,
+      clock: clock
+    )
+
+    let response: VerificationResponse = try await client.performRequest(
+      with: RequestData(path: "/token", method: .get),
+      decodingType: VerificationResponse.self
+    )
+
+    XCTAssertEqual(response.userCode, "ABCD-1234")
+    XCTAssertEqual(session.requestCount, 2)
+    XCTAssertEqual(clock.sleeps, [4])
+  }
+
+  func testErrorDescriptionsAreHumanReadable() {
+    // kino.pub signals rate limiting with 403, not 429.
+    XCTAssertEqual(
+      APIClientError.httpError(statusCode: 403, retryAfter: nil).errorDescription,
+      "Too many requests. Please try again shortly.")
+    XCTAssertEqual(
+      APIClientError.httpError(statusCode: 429, retryAfter: 3).errorDescription,
+      "Too many requests. Try again in 3 seconds.")
+    XCTAssertEqual(
+      APIClientError.httpError(statusCode: 503, retryAfter: nil).errorDescription,
+      "The KinoPub server is having problems. Try again later.")
+    XCTAssertEqual(
+      APIClientError.transport(URLError(.notConnectedToInternet)).errorDescription,
+      "No internet connection. Check your connection and try again.")
+  }
+
   func testCancellationDuringRateLimitCooldownStopsRetry() async {
     let session = ScriptedURLSession(steps: [
       .response(status: 429, headers: ["Retry-After": "30"]),

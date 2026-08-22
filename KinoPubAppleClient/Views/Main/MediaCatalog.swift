@@ -281,6 +281,7 @@ extension MediaKind {
     case .documovie: return "Documental"
     case .docuserial: return "Documental Series"
     case .tvshow: return "TV Show"
+    case .anime: return "Anime"
     case .unknown: return "Catalog"
     }
   }

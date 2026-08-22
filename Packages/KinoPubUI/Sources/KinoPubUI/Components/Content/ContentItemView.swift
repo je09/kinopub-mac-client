@@ -6,6 +6,8 @@ public protocol ContentItemPresentable: Identifiable {
   var contentSubtitle: String { get }
   var contentIMDbRating: Double? { get }
   var contentKinopoiskRating: Double? { get }
+  /// MyAnimeList score (anime providers); nil hides the badge.
+  var contentMalRating: Double? { get }
   var isContentPlaceholder: Bool { get }
 }
 
@@ -37,6 +39,7 @@ public struct ContentItemView<Item: ContentItemPresentable>: View {
     .background(Color.clear)
     .redacted(reason: item.isContentPlaceholder ? .placeholder : [])
     .opacity(item.isContentPlaceholder ? 0.45 : 1)
+    .shimmering(active: item.isContentPlaceholder)
   }
 
   private var image: some View {
@@ -61,7 +64,8 @@ public struct ContentItemView<Item: ContentItemPresentable>: View {
       Spacer()
       ContentItemRatingView(
         imdbScore: item.contentIMDbRating,
-        kinopoiskScore: item.contentKinopoiskRating)
+        kinopoiskScore: item.contentKinopoiskRating,
+        malScore: item.contentMalRating)
         .padding(.bottom, 8)
     }
   }

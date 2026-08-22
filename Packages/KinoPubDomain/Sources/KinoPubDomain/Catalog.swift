@@ -110,6 +110,32 @@ public protocol EpisodeRepository: Sendable {
   func episodes(for contentID: ContentID) async throws -> [MediaSeason]
 }
 
+/// The playback role of a provider rendition: carries subtitles, a dubbed audio track, or the
+/// original audio. Provider-neutral — adapters map their own type strings onto it.
+public enum ProviderTranslationKind: String, Equatable, Sendable {
+  case dubbing
+  case subtitles
+  case original
+}
+
+/// A provider translation selectable in the player (rendition/audio/subtitle track).
+public struct ProviderTranslationOption: Equatable, Sendable, Identifiable {
+  public let id: TranslationID
+  /// Provider-neutral role (subtitles / dubbing / original audio).
+  public let kind: ProviderTranslationKind
+  /// ISO language code of the track ("ru", "en", "ja", ...).
+  public let typeLang: String?
+  /// Human-readable label ("Русские субтитры", "English dub", ...) provided by the adapter.
+  public let displayTitle: String?
+
+  public init(id: TranslationID, kind: ProviderTranslationKind, typeLang: String?, displayTitle: String?) {
+    self.id = id
+    self.kind = kind
+    self.typeLang = typeLang
+    self.displayTitle = displayTitle
+  }
+}
+
 public protocol PlaybackRepository: Sendable {
   /// Resolve a concrete playback URL for an episode/translation combination.
   func playbackSource(
@@ -117,4 +143,30 @@ public protocol PlaybackRepository: Sendable {
     episode: EpisodeID?,
     translation: TranslationID?
   ) async throws -> PlaybackSource
+
+  /// Fetches an external subtitle asset (WebVTT) that requires the provider session; returns the
+  /// raw file bytes. Default: nil result (no subtitles).
+  func subtitleData(for url: URL) async throws -> Data?
+
+  /// The provider's selectable translations for an item. Default: none (single-source providers).
+  func availableTranslations(
+    for contentID: ContentID,
+    episode: EpisodeID?
+  ) async throws -> [ProviderTranslationOption]
+
+  /// Human-readable text for a refused stream. HTTP codes are provider-specific (kino.pub: 403
+  /// is a rate limit; Anime365: 403 is a missing subscription), so each provider words its own
+  /// failures. Default: the shared provider-neutral mapping.
+  func failureMessage(nsError: NSError?, statusCode: Int?) -> String
+}
+
+public extension PlaybackRepository {
+  func subtitleData(for url: URL) async throws -> Data? { nil }
+  func availableTranslations(
+    for contentID: ContentID,
+    episode: EpisodeID?
+  ) async throws -> [ProviderTranslationOption] { [] }
+  func failureMessage(nsError: NSError?, statusCode: Int?) -> String {
+    PlaybackFailureMessage.text(nsError: nsError, statusCode: statusCode)
+  }
 }

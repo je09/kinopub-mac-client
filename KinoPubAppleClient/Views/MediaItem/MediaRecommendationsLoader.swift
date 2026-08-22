@@ -16,7 +16,7 @@ import KinoPubDomain
 final class MediaRecommendationsLoader: ObservableObject {
 
   @Published private(set) var relatedItems: [MediaSummary] = []
-  /// "More from this director" / "More with this actor" shelves (via /v1/items?director=/cast=).
+  /// "More from this director" / "More with this actor" shelves.
   @Published private(set) var moreFromDirector: [MediaSummary] = []
   @Published private(set) var moreWithActor: [MediaSummary] = []
   // Per-shelf "finished loading" flags so the view can reserve space with a skeleton shelf while a
@@ -25,14 +25,16 @@ final class MediaRecommendationsLoader: ObservableObject {
   @Published private(set) var moreFromLoaded: Bool = false
   @Published private(set) var moreWithLoaded: Bool = false
 
-  private let searchRepository: any SearchRepository
+  private let repository: any RecommendationRepository
   private let errorHandler: ErrorHandler
   private var relatedTask: Task<Void, Never>?
   private var directorTask: Task<Void, Never>?
   private var actorTask: Task<Void, Never>?
 
-  init(searchRepository: any SearchRepository, errorHandler: ErrorHandler) {
-    self.searchRepository = searchRepository
+  /// The provider's own recommendation semantics (kino.pub genre/director/cast; Anime365 its
+  /// catalog, no person search) are injected at composition.
+  init(repository: any RecommendationRepository, errorHandler: ErrorHandler) {
+    self.repository = repository
     self.errorHandler = errorHandler
   }
 
@@ -47,19 +49,13 @@ final class MediaRecommendationsLoader: ObservableObject {
   func loadRelated(for item: MediaSummary) {
     relatedTask?.cancel()
     relatedLoaded = false
-    let searchRepository = searchRepository
+    let repository = repository
     let errorHandler = errorHandler
     relatedTask = Task { [weak self] in
       do {
-        let query = CatalogQuery(
-          kind: item.isSeries ? .serial : .movie,
-          genreID: item.genres.first?.id)
-        let response = try await searchRepository.filter(query, page: nil)
+        let items = try await repository.related(to: item)
         guard !Task.isCancelled else { return }
-        self?.relatedItems = response.items
-          .filter { $0.id != item.id }
-          .prefix(15)
-          .map { $0 }
+        self?.relatedItems = items
       } catch is CancellationError {
         return
       } catch {
@@ -73,17 +69,21 @@ final class MediaRecommendationsLoader: ObservableObject {
   /// "More from director" / "More with actor" shelves, mirroring the web detail page. Best-effort:
   /// a failure just leaves the shelf empty (no error banner).
   func loadPeopleShelves(for item: MediaSummary, director: String?, actor: String?) {
-    let kind: CatalogQuery.ContentKind = item.isSeries ? .serial : .movie
     directorTask?.cancel()
-    if let director {
+    actorTask?.cancel()
+    if director != nil {
       moreFromLoaded = false
-      let searchRepository = searchRepository
+      let repository = repository
+      let item = item
       directorTask = Task { [weak self] in
-        let query = CatalogQuery(kind: kind, sort: .ratingDescending, director: director)
-        let response = try? await searchRepository.filter(query, page: nil)
-        guard !Task.isCancelled else { return }
-        if let response {
-          self?.moreFromDirector = response.items.filter { $0.id != item.id }.prefix(15).map { $0 }
+        do {
+          let people = try await repository.moreLike(item: item, director: director, actor: nil)
+          guard !Task.isCancelled else { return }
+          self?.moreFromDirector = people.director
+        } catch is CancellationError {
+          return
+        } catch {
+          guard !Task.isCancelled else { return }
         }
         self?.moreFromLoaded = true
       }
@@ -91,16 +91,19 @@ final class MediaRecommendationsLoader: ObservableObject {
       moreFromLoaded = true
     }
 
-    actorTask?.cancel()
-    if let actor {
+    if actor != nil {
       moreWithLoaded = false
-      let searchRepository = searchRepository
+      let repository = repository
+      let item = item
       actorTask = Task { [weak self] in
-        let query = CatalogQuery(kind: kind, sort: .ratingDescending, cast: actor)
-        let response = try? await searchRepository.filter(query, page: nil)
-        guard !Task.isCancelled else { return }
-        if let response {
-          self?.moreWithActor = response.items.filter { $0.id != item.id }.prefix(15).map { $0 }
+        do {
+          let people = try await repository.moreLike(item: item, director: nil, actor: actor)
+          guard !Task.isCancelled else { return }
+          self?.moreWithActor = people.actor
+        } catch is CancellationError {
+          return
+        } catch {
+          guard !Task.isCancelled else { return }
         }
         self?.moreWithLoaded = true
       }

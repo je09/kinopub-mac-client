@@ -21,8 +21,20 @@ struct MediaTrailersSection: View {
           openPlayer(intent)
         } label: {
           EpisodeCard(
-            imageURL: model.heroDisplay.posterURL,
+            imageURL: model.trailerThumbnailURL,
             title: "Trailer",
+            width: 290)
+        }
+        .buttonStyle(.plain)
+      }
+    } else if let route = model.firstEpisodeRoute() {
+      // Providers without a trailer (Anime365) still get a "watch now" entry point: play the
+      // first episode from the trailer shelf position.
+      MediaShelf(title: "Watch".localized, showsChevron: false) {
+        NavigationLink(value: route) {
+          EpisodeCard(
+            imageURL: model.heroDisplay.posterURL,
+            title: "Episode 1",
             width: 290)
         }
         .buttonStyle(.plain)

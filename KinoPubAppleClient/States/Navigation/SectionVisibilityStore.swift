@@ -34,6 +34,7 @@ final class InMemorySectionVisibilityPersistence: SectionVisibilityPersisting {
   func removeObject(forKey key: String) { values[key] = nil }
 }
 
+@MainActor
 final class SectionVisibilityStore: ObservableObject {
   private let hiddenKey = "hiddenSectionIDs"
   private let discoverOrderKey = "sidebarDiscoverOrder"

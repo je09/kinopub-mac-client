@@ -7,21 +7,17 @@
 //  refreshing the source, versus a terminal failure to surface to the user.
 //
 //  The 403 status only exists on the AVFoundation error log, so the classification reads it at the
-//  player boundary — but the recovery *decision* lives in `PlayerManager`, above this layer.
+//  player boundary — the recovery *decision* lives in `PlayerManager`, and the wordings come from
+//  each provider's logic layer (`PlaybackSourceRepository.failureMessage`).
 //
 
 import AVFoundation
 import Foundation
+import KinoPubDomain
 
-/// Semantic verdict for a failed `AVPlayerItem`, produced at the AVFoundation boundary. Nothing
-/// above this layer sees HTTP status codes — only the meaning.
-nonisolated enum PlaybackFailureKind: Equatable {
-  /// The stream refused playback (expired/invalid signed URL) — refresh the source and retry.
-  case forbidden
-  /// Any other failure — surface the diagnostic message.
-  case terminal
-}
-
+/// Extracts failure signals off an `AVPlayerItem` at the AVFoundation boundary and hands them to
+/// the provider layer, which words them per its own HTTP-code contract. Nothing above this layer
+/// sees raw error objects — only meanings.
 nonisolated enum PlaybackFailureDiagnostics {
   static func kind(for item: AVPlayerItem) -> PlaybackFailureKind {
     let error = item.error as NSError?
@@ -32,19 +28,8 @@ nonisolated enum PlaybackFailureDiagnostics {
     return refused ? .forbidden : .terminal
   }
 
-  static func message(for item: AVPlayerItem) -> String {
-    var parts: [String] = []
-    if let error = item.error as NSError? {
-      parts.append("\(error.domain) \(error.code)")
-      parts.append(error.localizedDescription)
-      if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError {
-        parts.append("underlying \(underlying.domain) \(underlying.code)")
-      }
-    }
-    if let event = item.errorLog()?.events.last {
-      if let comment = event.errorComment, !comment.isEmpty { parts.append(comment) }
-      parts.append("status \(event.errorStatusCode)")
-    }
-    return parts.isEmpty ? "Unknown playback error" : parts.joined(separator: "\n")
+  /// The raw failure signal off the item, handed to the provider layer for wording.
+  static func signal(for item: AVPlayerItem) -> (nsError: NSError?, statusCode: Int?) {
+    (item.error as NSError?, item.errorLog()?.events.last?.errorStatusCode)
   }
 }

@@ -73,6 +73,31 @@ public struct PlaybackRecord: Equatable, Codable, Sendable {
 
 // MARK: - Player input
 
+/// One external subtitle file offered by a provider (kino.pub ships .srt files alongside the
+/// stream; Anime365 a .vtt). The player fetches and renders these itself — AVFoundation cannot
+/// sideload a text track into a remote HLS asset.
+public struct PlaybackSubtitleTrack: Equatable, Hashable, Sendable, Identifiable {
+  /// Stable within one media item: the language plus the file path, so a re-fetch (fresh signed
+  /// URLs, same files) keeps the user's selection pointing at the same track.
+  public let id: String
+  /// ISO-ish language code as the provider reports it ("rus", "eng"), possibly empty.
+  public let language: String
+  public let url: URL
+  /// Forced tracks only caption foreign-language lines, so they are labelled apart.
+  public let isForced: Bool
+  /// Provider-declared timing offset in seconds, applied to every cue.
+  public let shift: TimeInterval
+
+  public init(id: String, language: String, url: URL, isForced: Bool = false, shift: TimeInterval = 0) {
+    self.id = id
+    self.language = language
+    self.url = url
+    self.isForced = isForced
+    self.shift = shift
+  }
+}
+
+
 /// One playable rendition with its concrete stream URLs. Codable with the kino.pub transport
 /// shape (`w`/`h`/`quality`/`quality_id`/`file`/`url{http,hls,hls4,hls2}`) so persisted download
 /// records written by the old `FileInfo`-based model decode unchanged.

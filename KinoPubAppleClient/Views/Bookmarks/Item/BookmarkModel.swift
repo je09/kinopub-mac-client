@@ -38,6 +38,8 @@ class BookmarkModel: ObservableObject {
   private let bookmarkItemsRepository: any BookmarkFolderItemsRepository
   private let errorHandler: ErrorHandler
   private let libraryState: LibraryViewState
+  /// Last-known folder contents (cache-first: shown instantly, refreshed in the background).
+  private let pageCache: BookmarkPageCache?
   
   public var folder: LibraryFolder
   @Published public var items: [MediaSummary] = MediaSummary.skeletonMock()
@@ -50,13 +52,21 @@ class BookmarkModel: ObservableObject {
     folder: LibraryFolder,
     bookmarkItemsRepository: any BookmarkFolderItemsRepository,
     libraryState: LibraryViewState,
-    errorHandler: ErrorHandler
+    errorHandler: ErrorHandler,
+    pageCache: BookmarkPageCache? = nil
   ) {
     self.bookmarkItemsRepository = bookmarkItemsRepository
     self.libraryState = libraryState
     self.folder = folder
     self.title = folder.title
     self.errorHandler = errorHandler
+    self.pageCache = pageCache
+    // Cache-first at construction: the screen opens with the last-known contents instead of the
+    // skeleton, so navigating back from a media page never flickers. The network refresh in
+    // `fetchItems` overwrites the cache in the background.
+    if let cached = pageCache?.load(folder: folder), !cached.isEmpty {
+      items = cached
+    }
   }
   
   /// Items rendered by the view, sorted client-side according to `sort`.
@@ -77,8 +87,16 @@ class BookmarkModel: ObservableObject {
   }
   
   func fetchItems() async {
+    // Cache-first: show the last-known contents instantly (no skeleton flicker when navigating
+    // back); the network refresh below overwrites them.
+    if let cached = pageCache?.load(folder: folder), !cached.isEmpty {
+      items = cached
+    }
     do {
-      items = try await bookmarkItemsRepository.items(in: folder.id)
+      // Defensive dedup: provider lists (e.g. Anime365 favorites) may repeat an entry, and
+      // SwiftUI grids crash on duplicate ids.
+      items = Self.deduplicated(try await bookmarkItemsRepository.items(in: folder.id))
+      await pageCache?.save(folder: folder, items: items)
       await libraryState.reconcileBookmarkFolder(
         folderId: folder.id,
         itemIds: items.map(\.id))
@@ -92,6 +110,11 @@ class BookmarkModel: ObservableObject {
     items = MediaSummary.skeletonMock()
     Logger.app.debug("refetch bookmark items")
     await fetchItems()
+  }
+
+  private static func deduplicated(_ items: [MediaSummary]) -> [MediaSummary] {
+    var seen = Set<ContentID>()
+    return items.filter { seen.insert($0.id).inserted }
   }
   
   /// Remove a single item from this folder (toggle-item against the folder). Optimistically drops

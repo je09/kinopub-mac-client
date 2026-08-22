@@ -7,32 +7,8 @@ import KinoPubKit
 @MainActor
 final class PlayerWatchMarkTests: XCTestCase {
   func testWatchMarksAreSerializedAndCoalescedWithoutMovingBackward() async {
-    let database = DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: [])
     let service = ControlledUserActionsService()
-    let manager = PlayerManager(
-      playItem: PlaybackItem(
-        contentID: ContentID(provider: .kinoPub, integerValue: 42)!,
-        transportID: 100,
-        episodeID: nil,
-        episodeNumber: 3,
-        seasonNumber: 2,
-        title: "Test",
-        subtitle: nil,
-        files: [],
-        trailerURL: nil,
-        isThreeDimensional: false),
-      watchMode: .trailer,
-      downloadedFilesDatabase: database,
-      actionsService: service,
-      contentService: VideoContentServiceMock(),
-      localProgressStore: LocalWatchProgressStore(inMemoryWith: Date.init),
-      libraryState: makePreviewLibrary(database: database, actionsService: service),
-      preferences: InMemoryUserPreferences(),
-      fileMetadata: InMemoryFileMetadataReader(),
-      playbackActivity: NoopPlaybackActivityCoordinator(),
-      remoteCommands: NoopPlayerRemoteCommands(),
-      notificationCenter: NotificationCenter()
-    )
+    let manager = makeManager(service: service)
     
     manager.saveWatchMark(time: 10)
     await service.waitForCallCount(1)
@@ -52,6 +28,53 @@ final class PlayerWatchMarkTests: XCTestCase {
     XCTAssertEqual(calls.map(\.video), [3, 3])
     XCTAssertEqual(calls.map(\.season), [2, 2])
   }
+  /// A movie has no episode queue; the transport commands and Control Center metadata must still
+  /// be published, or the media keys hit nothing.
+  func testRemoteCommandsAndNowPlayingArePublishedWithoutAnEpisodeQueue() {
+    let commands = RecordingRemoteCommands()
+    let manager = makeManager(service: ControlledUserActionsService(), remoteCommands: commands)
+
+    XCTAssertTrue(commands.isConfigured)
+    manager.seek(to: 42)
+
+    XCTAssertEqual(commands.lastNowPlaying?.title, "Test")
+    XCTAssertEqual(commands.lastNowPlaying?.elapsed, 42)
+    XCTAssertEqual(commands.lastNowPlaying?.isPlaying, false)
+  }
+
+  private func makeManager(
+    service: ControlledUserActionsService,
+    remoteCommands: any PlayerRemoteCommandManaging = NoopPlayerRemoteCommands()
+  ) -> PlayerManager {
+    let database = DownloadedFilesDatabase<DownloadMeta>(inMemoryFiles: [])
+    return PlayerManager(
+      playItem: PlaybackItem(
+        contentID: ContentID(provider: .kinoPub, integerValue: 42)!,
+        transportID: 100,
+        episodeID: nil,
+        episodeNumber: 3,
+        seasonNumber: 2,
+        title: "Test",
+        subtitle: nil,
+        files: [],
+        trailerURL: nil,
+        isThreeDimensional: false),
+      watchMode: .trailer,
+      downloadedFilesDatabase: database,
+      actionsService: service,
+      watchProgressSync: WatchProgressSync(
+        actionsService: service, supportedProvider: ProviderID(rawValue: "kino.pub")!),
+      contentService: VideoContentServiceMock(),
+      localProgressStore: LocalWatchProgressStore(inMemoryWith: Date.init),
+      libraryState: makePreviewLibrary(database: database, actionsService: service),
+      preferences: InMemoryUserPreferences(),
+      fileMetadata: InMemoryFileMetadataReader(),
+      playbackActivity: NoopPlaybackActivityCoordinator(),
+      remoteCommands: remoteCommands,
+      notificationCenter: NotificationCenter()
+    )
+  }
+
   /// Builds an isolated `LibraryViewState` for the player test (in-memory repository, no
   /// production state).
   private func makePreviewLibrary(
@@ -121,4 +144,39 @@ actor ControlledUserActionsService: UserActionsService {
 
 private enum PlayerTestError: Error {
   case notImplemented
+}
+
+@MainActor
+final class RecordingRemoteCommands: PlayerRemoteCommandManaging {
+  struct NowPlaying: Equatable {
+    let title: String
+    let elapsed: TimeInterval
+    let isPlaying: Bool
+  }
+
+  private(set) var isConfigured = false
+  private(set) var lastNowPlaying: NowPlaying?
+
+  func configure(
+    onPlay: @escaping @MainActor () -> Void,
+    onPause: @escaping @MainActor () -> Void,
+    onPrevious: @escaping @MainActor () -> Void,
+    onNext: @escaping @MainActor () -> Void
+  ) {
+    isConfigured = true
+  }
+
+  func update(hasPrevious: Bool, hasNext: Bool) {}
+
+  func updateNowPlaying(
+    title: String,
+    subtitle: String?,
+    duration: TimeInterval,
+    elapsed: TimeInterval,
+    isPlaying: Bool
+  ) {
+    lastNowPlaying = NowPlaying(title: title, elapsed: elapsed, isPlaying: isPlaying)
+  }
+
+  func teardown() {}
 }

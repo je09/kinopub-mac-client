@@ -128,6 +128,7 @@ private extension MediaKind {
     case .documovie: return .documovie
     case .docuserial: return .docuserial
     case .tvshow: return .tvshow
+    case .anime: return .serial
     case .unknown: return nil
     }
   }

@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Genre
 
-public struct Genre: Equatable, Hashable, Identifiable, Sendable {
+public struct Genre: Equatable, Hashable, Identifiable, Sendable, Codable {
   public let id: Int
   public let title: String
 
@@ -31,7 +31,7 @@ public struct Country: Equatable, Hashable, Identifiable, Sendable {
 
 /// The content type of a media item, normalized from the transport's raw `type` string.
 /// Unknown types map to `.unknown` so a single unrecognized value never breaks a list.
-public enum MediaKind: Equatable, Hashable, Sendable {
+public enum MediaKind: Equatable, Hashable, Sendable, Codable {
   case movie
   case serial
   case threeD
@@ -39,6 +39,8 @@ public enum MediaKind: Equatable, Hashable, Sendable {
   case documovie
   case docuserial
   case tvshow
+  /// Anime series (Anime365's primary type).
+  case anime
   case unknown
 
   public init(rawType: String) {
@@ -50,13 +52,14 @@ public enum MediaKind: Equatable, Hashable, Sendable {
     case "documovie": self = .documovie
     case "docuserial": self = .docuserial
     case "tvshow": self = .tvshow
+    case "anime": self = .anime
     default: self = .unknown
     }
   }
 
   public var isSeries: Bool {
     switch self {
-    case .serial, .docuserial, .tvshow: return true
+    case .serial, .docuserial, .tvshow, .anime: return true
     default: return false
     }
   }
@@ -71,6 +74,7 @@ public enum MediaKind: Equatable, Hashable, Sendable {
     case .documovie: return "documovie"
     case .docuserial: return "docuserial"
     case .tvshow: return "tvshow"
+    case .anime: return "anime"
     case .unknown: return "movie"
     }
   }
@@ -85,6 +89,7 @@ public enum MediaKind: Equatable, Hashable, Sendable {
     case .documovie: return "documovie"
     case .docuserial: return "docuserial"
     case .tvshow: return "tvshow"
+    case .anime: return "anime"
     case .unknown: return "unknown"
     }
   }
@@ -100,6 +105,7 @@ public enum MediaKind: Equatable, Hashable, Sendable {
     case .documovie: return "Documental"
     case .docuserial: return "Documental Series"
     case .tvshow: return "TV Show"
+    case .anime: return "Anime"
     case .unknown: return ""
     }
   }
@@ -107,7 +113,7 @@ public enum MediaKind: Equatable, Hashable, Sendable {
 
 // MARK: - PosterSet
 
-public struct PosterSet: Equatable, Hashable, Sendable {
+public struct PosterSet: Equatable, Hashable, Sendable, Codable {
   public let small: String
   public let medium: String
   public let wide: String?
@@ -123,7 +129,40 @@ public struct PosterSet: Equatable, Hashable, Sendable {
 
 /// A validated summary of a media title for list/catalog surfaces. Carries the fields the search
 /// presentation needs (title, kind, posters, credits) without the full transport payload.
-public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable {
+/// A franchise grouping key: the title with trailing season markers stripped
+/// ("... 3 сезон", "Mushoku Tensei III", "Season 2", "Part 2") so seasons collapse into one result.
+public enum FranchiseKey {
+  public static func make(from title: String) -> String {
+    var base = TitleIdentity.normalize(title: title)
+    // "... 3 сезон" / "... сезон 3"
+    base = base.replacingOccurrences(
+      of: #"(?:сезон\s*(\d+)|(\d+)\s*сезон(?:а|ов)?)"#,
+      with: "",
+      options: .regularExpression)
+    // "mushoku tensei iii" (roman numeral) — also mid-title before a ": subtitle"
+    base = base.replacingOccurrences(
+      of: #"\s(?:iv|ix|v?i{1,3}|x)(?=[:\s]|$)"#,
+      with: "",
+      options: .regularExpression)
+    base = base.replacingOccurrences(
+      of: #"\s(?:season|part)\s*(\d+)(?=[:\s]|$)"#,
+      with: "",
+      options: .regularExpression)
+    // "... Часть 2" (Cyrillic) and a bare trailing season digit ("... мире 2. Часть 2") — the
+    // RU titles of parts carry the season marker without the word "сезон".
+    base = base.replacingOccurrences(
+      of: #"(?:\.\s*)?часть\s*(\d+)"#,
+      with: "",
+      options: .regularExpression)
+    base = base.replacingOccurrences(
+      of: #"\s\d+\.?\s*$"#,
+      with: "",
+      options: .regularExpression)
+    return base.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+}
+
+public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable, Codable {
   public let id: ContentID
   public let title: String
   public let year: Int
@@ -134,6 +173,8 @@ public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable {
   public let posters: PosterSet
   public let kinopoiskRating: Double?
   public let imdbRating: Double?
+  /// MyAnimeList score (0–10); anime providers carry it (the API reports it as a string).
+  public let malRating: Double?
   public let isSkeleton: Bool
 
   public init?(
@@ -147,6 +188,7 @@ public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable {
     posters: PosterSet,
     kinopoiskRating: Double? = nil,
     imdbRating: Double? = nil,
+    malRating: Double? = nil,
     isSkeleton: Bool = false
   ) {
     let normalizedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -161,6 +203,7 @@ public struct MediaSummary: Equatable, Hashable, Identifiable, Sendable {
     self.posters = posters
     self.kinopoiskRating = kinopoiskRating
     self.imdbRating = imdbRating
+    self.malRating = malRating
     self.isSkeleton = isSkeleton
   }
 
@@ -283,4 +326,21 @@ public protocol SearchRepository: Sendable {
   func search(query: String, field: SearchField, page: Int?) async throws -> Page<MediaSummary>
   func filter(_ query: CatalogQuery, page: Int?) async throws -> Page<MediaSummary>
   func genres() async throws -> [Genre]
+}
+
+// MARK: - Recommendations
+
+/// Provider-neutral recommendation contract. Each provider decides its own related/people semantics
+/// (kino.pub uses genre + director/cast filters; Anime365 uses its own catalog and has no person
+/// search). Presentation never builds provider-specific filter queries for these shelves.
+public protocol RecommendationRepository: Sendable {
+  /// Titles similar to the given one (the provider decides how to match).
+  func related(to item: MediaSummary) async throws -> [MediaSummary]
+  /// More by the same director / with the same actor (may be empty when the provider has no
+  /// person search).
+  func moreLike(
+    item: MediaSummary,
+    director: String?,
+    actor: String?
+  ) async throws -> (director: [MediaSummary], actor: [MediaSummary])
 }

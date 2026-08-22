@@ -536,6 +536,40 @@
         }
       }
     },
+    "Account" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Аккаунт"
+          }
+        }
+      }
+    },
+    "Accounts" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accounts"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Аккаунты"
+          }
+        }
+      }
+    },
     "Activation failed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1414,6 +1448,23 @@
         }
       }
     },
+    "AirPlay" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AirPlay"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AirPlay"
+          }
+        }
+      }
+    },
     "All" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1936,6 +1987,40 @@
         }
       }
     },
+    "Anime365 API" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anime365 API"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anime365 API"
+          }
+        }
+      }
+    },
+    "Anime365 has no bookmarks API; when enabled, bookmarked titles are also added on a provider that supports them." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anime365 has no bookmarks API; when enabled, bookmarked titles are also added on a provider that supports them."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У Anime365 нет API закладок; если включено, отмеченные тайтлы также добавляются на провайдере, который их поддерживает."
+          }
+        }
+      }
+    },
     "Anonymous" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2151,6 +2236,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Butun davr"
+          }
+        }
+      }
+    },
+    "App ID" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App ID"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ID приложения"
           }
         }
       }
@@ -2470,6 +2572,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Ishonchingiz komilmi?"
+          }
+        }
+      }
+    },
+    "Audio" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Аудио"
           }
         }
       }
@@ -3670,6 +3789,57 @@
         }
       }
     },
+    "Browse by Collection" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browse by Collection"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По подборкам"
+          }
+        }
+      }
+    },
+    "Browse by Genre" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browse by Genre"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По жанрам"
+          }
+        }
+      }
+    },
+    "Browse Movies and TV Shows" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browse Movies and TV Shows"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фильмы и сериалы"
+          }
+        }
+      }
+    },
     "Browser sessions" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4293,7 +4463,20 @@
       }
     },
     "Cancel Download" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel Download"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить загрузку"
+          }
+        }
+      }
     },
     "Caps streaming quality. Auto lets the player adapt to your connection." : {
       "extractionState" : "stale",
@@ -5811,6 +5994,91 @@
         }
       }
     },
+    "Connect" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключить"
+          }
+        }
+      }
+    },
+    "Connect Anime365" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Anime365"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключить Anime365"
+          }
+        }
+      }
+    },
+    "Connected" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключено"
+          }
+        }
+      }
+    },
+    "Connection failed" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection failed"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось подключиться"
+          }
+        }
+      }
+    },
+    "Content" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Content"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Контент"
+          }
+        }
+      }
+    },
     "Continue" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6018,40 +6286,6 @@
     },
     "Copy" : {
 
-    },
-    "Credits" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Credits"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Авторы"
-          }
-        }
-      }
-    },
-    "Current maintainer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Current maintainer"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Текущий мейнтейнер"
-          }
-        }
-      }
     },
     "Couldn't load comments" : {
       "extractionState" : "stale",
@@ -6554,6 +6788,40 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Yaratish"
+          }
+        }
+      }
+    },
+    "Credits" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credits"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Авторы"
+          }
+        }
+      }
+    },
+    "Current maintainer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current maintainer"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Текущий мейнтейнер"
           }
         }
       }
@@ -7199,7 +7467,20 @@
       }
     },
     "Delete Download" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Download"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить загрузку"
+          }
+        }
+      }
     },
     "Delete folder" : {
       "extractionState" : "stale",
@@ -7537,6 +7818,23 @@
         }
       }
     },
+    "Developer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Developer"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разработчик"
+          }
+        }
+      }
+    },
     "Device" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7768,23 +8066,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Qurilma sozlamalari"
-          }
-        }
-      }
-    },
-    "Developer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Developer"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Разработчик"
           }
         }
       }
@@ -8088,6 +8369,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Rejissyorlar"
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отключить"
           }
         }
       }
@@ -9638,6 +9936,9 @@
         }
       }
     },
+    "Email" : {
+
+    },
     "English" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10663,6 +10964,40 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Jild nomi"
+          }
+        }
+      }
+    },
+    "Folder renamed" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder renamed"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка переименована"
+          }
+        }
+      }
+    },
+    "Forced" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forced"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Форсированные"
           }
         }
       }
@@ -12927,6 +13262,23 @@
         }
       }
     },
+    "Invalid content" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid content"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Недействительный контент"
+          }
+        }
+      }
+    },
     "Italian" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -14393,6 +14745,40 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Bosh sahifa"
+          }
+        }
+      }
+    },
+    "Maintainer" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintainer"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сопровождающий"
+          }
+        }
+      }
+    },
+    "Major contributor" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Major contributor"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Основной участник"
           }
         }
       }
@@ -18171,6 +18557,23 @@
         }
       }
     },
+    "Next Episode" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Episode"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующая серия"
+          }
+        }
+      }
+    },
     "Next featured item" : {
 
     },
@@ -19353,6 +19756,23 @@
         }
       }
     },
+    "Off" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выкл."
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "az" : {
@@ -20041,6 +20461,9 @@
         }
       }
     },
+    "Password" : {
+
+    },
     "Pause" : {
 
     },
@@ -20147,6 +20570,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Davr"
+          }
+        }
+      }
+    },
+    "Picture in Picture" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture in Picture"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Картинка в картинке"
           }
         }
       }
@@ -20272,6 +20712,23 @@
     "Play preview" : {
       "extractionState" : "manual"
     },
+    "Playback" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playback"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Воспроизведение"
+          }
+        }
+      }
+    },
     "Playback failed" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -20369,6 +20826,40 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Ijro etib boʻlmadi"
+          }
+        }
+      }
+    },
+    "Player" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Player"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Плеер"
+          }
+        }
+      }
+    },
+    "Playing in Picture in Picture" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playing in Picture in Picture"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Воспроизведение в «картинке в картинке»"
           }
         }
       }
@@ -20827,6 +21318,21 @@
           }
         }
       }
+    },    "Press Play to try again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press Play to try again"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите Play, чтобы повторить попытку"
+          }
+        }
+      }
     },
     "Premiere" : {
       "extractionState" : "stale",
@@ -20946,8 +21452,42 @@
         }
       }
     },
+    "Previous Episode" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous Episode"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущая серия"
+          }
+        }
+      }
+    },
     "Previous featured item" : {
 
+    },
+    "Priority" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priority"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приоритет"
+          }
+        }
+      }
     },
     "Profile" : {
       "extractionState" : "stale",
@@ -21046,6 +21586,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Profil"
+          }
+        }
+      }
+    },
+    "Provider not available" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Provider not available"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Провайдер недоступен"
           }
         }
       }
@@ -21366,6 +21923,40 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Yaqinda"
+          }
+        }
+      }
+    },
+    "Reconnect" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnect"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переподключить"
+          }
+        }
+      }
+    },
+    "Refresh" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновить"
           }
         }
       }
@@ -22196,7 +22787,20 @@
       }
     },
     "Remove from Watching" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from Watching"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрать из смотрю"
+          }
+        }
+      }
     },
     "Remove leftover download files" : {
       "extractionState" : "stale",
@@ -23057,6 +23661,23 @@
     "Resume download" : {
       "extractionState" : "manual"
     },
+    "Return" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назад"
+          }
+        }
+      }
+    },
     "Reviews" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -23461,6 +24082,23 @@
         }
       }
     },
+    "Save to a provider that supports bookmarks" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save to a provider that supports bookmarks"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранять на провайдере, который поддерживает закладки"
+          }
+        }
+      }
+    },
     "Saved" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -23760,6 +24398,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Qidiruv"
+          }
+        }
+      }
+    },
+    "Searching…" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Searching…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск…"
           }
         }
       }
@@ -24588,11 +25243,41 @@
         }
       }
     },
+    "Session expired" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session expired"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сессия истекла"
+          }
+        }
+      }
+    },
     "Show IMDb ratings on episodes" : {
 
     },
     "Show in Finder" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Finder"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать в Finder"
+          }
+        }
+      }
     },
     "Show less" : {
       "extractionState" : "stale",
@@ -24931,6 +25616,23 @@
         }
       }
     },
+    "Sign in on smotret-anime.com to link your account." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in on smotret-anime.com to link your account."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войдите на сайте smotret-anime.com, чтобы привязать аккаунт."
+          }
+        }
+      }
+    },
     "Solid" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24961,6 +25663,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось загрузить часть результатов"
+          }
+        }
+      }
+    },
+    "Something went wrong" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something went wrong"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что-то пошло не так"
           }
         }
       }
@@ -25061,6 +25780,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Saralash"
+          }
+        }
+      }
+    },
+    "Sources" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sources"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Источники"
           }
         }
       }
@@ -25499,6 +26235,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Стандартный"
+          }
+        }
+      }
+    },
+    "Starring" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starring"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В ролях"
           }
         }
       }
@@ -26008,6 +26761,23 @@
         }
       }
     },
+    "Subscription required" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription required"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Требуется подписка"
+          }
+        }
+      }
+    },
     "Subtitles" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -26226,6 +26996,23 @@
         }
       }
     },
+    "The registered API-client id from smotret-anime.app/api/clients. Needed to connect an Anime365 account." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The registered API-client id from smotret-anime.app/api/clients. Needed to connect an Anime365 account."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зарегистрированный ID API-клиента с smotret-anime.app/api/clients. Нужен для подключения аккаунта Anime365."
+          }
+        }
+      }
+    },
     "This collection is empty" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -26323,6 +27110,40 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Bu toʻplam boʻsh"
+          }
+        }
+      }
+    },
+    "This content comes from a provider that isn't configured yet (\"%@\")." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This content comes from a provider that isn't configured yet (\"%@\")."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот контент от провайдера, который ещё не настроен (\"%@\")."
+          }
+        }
+      }
+    },
+    "This content comes from a provider that isn't configured yet (\\\"%@\\\")." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This content comes from a provider that isn't configured yet (\"%@\")."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот контент от провайдера, который ещё не настроен (\"%@\")."
           }
         }
       }
@@ -26849,6 +27670,40 @@
         }
       }
     },
+    "Title is temporarily unavailable" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title is temporarily unavailable"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тайтл временно недоступен"
+          }
+        }
+      }
+    },
+    "Title not found" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title not found"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тайтл не найден"
+          }
+        }
+      }
+    },
     "Titles" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -26946,6 +27801,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Nomlari"
+          }
+        }
+      }
+    },
+    "Titles from higher-priority providers show first in search and shelves." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titles from higher-priority providers show first in search and shelves."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тайтлы провайдеров с более высоким приоритетом показываются первыми в поиске и на полках."
           }
         }
       }
@@ -27254,7 +28126,20 @@
       }
     },
     "Toggle Watching" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle Watching"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить/убрать из смотрю"
+          }
+        }
+      }
     },
     "Top Results" : {
       "extractionState" : "stale",
@@ -30472,6 +31357,23 @@
         }
       }
     },
+    "You're offline" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы не в сети"
+          }
+        }
+      }
+    },
     "You're offline — your downloads are available" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -30949,6 +31851,361 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Yigʻish"
+          }
+        }
+      }
+    },
+    "Enable experimental features" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enable experimental features"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включить экспериментальные функции"
+          }
+        }
+      }
+    },
+    "Experimental" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экспериментальное"
+          }
+        }
+      }
+    },
+    "Experimental: Anime365 connection is a preview feature and may change or break." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental: Anime365 connection is a preview feature and may change or break."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экспериментально: подключение Anime365 — предварительная функция, которая может измениться или сломаться."
+          }
+        }
+      }
+    },
+    "Show experimental features. Note that they may be unfinished or buggy." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show experimental features. Note that they may be unfinished or buggy."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать экспериментальные функции. Обратите внимание: они могут быть недоделанными и содержать ошибки."
+          }
+        }
+      }
+    }
+,
+    "A network error occurred (%@)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A network error occurred (%@)."
+          }
+        }
+      }
+    },
+    "A network error occurred: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A network error occurred: %@"
+          }
+        }
+      }
+    },
+    "Couldn't reach the KinoPub server. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't reach the KinoPub server. Try again."
+          }
+        }
+      }
+    },
+    "Couldn't reach the video server. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't reach the video server. Try again."
+          }
+        }
+      }
+    },
+    "KinoPub has received too many requests. Wait a minute, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KinoPub has received too many requests. Wait a minute, then try again."
+          }
+        }
+      }
+    },
+    "No internet connection. Check your connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No internet connection. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "Sign in with an active subscription is required to watch this title." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with an active subscription is required to watch this title."
+          }
+        }
+      }
+    },
+    "The KinoPub server is having problems. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The KinoPub server is having problems. Try again later."
+          }
+        }
+      }
+    },
+    "The KinoPub server returned HTTP %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The KinoPub server returned HTTP %@."
+          }
+        }
+      }
+    },
+    "The KinoPub server returned an unexpected response." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The KinoPub server returned an unexpected response."
+          }
+        }
+      }
+    },
+    "The KinoPub session expired. Sign in again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The KinoPub session expired. Sign in again."
+          }
+        }
+      }
+    },
+    "The connection was lost while loading the video. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connection was lost while loading the video. Try again."
+          }
+        }
+      }
+    },
+    "The connection was lost. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connection was lost. Try again."
+          }
+        }
+      }
+    },
+    "The request timed out. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The request timed out. Try again."
+          }
+        }
+      }
+    },
+    "The requested content was not found on KinoPub." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The requested content was not found on KinoPub."
+          }
+        }
+      }
+    },
+    "The video couldn't be played (%@). Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video couldn't be played (%@). Try again."
+          }
+        }
+      }
+    },
+    "The video is no longer available on the server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video is no longer available on the server."
+          }
+        }
+      }
+    },
+    "The video is taking too long to load. Check your connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video is taking too long to load. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "The video server is having problems. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video server is having problems. Try again later."
+          }
+        }
+      }
+    },
+    "The video server refused the stream. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video server refused the stream. Try again."
+          }
+        }
+      }
+    },
+    "The video was removed from the server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video was removed from the server."
+          }
+        }
+      }
+    },
+    "This translation is no longer available on Anime365." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This translation is no longer available on Anime365."
+          }
+        }
+      }
+    },
+    "Too many requests. Please try again shortly." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many requests. Please try again shortly."
+          }
+        }
+      }
+    },
+    "Too many requests. Try again in %@ seconds." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many requests. Try again in %@ seconds."
+          }
+        }
+      }
+    },
+    "Too many requests. Wait a moment and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many requests. Wait a moment and try again."
+          }
+        }
+      }
+    },
+    "unknown error" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unknown error"
           }
         }
       }

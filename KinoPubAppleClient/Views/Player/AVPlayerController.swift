@@ -56,6 +56,8 @@ final class AVPlayerController {
     videoComposition: AVVideoComposition? = nil
   ) -> AVPlayerItem {
     removeItemObservers()
+    // External subtitles (Anime365 VTT) are rendered by the player's own cue overlay; no
+    // AVComposition is needed, which keeps remote playback free of synchronous track loading.
     let item = AVPlayerItem(url: url)
     item.preferredMaximumResolution = maximumResolution ?? .zero
     item.videoComposition = videoComposition
@@ -132,4 +134,5 @@ final class AVPlayerController {
       self.playbackEndObserver = nil
     }
   }
+
 }

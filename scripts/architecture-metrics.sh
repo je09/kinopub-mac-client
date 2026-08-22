@@ -38,7 +38,10 @@ production_force_operations="$(count_force_operations KinoPubAppleClient Package
 comments_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Comments -g '*.swift')"
 search_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Search -g '*.swift')"
 collections_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Collections -g '*.swift')"
-view_provider_branch_violations="$(count_matches '\.(kinoPub|anime365)' KinoPubAppleClient/Views -g '*.swift')"
+# Bare provider identifiers in any view file. The Sources settings pane is the single sanctioned
+# exception: its job is describing the provider sources a user can connect (App ID, session status,
+# credentials prompt), so it must be able to name them. Everything else must stay provider-agnostic.
+view_provider_branch_violations="$(count_matches '(kinoPub|anime365)' KinoPubAppleClient/Views -g '*.swift' -g '!**/Settings/ProviderSettingsView.swift')"
 concrete_service_transport_dependencies="$(count_matches '(apiClient: APIClient|APIClient[),])' KinoPubAppleClient/Services -g '*ServiceImpl.swift')"
 library_mutation_bypasses="$(count_matches '(actionsService|userActionsService)\.(toggleBookmark|toggleWatchlist|toggleWatching|createBookmarkFolder|removeBookmarkFolder|vote)\(' KinoPubAppleClient/Views KinoPubAppleClient/States -g '*.swift')"
 library_repository_transport_violations="$(count_matches '(KinoPubBackend|UserActionsService|actionsService)' KinoPubAppleClient/Services/Library/LibraryRepository.swift)"
@@ -48,7 +51,7 @@ view_platform_dependency_violations="$(count_matches '(UserDefaults\.standard|Fi
 defaulted_live_dependency_violations="$(count_matches '((Service|Repository|Store|Clock|Preferences|Metadata|Command|Notification|Platform|Session|UserDefaults|FileManager)[^=]*= \.(live|continuous|shared|default)|startMonitoring[^=]*= true|URLSessionImpl\(session: \.shared\))' KinoPubAppleClient Packages/*/Sources -g '*.swift')"
 implicit_preview_environment_violations="$(count_matches 'appPreviewEnvironment\(\)' KinoPubAppleClient -g '*.swift')"
 live_image_environment_defaults="$(count_matches 'defaultValue.*ImageCache\.shared' Packages/KinoPubUI/Sources -g '*.swift')"
-live_video_environment_defaults="$(count_matches 'defaultValue = true' Packages/KinoPubUI/Sources/KinoPubUI/Components/AppleTV/HeroBackdrop.swift)"
+live_video_environment_defaults="$(count_matches 'defaultValue = true' Packages/KinoPubUI/Sources/KinoPubUI/Components/Hero/HeroBackdrop.swift)"
 dependency_lifecycle_docs="$(if [[ -s docs/dependency-lifecycle.md ]]; then echo 1; else echo 0; fi)"
 phase5_view_storage="$(count_matches '@AppStorage|UserDefaults' KinoPubAppleClient/Views/MediaItem KinoPubAppleClient/Views/Search KinoPubAppleClient/Views/Auth -g '*.swift')"
 phase5_view_filesystem="$(count_matches 'FileManager|NSHomeDirectory|attributesOfItem|enumerator' KinoPubAppleClient/Views/MediaItem KinoPubAppleClient/Views/Search KinoPubAppleClient/Views/Auth -g '*.swift')"

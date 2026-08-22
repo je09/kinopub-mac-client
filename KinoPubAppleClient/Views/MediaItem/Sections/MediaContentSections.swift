@@ -31,7 +31,7 @@ struct MediaRelatedSection: View {
       ) {
         ForEach(recommendations.relatedItems) { item in
           NavigationLink(value: Route.content(item.id)) {
-            PosterCard(imageURL: item.posters.medium, title: item.localizedTitle)
+            PosterCard(media: item)
           }
           .buttonStyle(.plain)
         }
@@ -93,7 +93,7 @@ struct MediaPeopleShelvesSection: View {
       MediaShelf(title: title, headerValue: headerValue) {
         ForEach(items) { item in
           NavigationLink(value: Route.content(item.id)) {
-            PosterCard(imageURL: item.posters.medium, title: item.localizedTitle)
+            PosterCard(media: item)
               .overlay(alignment: .topTrailing) { MediaCardStatusBadge(summary: item) }
           }
           .buttonStyle(.plain)

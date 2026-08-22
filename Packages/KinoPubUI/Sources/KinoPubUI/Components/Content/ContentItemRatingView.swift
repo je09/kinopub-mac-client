@@ -12,6 +12,7 @@ public enum RatingBrand {
   public static let imdbGold = Color(red: 0.96, green: 0.77, blue: 0.09)   // #F5C518
   public static let kinopoiskOrange = Color(red: 1.0, green: 0.40, blue: 0.0) // #FF6600
   public static let kinopubTeal = Color(red: 0.11, green: 0.80, blue: 0.59) // kino.pub brand green
+  public static let malBlue = Color(red: 0.18, green: 0.32, blue: 0.63)    // #2E51A2
 }
 
 /// A small coloured "IMDb" / "КП" chip, reused by the tiles, the detail hero and the info block.
@@ -29,6 +30,8 @@ public struct RatingBadge: View {
   public static var imdb: RatingBadge { RatingBadge(text: "IMDb", background: RatingBrand.imdbGold, foreground: .black) }
   public static var kinopoisk: RatingBadge { RatingBadge(text: "КП", background: RatingBrand.kinopoiskOrange, foreground: .black) }
   public static var kinopub: RatingBadge { RatingBadge(text: "kino.pub", background: RatingBrand.kinopubTeal, foreground: .black) }
+  /// MyAnimeList brand blue (#2E51A2).
+  public static var mal: RatingBadge { RatingBadge(text: "MAL", background: RatingBrand.malBlue, foreground: .white) }
 
   public var body: some View {
     Text(text)
@@ -48,15 +51,19 @@ public struct RatingsDetailRow: View {
   private let imdbVotes: Int?
   private let kinopoiskScore: Double?
   private let kinopoiskVotes: Int?
+  private let malScore: Double?
 
   public init(kinopubScore: Double? = nil, kinopubVotes: Int? = nil,
-              imdbScore: Double?, imdbVotes: Int?, kinopoiskScore: Double?, kinopoiskVotes: Int?) {
+              imdbScore: Double? = nil, imdbVotes: Int? = nil,
+              kinopoiskScore: Double? = nil, kinopoiskVotes: Int? = nil,
+              malScore: Double? = nil) {
     self.kinopubScore = kinopubScore
     self.kinopubVotes = kinopubVotes
     self.imdbScore = imdbScore
     self.imdbVotes = imdbVotes
     self.kinopoiskScore = kinopoiskScore
     self.kinopoiskVotes = kinopoiskVotes
+    self.malScore = malScore
   }
 
   public var body: some View {
@@ -70,6 +77,9 @@ public struct RatingsDetailRow: View {
       }
       if let kinopubScore, kinopubScore > 0 {
         item(RatingBadge.kinopub, score: kinopubScore, votes: kinopubVotes)
+      }
+      if let malScore, malScore > 0 {
+        item(RatingBadge.mal, score: malScore, votes: nil)
       }
     }
   }
@@ -98,21 +108,27 @@ public struct ContentItemRatingView: View {
   /// kino.pub's own rating (0–10). Defaults to nil so poster tiles stay unchanged; the detail hero
   /// passes it so the app surfaces its own score alongside IMDb / Kinopoisk.
   var kinopubScore: Double?
+  /// MyAnimeList rating (0–10); nil hides the badge.
+  var malScore: Double?
 
   /// When false, the rounded background "pill" is dropped (e.g. on the detail hero where the
   /// badges sit directly on the artwork).
   var showsBackground: Bool = true
 
-  public init(imdbScore: Double?, kinopoiskScore: Double?, kinopubScore: Double? = nil, showsBackground: Bool = true) {
+  public init(imdbScore: Double?, kinopoiskScore: Double?, kinopubScore: Double? = nil, malScore: Double? = nil, showsBackground: Bool = true) {
     self.imdbScore = imdbScore
     self.kinopoiskScore = kinopoiskScore
     self.kinopubScore = kinopubScore
+    self.malScore = malScore
     self.showsBackground = showsBackground
   }
 
   // Brand colours.
   private static let imdbGold = RatingBrand.imdbGold
   private static let kinopoiskOrange = RatingBrand.kinopoiskOrange
+
+  /// MyAnimeList brand blue (#2E51A2).
+  private static let malBlue = RatingBrand.malBlue
 
   @ViewBuilder
   public var body: some View {
@@ -140,6 +156,17 @@ public struct ContentItemRatingView: View {
           badge("kino.pub", background: RatingBrand.kinopubTeal, foreground: .black)
           score(kinopubScore)
         }
+        // MyAnimeList badge (0.18 gold -> brand blue) sits after kino.pub, before the like control.
+        if hasMal {
+          if hasKinopoisk || hasImdb || hasKinopub {
+            RoundedRectangle(cornerRadius: 0.5)
+              .fill(Color.white.opacity(0.18))
+              .frame(width: 1, height: 13)
+              .padding(.horizontal, 3)
+          }
+          badge("MAL", background: RatingBrand.malBlue, foreground: .white)
+          score(malScore)
+        }
       }
       .padding(.horizontal, showsBackground ? 10 : 0)
       .padding(.vertical, showsBackground ? 4 : 0)
@@ -156,9 +183,10 @@ public struct ContentItemRatingView: View {
   private var hasImdb: Bool { (imdbScore ?? 0) > 0 }
   private var hasKinopoisk: Bool { (kinopoiskScore ?? 0) > 0 }
   private var hasKinopub: Bool { (kinopubScore ?? 0) > 0 }
+  private var hasMal: Bool { (malScore ?? 0) > 0 }
 
   var isEmpty: Bool {
-    !hasImdb && !hasKinopoisk && !hasKinopub
+    !hasImdb && !hasKinopoisk && !hasKinopub && !hasMal
   }
 
   private func badge(_ text: String, background: Color, foreground: Color) -> some View {

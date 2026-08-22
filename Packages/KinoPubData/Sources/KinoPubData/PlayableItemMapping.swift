@@ -44,6 +44,24 @@ public enum PlayableItemMapping {
       isThreeDimensional: false)
   }
 
+  /// Maps a transport subtitle entry. Embedded tracks are dropped — AVPlayer already exposes those
+  /// through the asset's own media selection; only sideloadable files reach the player's overlay.
+  /// Entries without a usable URL are dropped too (the field is empty for some older items).
+  public static func mapSubtitle(_ subtitle: Subtitle) -> PlaybackSubtitleTrack? {
+    guard !subtitle.embed,
+          let url = URL(string: subtitle.url),
+          url.scheme == "https" || url.scheme == "http"
+    else { return nil }
+    return PlaybackSubtitleTrack(
+      // The signed URL changes on every media-links fetch, so identity is the stable file path
+      // (with the language as a fallback for responses that omit it).
+      id: subtitle.file ?? "\(subtitle.lang)-\(url.lastPathComponent)",
+      language: subtitle.lang,
+      url: url,
+      isForced: subtitle.forced ?? false,
+      shift: TimeInterval(subtitle.shift))
+  }
+
   /// Maps a transport file rendition (used by the downloads playable path).
   public static func mapFile(_ file: FileInfo) -> PlaybackFile {
     PlaybackFile(
@@ -54,44 +72,5 @@ public enum PlayableItemMapping {
       filePath: file.file,
       httpURL: file.url.http,
       hls4URL: file.url.hls4.isEmpty ? nil : file.url.hls4)
-  }
-}
-
-/// Domain-based builders used by the detail model once it drops its transport facade.
-public extension PlayableItemMapping {
-  /// A movie (or whole-item playable) from the domain details.
-  static func map(details: MediaDetails) -> PlaybackItem? {
-    guard let transportID = details.videos.first?.id ?? details.contentID.integerValue else { return nil }
-    return PlaybackItem(
-      contentID: details.contentID,
-      transportID: transportID,
-      episodeID: nil,
-      episodeNumber: nil,
-      seasonNumber: nil,
-      title: details.localizedTitle,
-      subtitle: nil,
-      files: details.videos.first?.files ?? [],
-      trailerURL: details.trailerURL?.absoluteString,
-      isThreeDimensional: details.kind == .threeD)
-  }
-
-  /// A series episode from the domain details.
-  static func map(
-    episode: MediaEpisode,
-    seasonNumber: Int,
-    details: MediaDetails
-  ) -> PlaybackItem? {
-    guard let transportID = episode.id.integerValue else { return nil }
-    return PlaybackItem(
-      contentID: details.contentID,
-      transportID: transportID,
-      episodeID: episode.id,
-      episodeNumber: episode.number,
-      seasonNumber: seasonNumber,
-      title: details.localizedTitle,
-      subtitle: "S\(seasonNumber)E\(episode.number) · \(episode.title)",
-      files: episode.files,
-      trailerURL: details.trailerURL?.absoluteString,
-      isThreeDimensional: false)
   }
 }

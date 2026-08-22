@@ -17,5 +17,7 @@ extension MediaItem: @retroactive ContentItemPresentable {
   public var contentSubtitle: String { originalTitle }
   public var contentIMDbRating: Double? { imdbRating }
   public var contentKinopoiskRating: Double? { kinopoiskRating }
+
+  public var contentMalRating: Double? { nil }
   public var isContentPlaceholder: Bool { skeleton ?? false }
 }

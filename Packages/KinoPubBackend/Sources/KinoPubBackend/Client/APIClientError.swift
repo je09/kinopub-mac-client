@@ -21,7 +21,7 @@ extension APIClientError: LocalizedError {
     case .cancelled: return "The request was cancelled."
     case .networkError(let error), .transport(let error):
       guard let backendError = error as? BackendError else {
-        return "A network error occurred: \(error.localizedDescription)"
+        return Self.networkMessage(for: error)
       }
       return APIClientError.backendError(backendError).errorDescription
     case .backendError(let backendError):
@@ -36,13 +36,52 @@ extension APIClientError: LocalizedError {
       default: return "KinoPub server error: \(backendError.errorCode.rawValue)"
       }
     case .httpError(let statusCode, let retryAfter):
-      if statusCode == 429 {
-        if let retryAfter { return "Too many requests. Try again in \(Int(retryAfter.rounded(.up))) seconds." }
-        return "Too many requests. Please try again shortly."
+      // kino.pub signals rate limiting with 403 instead of 429.
+      if statusCode == 429 || statusCode == 403 {
+        if let retryAfter {
+          return String(
+            format: NSLocalizedString("Too many requests. Try again in %@ seconds.", comment: "API error"),
+            "\(Int(retryAfter.rounded(.up)))")
+        }
+        return NSLocalizedString("Too many requests. Please try again shortly.", comment: "API error")
       }
-      return "The KinoPub server returned HTTP \(statusCode)."
-    case .decodingError(let error):
-      return "The KinoPub server returned an unexpected response: \(error.localizedDescription)"
+      if statusCode == 401 {
+        return NSLocalizedString("The KinoPub session expired. Sign in again.", comment: "API error")
+      }
+      if statusCode == 404 {
+        return NSLocalizedString("The requested content was not found on KinoPub.", comment: "API error")
+      }
+      if (500..<600).contains(statusCode) {
+        return NSLocalizedString("The KinoPub server is having problems. Try again later.", comment: "API error")
+      }
+      return String(
+        format: NSLocalizedString("The KinoPub server returned HTTP %@.", comment: "API error"),
+        "\(statusCode)")
+    case .decodingError:
+      return NSLocalizedString("The KinoPub server returned an unexpected response.", comment: "API error")
+    }
+  }
+
+  private static func networkMessage(for error: Error) -> String {
+    let nsError = error as NSError
+    guard nsError.domain == NSURLErrorDomain else {
+      return String(
+        format: NSLocalizedString("A network error occurred: %@", comment: "API error"),
+        error.localizedDescription)
+    }
+    switch nsError.code {
+    case NSURLErrorNotConnectedToInternet:
+      return NSLocalizedString("No internet connection. Check your connection and try again.", comment: "API error")
+    case NSURLErrorTimedOut:
+      return NSLocalizedString("The request timed out. Try again.", comment: "API error")
+    case NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost:
+      return NSLocalizedString("Couldn't reach the KinoPub server. Try again.", comment: "API error")
+    case NSURLErrorNetworkConnectionLost:
+      return NSLocalizedString("The connection was lost. Try again.", comment: "API error")
+    default:
+      return String(
+        format: NSLocalizedString("A network error occurred (%@).", comment: "API error"),
+        "\(nsError.domain) \(nsError.code)")
     }
   }
 }

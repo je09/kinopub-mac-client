@@ -15,6 +15,7 @@ public struct PosterCard: View {
   private let rank: Int?
   private let imdbRating: Double?
   private let kinopoiskRating: Double?
+  private let malRating: Double?
   /// Fixed tile width for horizontal carousels. `nil` makes the card FILL its container (a responsive
   /// grid column) at a 2:3 aspect ratio instead of a fixed size.
   private let width: CGFloat?
@@ -26,6 +27,7 @@ public struct PosterCard: View {
               rank: Int? = nil,
               imdbRating: Double? = nil,
               kinopoiskRating: Double? = nil,
+              malRating: Double? = nil,
               width: CGFloat? = AppleTVLayout.posterWidth,
               cornerRadius: CGFloat = 10) {
     self.imageURL = imageURL
@@ -34,12 +36,13 @@ public struct PosterCard: View {
     self.rank = rank
     self.imdbRating = imdbRating
     self.kinopoiskRating = kinopoiskRating
+    self.malRating = malRating
     self.width = width
     self.cornerRadius = cornerRadius
   }
 
   private var hasRatings: Bool {
-    (imdbRating ?? 0) > 0 || (kinopoiskRating ?? 0) > 0
+    (imdbRating ?? 0) > 0 || (kinopoiskRating ?? 0) > 0 || (malRating ?? 0) > 0
   }
 
   public var body: some View {
@@ -74,7 +77,10 @@ public struct PosterCard: View {
       .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
       .overlay(alignment: .bottom) {
         if hasRatings {
-          ContentItemRatingView(imdbScore: imdbRating, kinopoiskScore: kinopoiskRating)
+          ContentItemRatingView(
+            imdbScore: imdbRating,
+            kinopoiskScore: kinopoiskRating,
+            malScore: malRating)
             .fixedSize()
             .scaleEffect(0.7, anchor: .bottom)
             .padding(.bottom, 6)
@@ -127,5 +133,6 @@ public struct PosterCard: View {
     PosterCard(imageURL: nil, title: "Placeholder", width: width)
       .redacted(reason: .placeholder)
       .opacity(0.45)
+      .shimmering()
   }
 }

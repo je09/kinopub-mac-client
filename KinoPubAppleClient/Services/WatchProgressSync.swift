@@ -1,35 +1,44 @@
 import Foundation
+import KinoPubDomain
 import KinoPubLogging
 import OSLog
 
 nonisolated struct WatchProgressMark: Equatable, Sendable {
   let id: Int
+  let provider: ProviderID
   let video: Int?
   let season: Int?
   let time: Int
 
   var identity: String {
-    "\(id)|\(season.map(String.init) ?? "-")|\(video.map(String.init) ?? "-")"
+    "\(provider.rawValue)|\(id)|\(season.map(String.init) ?? "-")|\(video.map(String.init) ?? "-")"
   }
 }
 
 actor WatchProgressSync {
   private let actionsService: any UserActionsService
+  /// The provider this sync can push to (the kino.pub actions service); decided at composition.
+  private let supportedProvider: ProviderID
   private var pending: [WatchProgressMark] = []
   private var latestTimes: [String: Int] = [:]
   private var worker: Task<Void, Never>?
 
-  init(actionsService: any UserActionsService) {
+  init(actionsService: any UserActionsService, supportedProvider: ProviderID) {
     self.actionsService = actionsService
+    self.supportedProvider = supportedProvider
   }
 
+  /// Local-first: the player records locally for every provider and enqueues here; this sync
+  /// (the kino.pub adapter) only pushes what it can serve. Anime365 has no watch-mark endpoint.
   func enqueue(_ mark: WatchProgressMark) {
+    guard canSyncResume(forProvider: mark.provider) else { return }
     guard mark.time > (latestTimes[mark.identity] ?? -1) else { return }
     latestTimes[mark.identity] = mark.time
 
     if let index = pending.lastIndex(where: { $0.identity == mark.identity }) {
       pending[index] = WatchProgressMark(
         id: mark.id,
+        provider: mark.provider,
         video: mark.video,
         season: mark.season,
         time: max(pending[index].time, mark.time))
@@ -39,6 +48,16 @@ actor WatchProgressSync {
 
     guard worker == nil else { return }
     worker = Task { await drain() }
+  }
+
+  /// Whether this sync serves the item's provider. It wraps the kino.pub actions service, so
+  /// Anime365 resumes are remembered locally only (its API has no watch-mark endpoint).
+  nonisolated func canSyncResume(for contentID: ContentID) -> Bool {
+    canSyncResume(forProvider: contentID.provider)
+  }
+
+  nonisolated func canSyncResume(forProvider provider: ProviderID) -> Bool {
+    provider == supportedProvider
   }
 
   /// Server-recorded resume position (seconds) for a video/episode, or 0. The transport payload is

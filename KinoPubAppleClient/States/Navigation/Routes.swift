@@ -43,45 +43,6 @@ enum Route: Hashable {
   case downloads
   case sport
   case collections
-  
-  func hash(into hasher: inout Hasher) {
-    switch self {
-    case .content(let id):
-      hasher.combine(24); hasher.combine(id)
-    case .filteredCatalog(let filter, let title):
-      hasher.combine(6); hasher.combine(filter); hasher.combine(title)
-    case .filteredCatalogQuery(let query, let title):
-      hasher.combine(13); hasher.combine(query); hasher.combine(title)
-    case .genreCatalog(let genreID, let title):
-      hasher.combine(23); hasher.combine(genreID); hasher.combine(title)
-    case .personSearch(let query, let field, let title):
-      hasher.combine(7); hasher.combine(query); hasher.combine(field); hasher.combine(title)
-    case .bookmarkFolder(let folder):
-      hasher.combine(9); hasher.combine(folder)
-    case .collection(let collection):
-      hasher.combine(10); hasher.combine(collection)
-    case .mediaSummaries(let items, let title):
-      hasher.combine(14); hasher.combine(items); hasher.combine(title)
-    case .castCrew(let people, let title):
-      hasher.combine(12); hasher.combine(people); hasher.combine(title)
-    case .watching(let tab):
-      hasher.combine(16); hasher.combine(tab)
-    case .bookmarks:
-      hasher.combine(17)
-    case .history:
-      hasher.combine(19)
-    case .downloads:
-      hasher.combine(20)
-    case .sport:
-      hasher.combine(21)
-    case .collections:
-      hasher.combine(22)
-    }
-  }
-  
-  static func == (lhs: Route, rhs: Route) -> Bool {
-    lhs.hashValue == rhs.hashValue
-  }
 }
 
 /// Builds provider-qualified content routes from legacy DTOs/ids at the navigation boundary.

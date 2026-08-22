@@ -19,6 +19,7 @@ nonisolated enum KinoPubFilterMapping {
     case .documovie: return .documovie
     case .docuserial: return .docuserial
     case .tvshow: return .tvshow
+    case .anime: return .serial
     case .none, .unknown: return .movie
     }
   }

@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import KinoPubData
 import KinoPubDomain
 import OSLog
 import KinoPubLogging
@@ -61,6 +60,8 @@ class WatchingModel: ObservableObject {
   private let errorHandler: ErrorHandler
   private let watchingRepository: any WatchingRepository
   private let newEpisodesProvider: NewEpisodesProvider
+  /// Anime365 airing-series feed merged into the New Episodes tab (composition-provided).
+  private let secondaryNewEpisodes: (@Sendable () async throws -> [WatchingEntry])?
   private let libraryState: LibraryViewState
   private var bag = Set<AnyCancellable>()
   private var loadGeneration = 0
@@ -78,10 +79,12 @@ class WatchingModel: ObservableObject {
     authState: AuthState,
     errorHandler: ErrorHandler,
     tab: WatchingTab = .newEpisodes,
-    newEpisodesProvider: NewEpisodesProvider
+    newEpisodesProvider: NewEpisodesProvider,
+    secondaryNewEpisodes: (@Sendable () async throws -> [WatchingEntry])? = nil
   ) {
     self.watchingRepository = watchingRepository
     self.newEpisodesProvider = newEpisodesProvider
+    self.secondaryNewEpisodes = secondaryNewEpisodes
     self.libraryState = libraryState
     self.authState = authState
     self.errorHandler = errorHandler
@@ -97,6 +100,13 @@ class WatchingModel: ObservableObject {
     Task { await fetchItems() }
   }
   
+  /// Merged feeds can repeat a content id (kino + Anime365, or an airing series in both lists);
+  /// SwiftUI grids crash on duplicate ids.
+  private static func deduplicated(_ entries: [WatchingEntry]) -> [WatchingEntry] {
+    var seen = Set<ContentID>()
+    return entries.filter { seen.insert($0.contentID).inserted }
+  }
+
   func fetchItems() async {
     guard authState.userState == .authorized else {
       subscribeForAuth()
@@ -110,19 +120,20 @@ class WatchingModel: ObservableObject {
       switch tab {
       case .newEpisodes:
         let entries = try await newEpisodesProvider.fetch()
+        let kino = entries.compactMap { $0.watchingEntry }
+        let anime = (try? await secondaryNewEpisodes?()) ?? []
         guard generation == loadGeneration else { return }
-        serials = entries
-          .compactMap { WatchingEntryMapper.map($0.serial) }
+        serials = Self.deduplicated(kino + anime)
           .filter { $0.kind.rawValue == contentType.rawValue }
       case .watchlist:
         if contentType == .movie {
           let movies = try await watchingRepository.movies()
           guard generation == loadGeneration else { return }
-          serials = movies
+          serials = Self.deduplicated(movies)
         } else {
           let all = try await watchingRepository.serials()
           guard generation == loadGeneration else { return }
-          serials = all.filter { $0.kind.rawValue == contentType.rawValue }
+          serials = Self.deduplicated(all).filter { $0.kind.rawValue == contentType.rawValue }
         }
       }
       if generation == loadGeneration { isLoading = false }

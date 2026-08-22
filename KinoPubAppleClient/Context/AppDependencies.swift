@@ -13,8 +13,10 @@
 //   - Transient view: display values, bindings, and one-shot platform actions.
 //
 
+import AppKit
 import Foundation
 import CryptoKit
+import Anime365Data
 import KinoPubBackend
 import KinoPubData
 import KinoPubDomain
@@ -50,7 +52,15 @@ struct AppDependencies {
     let defaults = UserDefaults.standard
     let keychainStorage = KeychainStorageImpl(defaults: defaults)
     let accessTokenService = AccessTokenServiceImpl(storage: keychainStorage)
+    let animeConfig = Anime365Config(defaults: defaults)
+    let anime365Provider = Anime365Provider(
+      session: URLSession.shared,
+      storage: keychainStorage,
+      appIDProvider: { animeConfig.appID() })
+    let providerSessionStore = ProviderSessionStore(
+      authenticators: [.anime365: anime365Provider.authentication])
     let preferences = UserDefaultsPreferences(defaults: defaults)
+    let providerPreferenceStore = ProviderPreferenceStore(defaults: defaults)
     let homeBrowseSettings = HomeBrowseSettings(defaults: defaults)
     let fileMetadata = SystemFileMetadataReader()
     let imageCache = ImageCache.shared
@@ -88,7 +98,48 @@ struct AppDependencies {
       credentialRefresher: credentialRefresher)
     let actionsService = UserActionsServiceImpl(apiClient: apiClient)
     let contentService = VideoContentServiceImpl(apiClient: apiClient)
+    let kinoSearchAdapter = SearchRepositoryAdapter(client: apiClient)
+    // Provider-dispatched summary resolution for local-first screens (bookmarks + history): a
+    // kino.pub id resolves through its transport item, anything else (anime365) through the
+    // provider catalog.
+    // A signed-out secondary provider contributes nothing anywhere (ADR-0003 §5): the gate is read
+    // per call, so connecting Anime365 in Settings lights it up without a relaunch.
+    let providerGate = ProviderGate.live(providerSessionStore)
+    let resolveSummaryForLocalFirst: @Sendable (ContentID) async -> MediaSummary? = {
+      [catalog = anime365Provider.catalog] contentID in
+      switch contentID.provider {
+      case .kinoPub:
+        guard let id = contentID.integerValue,
+              let item = try? await contentService.fetchDetails(for: "\(id)").item
+        else { return nil }
+        return MediaSummaryMapper.map(item)
+      default:
+        // Single choke point for the local-first screens: refusing to resolve a summary drops the
+        // provider's stored history and bookmark entries from the lists (the local data itself is
+        // kept on disk and returns when the provider is connected again).
+        guard await providerGate.isAuthorized(contentID.provider),
+              let details = try? await catalog.mediaDetails(contentID: contentID)
+        else { return nil }
+        return MediaSummaryProjection.summary(from: details)
+      }
+    }
+    let aggregatingSearchRepository = AggregatingSearchRepository(
+      providers: [
+        kinoSearchAdapter,
+        GatedSearchRepository(
+          wrapping: Anime365SearchRepository(catalog: anime365Provider.catalog),
+          providerID: .anime365,
+          gate: providerGate),
+      ],
+      currentRanking: { [providerPreferenceStore] in providerPreferenceStore.ranking },
+      franchise: GatedFranchiseProvider(
+        wrapping: Anime365FranchiseAdapter(
+          watching: anime365Provider.watching,
+          catalog: anime365Provider.catalog),
+        providerID: .anime365,
+        gate: providerGate))
     let auxiliarySession = URLSession(configuration: .default)
+    let mediaSession = URLSession(configuration: .default)
     let epgService = EPGServiceImpl(session: auxiliarySession)
     let collectionsRepository = CollectionsRepositoryAdapter(client: apiClient)
     let deviceService = DeviceServiceImpl(apiClient: apiClient)
@@ -122,18 +173,20 @@ struct AppDependencies {
       if let cached = defaults.string(forKey: accountKeyDefaultsKey), !cached.isEmpty {
         return cached
       }
-      let identity: String
-      if let user = try? await userService.fetchUserData() {
-        identity = "username:\(user.username.lowercased())"
-      } else if let token: AccessToken = accessTokenService.token() {
-        identity = "refresh:\(token.refreshToken)"
-      } else {
-        return nil
+      guard let user = try? await userService.fetchUserData() else {
+        // Offline fallback: a refresh-token identity is transient and rotates — freezing it as the
+        // partition key would strand the account in a per-token partition after the next refresh.
+        guard let token: AccessToken = accessTokenService.token() else { return nil }
+        return Self.stableAccountKey("refresh:\(token.refreshToken)")
       }
-      let key = Self.stableAccountKey(identity)
+      let key = Self.stableAccountKey("username:\(user.username.lowercased())")
       defaults.set(key, forKey: accountKeyDefaultsKey)
       return key
     }
+    let recentsRepository = UserDefaultsRecentSearchRepository(defaults: defaults)
+    let mediaDetailCache = MediaDetailCache(directory: MediaDetailCache.defaultDirectory())
+    let bookmarkPageCache = BookmarkPageCache(directory: BookmarkPageCache.defaultDirectory())
+    let homeFeedCache = HomeFeedCache(directory: HomeFeedCache.defaultDirectory())
     let authState = AuthState(
       authService: authService,
       accessTokenService: accessTokenService,
@@ -141,10 +194,22 @@ struct AppDependencies {
       onAuthorized: { [libraryState] in
         await libraryState.activateAccount(key: await accountKeyProvider())
       },
-      onLogout: { [libraryState] in
+      onLogout: {
+        [libraryState, mediaDetailCache, bookmarkPageCache, homeFeedCache, localProgressStore, recentsRepository] in
         await libraryState.resetForLogout()
         defaults.removeObject(forKey: accountKeyDefaultsKey)
+        // Session-scoped state must not survive into the next account; the Anime365 session is
+        // untouched (ADR-0003 §5).
+        await localProgressStore.clear(provider: .kinoPub)
+        mediaDetailCache.clearAll()
+        bookmarkPageCache.clearAll()
+        homeFeedCache.clearAll()
+        recentsRepository.clear()
       })
+    let providerAccounts = ProviderAccounts(
+      authState: authState,
+      sessions: providerSessionStore,
+      anime365Credentials: anime365Provider.credentialsBox)
     let networkMonitor = NetworkMonitor(isOnline: true, startMonitoring: true)
     let settingsPersistence = UserDefaultsAppearanceSettingsPersistence(defaults: defaults)
     let appearanceSettings = AppearanceSettings(persistence: settingsPersistence)
@@ -170,17 +235,34 @@ struct AppDependencies {
       deviceService: deviceService,
       accountProfile: accountProfile,
       actionsService: actionsService,
-      historyRepository: HistoryRepositoryAdapter(client: apiClient),
-      bookmarkItemsRepository: BookmarkItemsRepositoryAdapter(client: apiClient),
-      watchingRepository: WatchingRepositoryAdapter(client: apiClient),
-      homeFeedRepository: HomeFeedRepositoryAdapter(client: apiClient),
-      searchRepository: SearchRepositoryAdapter(client: apiClient),
+      historyRepository: LocalFirstHistoryRepository(
+        provider: HistoryRepositoryAdapter(client: apiClient),
+        localEntries: { await localProgressStore.allEntries() },
+        resolveSummary: resolveSummaryForLocalFirst,
+        clearLocal: { await localProgressStore.clear($0) }),
+      bookmarkItemsRepository: LocalFirstBookmarkItemsRepository(
+        provider: BookmarkItemsRepositoryAdapter(client: apiClient),
+        localItemIDs: { folderID in await libraryState.localItemIDs(in: folderID) },
+        resolveSummary: resolveSummaryForLocalFirst),
+      watchingRepository: MergedWatchingRepository(
+        kino: WatchingRepositoryAdapter(client: apiClient),
+        anime365: anime365Provider.watching,
+        isAnime365Authorized: { await providerGate.isAuthorized(.anime365) }),
+      homeFeedRepository: MergedHomeFeedRepository(
+        kino: HomeFeedRepositoryAdapter(client: apiClient),
+        anime365: anime365Provider.catalog,
+        isAnime365Authorized: { await providerGate.isAuthorized(.anime365) }),
+      searchRepository: aggregatingSearchRepository,
+      kinoSearchAdapter: kinoSearchAdapter,
       catalogRepository: CatalogRepositoryAdapter(client: apiClient),
-      filterOptions: KinoPubFilterOptionsProvider(contentService: contentService),
       mediaDetailsRepository: MediaDetailsRepositoryAdapter(client: apiClient),
-      recentsRepository: UserDefaultsRecentSearchRepository(defaults: defaults),
+      recentsRepository: recentsRepository,
+      mediaDetailCache: mediaDetailCache,
+      bookmarkPageCache: bookmarkPageCache,
+      homeFeedCache: homeFeedCache,
+      mediaSession: mediaSession,
       commentsRepository: CommentsRepositoryAdapter(client: apiClient),
-      extrasService: KinopoiskExtrasService(session: auxiliarySession),
+      extrasService: KinopoiskExtrasAdapter(service: KinopoiskExtrasService(session: auxiliarySession)),
       episodeRatingsService: IMDbEpisodeRatingsService(session: auxiliarySession),
       downloadedFilesDatabase: downloadedFilesDatabase,
       downloadManager: downloadManager,
@@ -188,6 +270,11 @@ struct AppDependencies {
       localProgressStore: localProgressStore,
       libraryState: libraryState,
       preferences: preferences,
+      providerPreferenceStore: providerPreferenceStore,
+      anime365Provider: anime365Provider,
+      providerSessionStore: providerSessionStore,
+      providerAccounts: providerAccounts,
+      animeConfig: animeConfig,
       homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
       fileReveal: .live,
@@ -227,12 +314,27 @@ struct AppDependencies {
   /// monitoring/notifications, blocked downloads, mock repositories, and a fixed clock.
   @MainActor
   static func preview() -> AppDependencies {
+    // Every network session in the preview graph goes through the blocking URL protocol — an
+    // accidental remote call becomes a deterministic failure instead of a production request.
+    let sessionConfiguration = URLSessionConfiguration.ephemeral
+    sessionConfiguration.urlCache = nil
+    sessionConfiguration.protocolClasses = [PreviewBlockingURLProtocol.self]
+    let previewSession = URLSession(configuration: sessionConfiguration)
+
     let accessTokenService = AccessTokenServiceMock()
     let preferences = InMemoryUserPreferences()
-    guard let previewDefaults = UserDefaults(suiteName: "KinoPubPreview.\(UUID().uuidString)") else {
-      preconditionFailure("Unable to create isolated preview preferences")
-    }
-    let homeBrowseSettings = HomeBrowseSettings(defaults: previewDefaults)
+    let previewPreferences = makePreviewDefaults()
+    let animeConfig = Anime365Config(defaults: previewPreferences)
+    let anime365Provider = Anime365Provider(
+      session: previewSession,
+      storage: KeychainStorageImpl(defaults: makePreviewDefaults()),
+      appIDProvider: { animeConfig.appID() })
+    let providerSessionStore = ProviderSessionStore(
+      authenticators: [.anime365: anime365Provider.authentication])
+    let providerPreferenceStore = ProviderPreferenceStore(
+      defaults: UserDefaults(suiteName: "KinoPubPreview.\(UUID().uuidString)") ?? .standard,
+      defaultOrder: [.kinoPub])
+    let homeBrowseSettings = HomeBrowseSettings(defaults: makePreviewDefaults())
     let fileMetadata = InMemoryFileMetadataReader()
     let notificationCenter = NotificationCenter()
     let clock = AppClock.fixed(Date(timeIntervalSince1970: 1_700_000_000))
@@ -241,9 +343,6 @@ struct AppDependencies {
     let downloadedFilesDatabase = DownloadedFilesDatabase<DownloadMeta>(
       inMemoryFiles: [],
       fileLocation: fileSaver)
-    let sessionConfiguration = URLSessionConfiguration.ephemeral
-    sessionConfiguration.urlCache = nil
-    sessionConfiguration.protocolClasses = [PreviewBlockingURLProtocol.self]
     let downloadNotifications = NoopDownloadNotifications()
     let (downloadManager, seasonDownloadManager) = makeDownloadStack(
       fileSaver: fileSaver,
@@ -277,6 +376,10 @@ struct AppDependencies {
       authService: authService,
       accessTokenService: accessTokenService,
       deviceService: deviceService)
+    let providerAccounts = ProviderAccounts(
+      authState: authState,
+      sessions: providerSessionStore,
+      anime365Credentials: anime365Provider.credentialsBox)
     let networkMonitor = NetworkMonitor(isOnline: true, startMonitoring: false)
     let settingsPersistence = InMemoryAppearanceSettingsPersistence()
     let appearanceSettings = AppearanceSettings(persistence: settingsPersistence)
@@ -287,6 +390,14 @@ struct AppDependencies {
       persistence: InMemorySectionVisibilityPersistence())
     let playerWindowCoordinator = PlayerWindowCoordinator()
 
+    let previewCacheDirectory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("preview-cache-\(UUID().uuidString)")
+    let mediaDetailCache = MediaDetailCache(
+      directory: previewCacheDirectory.appendingPathComponent("MediaDetailCache"))
+    let bookmarkPageCache = BookmarkPageCache(
+      directory: previewCacheDirectory.appendingPathComponent("BookmarkPageCache"))
+    let homeFeedCache = HomeFeedCache(
+      directory: previewCacheDirectory.appendingPathComponent("HomeFeedCache"))
     let featureFactories = makeFeatureFactories(
       authService: authService,
       contentService: contentService,
@@ -300,10 +411,14 @@ struct AppDependencies {
       watchingRepository: WatchingRepositoryStub(),
       homeFeedRepository: HomeFeedRepositoryStub(),
       searchRepository: SearchRepositoryStub(),
+      kinoSearchAdapter: SearchRepositoryStub(),
       catalogRepository: CatalogRepositoryStub(),
-      filterOptions: KinoPubFilterOptionsProvider(contentService: contentService),
       mediaDetailsRepository: MediaDetailsRepositoryStub(),
       recentsRepository: InMemoryRecentSearchRepository(),
+      mediaDetailCache: mediaDetailCache,
+      bookmarkPageCache: bookmarkPageCache,
+      homeFeedCache: homeFeedCache,
+      mediaSession: previewSession,
       commentsRepository: PreviewCommentsRepository(),
       extrasService: EmptyMediaExtrasService(),
       episodeRatingsService: NoopEpisodeRatingsService(),
@@ -313,6 +428,11 @@ struct AppDependencies {
       localProgressStore: localProgressStore,
       libraryState: libraryState,
       preferences: preferences,
+      providerPreferenceStore: providerPreferenceStore,
+      anime365Provider: anime365Provider,
+      providerSessionStore: providerSessionStore,
+      providerAccounts: providerAccounts,
+      animeConfig: animeConfig,
       homeBrowseSettings: homeBrowseSettings,
       fileMetadata: fileMetadata,
       fileReveal: .disabled,
@@ -353,6 +473,14 @@ struct AppDependencies {
     await deviceService.syncCapabilities()
   }
 
+  /// Transient, unique `UserDefaults` suite so previews/tests never touch the real preferences.
+  private static func makePreviewDefaults() -> UserDefaults {
+    guard let defaults = UserDefaults(suiteName: "KinoPubPreview.\(UUID().uuidString)") else {
+      preconditionFailure("Unable to create isolated preview preferences")
+    }
+    return defaults
+  }
+
   /// Stable, filesystem-safe per-account partition key. String.hashValue is randomized per
   /// process, so a real digest is required for cross-launch stability.
   private static func stableAccountKey(_ identity: String) -> String {
@@ -381,10 +509,14 @@ struct AppDependencies {
     watchingRepository: any WatchingRepository,
     homeFeedRepository: any HomeFeedRepository,
     searchRepository: any SearchRepository,
+    kinoSearchAdapter: any SearchRepository,
     catalogRepository: any CatalogRepository,
-    filterOptions: any FilterOptionsProviding,
     mediaDetailsRepository: any MediaDetailsRepository,
     recentsRepository: any RecentSearchRepository,
+    mediaDetailCache: MediaDetailCache,
+    bookmarkPageCache: BookmarkPageCache,
+    homeFeedCache: HomeFeedCache,
+    mediaSession: URLSession,
     commentsRepository: any CommentsRepository,
     extrasService: any MediaExtrasProviding,
     episodeRatingsService: any EpisodeRatingsService,
@@ -394,6 +526,11 @@ struct AppDependencies {
     localProgressStore: LocalWatchProgressStore,
     libraryState: LibraryViewState,
     preferences: any UserPreferences,
+    providerPreferenceStore: ProviderPreferenceStore,
+    anime365Provider: Anime365Provider,
+    providerSessionStore: ProviderSessionStore,
+    providerAccounts: ProviderAccounts,
+    animeConfig: Anime365Config,
     homeBrowseSettings: HomeBrowseSettings,
     fileMetadata: any FileMetadataReading,
     fileReveal: FileRevealAction,
@@ -409,7 +546,11 @@ struct AppDependencies {
     makeNotificationCenter: @escaping () -> NotificationCenter
   ) -> FeatureFactories {
     let newEpisodesProvider = NewEpisodesProvider(contentService: contentService)
+    let providerGate = ProviderGate.live(providerSessionStore)
     return FeatureFactories(
+      providerPreferenceStore: providerPreferenceStore,
+      providerAccounts: providerAccounts,
+      animeConfig: animeConfig,
       auth: AuthFeatureFactory(
         authService: authService,
         authState: authState,
@@ -419,7 +560,10 @@ struct AppDependencies {
       browse: BrowseFeatureFactory(
         contentService: contentService,
         homeFeedRepository: homeFeedRepository,
+        homeCache: homeFeedCache,
         watchingRepository: watchingRepository,
+        secondaryWatching: anime365Provider.watching,
+        providerGate: providerGate,
         newEpisodesProvider: newEpisodesProvider,
         libraryState: libraryState,
         epgService: epgService,
@@ -440,12 +584,21 @@ struct AppDependencies {
         bookmarkItemsRepository: bookmarkItemsRepository,
         localProgressStore: localProgressStore,
         libraryState: libraryState,
+        bookmarkPageCache: bookmarkPageCache,
         authState: authState,
         errorHandler: errorHandler),
       media: MediaFeatureFactory(
         contentService: contentService,
         searchRepository: searchRepository,
+        kinoSearchAdapter: kinoSearchAdapter,
         mediaDetailsRepository: mediaDetailsRepository,
+        anime365Catalog: anime365Provider.catalog,
+        anime365Animelist: anime365Provider.animelist,
+        anime365Playback: anime365Provider.playback,
+        anime365Watching: anime365Provider.watching,
+        anime365Recommendations: Anime365RecommendationAdapter(
+          catalog: anime365Provider.catalog),
+        imdbTrailerProvider: IMDbTrailerProvider(session: mediaSession),
         actionsService: actionsService,
         downloadManager: downloadManager,
         downloadedFilesDatabase: downloadedFilesDatabase,
@@ -454,13 +607,19 @@ struct AppDependencies {
         libraryState: libraryState,
         commentsRepository: commentsRepository,
         extrasService: extrasService,
+        reviewsProvider: AniListReviewsProvider(session: mediaSession),
+        imagesProvider: IMDbImagesProvider(session: mediaSession),
+        episodesProvider: IMDbEpisodesProvider(session: mediaSession),
+        creditsProvider: IMDbCreditsProvider(session: mediaSession),
+        imdbSearchProvider: IMDbSearchProvider(session: mediaSession),
         episodeRatingsService: episodeRatingsService,
         preferences: preferences,
         fileMetadata: fileMetadata,
         playbackActivity: playbackActivity,
         makeRemoteCommands: makeRemoteCommands,
         makeNotificationCenter: makeNotificationCenter,
-        errorHandler: errorHandler),
+        errorHandler: errorHandler,
+        mediaDetailCache: mediaDetailCache),
       downloads: DownloadsFeatureFactory(
         downloadsDatabase: downloadedFilesDatabase,
         downloadManager: downloadManager,
@@ -548,6 +707,20 @@ struct AppDependencies {
       },
       clearImageCache: { await repository.clearImageCache() },
       clearEPGCache: { await repository.clearEPGCache() })
+  }
+}
+
+// The Anime365 catalog participates in the merged home feed through a capability (ADR-0002 §5);
+// the composition root owns the concrete adapter.
+extension Anime365CatalogAdapter: SecondaryHomeFeedProviding {
+  func currentYearReleases(
+    year: Int,
+    limit: Int,
+    forceRefresh: Bool
+  ) async throws -> [MediaSummary] {
+    try await mediaSummaries(
+      query: MediaQuery(year: String(year), limit: limit),
+      forceRefresh: forceRefresh).items
   }
 }
 

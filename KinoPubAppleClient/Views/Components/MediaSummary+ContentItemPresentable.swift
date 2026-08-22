@@ -16,5 +16,7 @@ extension MediaSummary: ContentItemPresentable {
 
   public var contentKinopoiskRating: Double? { kinopoiskRating }
 
+  public var contentMalRating: Double? { malRating }
+
   public var isContentPlaceholder: Bool { isSkeleton }
 }

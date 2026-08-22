@@ -459,20 +459,18 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
   }
 
   private func reconcileBookmarkMembership(itemId: ContentID, folderIds: [BookmarkFolderID], emit: Bool) {
+    // Local-first: the server list only CONFIRMS membership; it never removes local-only entries
+    // (Anime365 items live in the shared folder session without a server counterpart). Removals
+    // come from explicit user actions.
     var record = records[itemId] ?? Record()
     var membership = Set(record.bookmarkFolderIds)
-    let authoritative = Set(folderIds)
-    for folderId in membership.union(authoritative) {
+    for folderId in folderIds {
       let key = PipelineKey(
         generation: accountGeneration,
         itemId: itemId,
         kind: .bookmark(folderId: folderId))
       guard pipelines[key] == nil else { continue }
-      if authoritative.contains(folderId) {
-        membership.insert(folderId)
-      } else {
-        membership.remove(folderId)
-      }
+      membership.insert(folderId)
     }
     record.bookmarkFolderIds = membership.sorted()
     records[itemId] = record
@@ -487,10 +485,9 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
   func reconcileBookmarkFolder(folderId: BookmarkFolderID, itemIds: [ContentID]) {
     ensureLoaded()
     let authoritative = Set(itemIds)
-    let candidates = authoritative.union(records.compactMap { itemId, record in
-      record.bookmarkFolderIds.contains(folderId) ? itemId : nil
-    })
-    for itemId in candidates {
+    // Local-first: the server folder contents only CONFIRM membership; local-only entries
+    // (Anime365 in the shared folder session) are never removed by the reconcile.
+    for itemId in authoritative {
       let key = PipelineKey(
         generation: accountGeneration,
         itemId: itemId,
@@ -498,11 +495,7 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
       guard pipelines[key] == nil else { continue }
       var record = records[itemId] ?? Record()
       var membership = Set(record.bookmarkFolderIds)
-      if authoritative.contains(itemId) {
-        membership.insert(folderId)
-      } else {
-        membership.remove(folderId)
-      }
+      membership.insert(folderId)
       record.bookmarkFolderIds = membership.sorted()
       records[itemId] = record
     }
@@ -704,9 +697,8 @@ actor LibraryRepository: LibraryReading, LibraryMutating {
       let mutation: LibraryMutation
       switch command.kind {
       case .bookmark(let folderId):
-        guard folderId.provider == command.itemId.provider else {
-          throw MutationMappingError.invalidFolderID(folderId)
-        }
+        // The folder session may belong to a different provider than the item (Anime365 items are
+        // bookmarked into the kino.pub folder session); the local store keeps the pair as-is.
         mutation = .bookmark(
           folderID: folderId,
           isOn: command.target.boolValue)

@@ -81,11 +81,10 @@ final class ScreenHierarchyTests: XCTestCase {
       XCTFail("Expected kino.pub route to resolve to the legacy detail model")
       return
     }
-    guard case .unavailable(let contentID) = animeRoute else {
-      XCTFail("Expected anime365 route to resolve unavailable")
+    guard case .legacy = animeRoute else {
+      XCTFail("Expected anime365 route to resolve to the legacy detail model")
       return
     }
-    XCTAssertEqual(contentID.provider, .anime365)
   }
 
   func testSearchRendersAccessibilityEnvironment() throws {
@@ -156,7 +155,10 @@ final class ScreenHierarchyTests: XCTestCase {
         accessTokenService: AccessTokenServiceMock(),
         deviceService: DeviceServiceMock()),
       errorHandler: ErrorHandler(),
-      settings: dependencies.homeBrowseSettings)
+      settings: dependencies.homeBrowseSettings,
+      homeCache: HomeFeedCache(
+        directory: FileManager.default.temporaryDirectory
+          .appendingPathComponent("HomeFeedCacheTests-\(UUID().uuidString)")))
 
     XCTAssertEqual(model.shelves.map(\.title), ["New Movies".localized, "New Series".localized])
     // Placeholder rows are what the shelf renders as redacted cards; an empty shelf draws nothing.

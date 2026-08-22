@@ -26,6 +26,7 @@ struct MediaMetadataDisplay {
     let imdbVotes: Int?
     let kinopoiskScore: Double?
     let kinopoiskVotes: Int?
+    let malScore: Double?
   }
 
   let year: Int?
@@ -104,7 +105,8 @@ extension MediaMetadataDisplay {
         imdbScore: metadata.imdbRating,
         imdbVotes: metadata.imdbVotes,
         kinopoiskScore: metadata.kinopoiskRating,
-        kinopoiskVotes: metadata.kinopoiskVotes),
+        kinopoiskVotes: metadata.kinopoiskVotes,
+        malScore: metadata.malRating),
       isSeries: isSeries,
       status: isSeries ? ((metadata.finished ?? false) ? "Finished".localized : "Ongoing".localized) : nil,
       totalText: totalText,

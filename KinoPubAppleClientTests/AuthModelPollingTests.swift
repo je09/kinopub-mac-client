@@ -70,7 +70,8 @@ final class AuthModelPollingTests: XCTestCase {
     harness.model.fetchDeviceCode()
     
     await eventually { harness.authState.userState == .authorized }
-    XCTAssertEqual(clock.sleeps, [1, 1])
+    // The transient error backs the poll off (+5s).
+    XCTAssertEqual(clock.sleeps, [1, 6])
     XCTAssertFalse(harness.errorHandler.state.showError)
   }
   

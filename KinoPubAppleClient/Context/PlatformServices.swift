@@ -16,19 +16,18 @@ import KinoPubImagePipeline
 import KinoPubUI
 
 nonisolated protocol MediaExtrasProviding: Sendable {
-  func facts(filmId: Int) async throws -> [KpFact]
-  func reviews(filmId: Int) async throws -> KpReviewsPage
-  func staff(filmId: Int) async throws -> [KpStaffMember]
-  func images(filmId: Int) async throws -> [KpImage]
+  func facts(filmId: Int) async throws -> [MediaFact]
+  func reviews(filmId: Int) async throws -> MediaReviewsSummary
+  func staff(filmId: Int) async throws -> [CastCrewMember]
+  func images(filmId: Int) async throws -> [MediaStill]
 }
 
-extension KinopoiskExtrasService: MediaExtrasProviding {}
-
+// The adapter owns the DTO boundary; consumers see only the neutral extra types.
 struct EmptyMediaExtrasService: MediaExtrasProviding {
-  func facts(filmId: Int) async throws -> [KpFact] { [] }
-  func reviews(filmId: Int) async throws -> KpReviewsPage { .empty }
-  func staff(filmId: Int) async throws -> [KpStaffMember] { [] }
-  func images(filmId: Int) async throws -> [KpImage] { [] }
+  func facts(filmId: Int) async throws -> [MediaFact] { [] }
+  func reviews(filmId: Int) async throws -> MediaReviewsSummary { MediaReviewsSummary(items: []) }
+  func staff(filmId: Int) async throws -> [CastCrewMember] { [] }
+  func images(filmId: Int) async throws -> [MediaStill] { [] }
 }
 
 private struct AppNotificationCenterKey: EnvironmentKey {
@@ -119,7 +118,16 @@ struct WindowLevelActions {
 struct ApplicationLifecycleActions {
   let restart: () -> Void
 
-  static let live = ApplicationLifecycleActions(restart: { exit(0) })
+  /// Relaunches the app for settings that require a restart (e.g. language), then terminates.
+  static let live = ApplicationLifecycleActions(restart: {
+    if let executableURL = Bundle.main.executableURL {
+      let process = Process()
+      process.executableURL = executableURL
+      process.arguments = Array(ProcessInfo.processInfo.arguments.dropFirst())
+      try? process.run()
+    }
+    NSApp.terminate(nil)
+  })
   static let disabled = ApplicationLifecycleActions(restart: {})
 }
 
@@ -193,9 +201,11 @@ protocol UserPreferences: AnyObject {
   var selectedLanguage: String { get }
   var streamQuality: StreamQuality { get }
   var threeDMode: ThreeDMode { get }
+  var experimentalFeaturesEnabled: Bool { get }
   func setSelectedLanguage(_ language: String)
   func setStreamQuality(_ quality: StreamQuality)
   func setThreeDMode(_ mode: ThreeDMode)
+  func setExperimentalFeaturesEnabled(_ enabled: Bool)
 }
 
 @MainActor
@@ -204,6 +214,7 @@ final class UserDefaultsPreferences: UserPreferences {
     static let selectedLanguage = "selectedLanguage"
     static let appleLanguages = "AppleLanguages"
     static let threeDMode = "preferredThreeDMode"
+    static let experimentalFeaturesEnabled = "experimentalFeaturesEnabled"
   }
 
   private let defaults: UserDefaults
@@ -242,6 +253,14 @@ final class UserDefaultsPreferences: UserPreferences {
   func setThreeDMode(_ mode: ThreeDMode) {
     defaults.set(mode.rawValue, forKey: Key.threeDMode)
   }
+
+  var experimentalFeaturesEnabled: Bool {
+    defaults.bool(forKey: Key.experimentalFeaturesEnabled)
+  }
+
+  func setExperimentalFeaturesEnabled(_ enabled: Bool) {
+    defaults.set(enabled, forKey: Key.experimentalFeaturesEnabled)
+  }
 }
 
 @MainActor
@@ -249,20 +268,24 @@ final class InMemoryUserPreferences: UserPreferences {
   private(set) var selectedLanguage: String
   private(set) var streamQuality: StreamQuality
   private(set) var threeDMode: ThreeDMode
+  private(set) var experimentalFeaturesEnabled: Bool
 
   init(
     selectedLanguage: String = "en",
     streamQuality: StreamQuality = .auto,
-    threeDMode: ThreeDMode = .sbsMono
+    threeDMode: ThreeDMode = .sbsMono,
+    experimentalFeaturesEnabled: Bool = false
   ) {
     self.selectedLanguage = selectedLanguage
     self.streamQuality = streamQuality
     self.threeDMode = threeDMode
+    self.experimentalFeaturesEnabled = experimentalFeaturesEnabled
   }
 
   func setSelectedLanguage(_ language: String) { selectedLanguage = language }
   func setStreamQuality(_ quality: StreamQuality) { streamQuality = quality }
   func setThreeDMode(_ mode: ThreeDMode) { threeDMode = mode }
+  func setExperimentalFeaturesEnabled(_ enabled: Bool) { experimentalFeaturesEnabled = enabled }
 }
 
 @MainActor
@@ -286,35 +309,49 @@ final class NoopPlaybackActivityCoordinator: PlaybackActivityCoordinating {
 @MainActor
 protocol PlayerRemoteCommandManaging: AnyObject {
   func configure(
+    onPlay: @escaping @MainActor () -> Void,
+    onPause: @escaping @MainActor () -> Void,
     onPrevious: @escaping @MainActor () -> Void,
     onNext: @escaping @MainActor () -> Void)
   func update(hasPrevious: Bool, hasNext: Bool)
+  /// Publishes what Control Center / the Now Playing widget shows. Also makes the app the system's
+  /// now-playing app, which is what routes the media keys to the commands above.
+  func updateNowPlaying(
+    title: String,
+    subtitle: String?,
+    duration: TimeInterval,
+    elapsed: TimeInterval,
+    isPlaying: Bool)
   func teardown()
 }
 
 @MainActor
 final class SystemPlayerRemoteCommands: PlayerRemoteCommandManaging {
   private let commands: MPRemoteCommandCenter
-  private var previousTarget: Any?
-  private var nextTarget: Any?
+  private let nowPlaying: MPNowPlayingInfoCenter
+  private var targets: [(MPRemoteCommand, Any)] = []
+  private var isPlaying = false
 
-  init(commands: MPRemoteCommandCenter) {
+  init(commands: MPRemoteCommandCenter, nowPlaying: MPNowPlayingInfoCenter = .default()) {
     self.commands = commands
+    self.nowPlaying = nowPlaying
   }
 
   func configure(
+    onPlay: @escaping @MainActor () -> Void,
+    onPause: @escaping @MainActor () -> Void,
     onPrevious: @escaping @MainActor () -> Void,
     onNext: @escaping @MainActor () -> Void
   ) {
     teardown()
-    previousTarget = commands.previousTrackCommand.addTarget { _ in
-      Task { @MainActor in onPrevious() }
-      return .success
+    addTarget(commands.playCommand, enabled: true, action: onPlay)
+    addTarget(commands.pauseCommand, enabled: true, action: onPause)
+    // The keyboard play/pause key sends only this one; route it by the last published state.
+    addTarget(commands.togglePlayPauseCommand, enabled: true) { [weak self] in
+      self?.isPlaying == true ? onPause() : onPlay()
     }
-    nextTarget = commands.nextTrackCommand.addTarget { _ in
-      Task { @MainActor in onNext() }
-      return .success
-    }
+    addTarget(commands.previousTrackCommand, enabled: false, action: onPrevious)
+    addTarget(commands.nextTrackCommand, enabled: false, action: onNext)
   }
 
   func update(hasPrevious: Bool, hasNext: Bool) {
@@ -322,23 +359,68 @@ final class SystemPlayerRemoteCommands: PlayerRemoteCommandManaging {
     commands.nextTrackCommand.isEnabled = hasNext
   }
 
+  func updateNowPlaying(
+    title: String,
+    subtitle: String?,
+    duration: TimeInterval,
+    elapsed: TimeInterval,
+    isPlaying: Bool
+  ) {
+    self.isPlaying = isPlaying
+    var info: [String: Any] = [
+      MPMediaItemPropertyTitle: title,
+      MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.video.rawValue,
+      MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
+      MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
+    ]
+    if let subtitle { info[MPMediaItemPropertyArtist] = subtitle }
+    if duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
+    nowPlaying.nowPlayingInfo = info
+    nowPlaying.playbackState = isPlaying ? .playing : .paused
+  }
+
   func teardown() {
-    if let previousTarget { commands.previousTrackCommand.removeTarget(previousTarget) }
-    if let nextTarget { commands.nextTrackCommand.removeTarget(nextTarget) }
-    previousTarget = nil
-    nextTarget = nil
+    for (command, target) in targets { command.removeTarget(target) }
+    targets = []
+    isPlaying = false
     commands.previousTrackCommand.isEnabled = false
     commands.nextTrackCommand.isEnabled = false
+    commands.playCommand.isEnabled = false
+    commands.pauseCommand.isEnabled = false
+    commands.togglePlayPauseCommand.isEnabled = false
+    nowPlaying.nowPlayingInfo = nil
+    nowPlaying.playbackState = .stopped
+  }
+
+  private func addTarget(
+    _ command: MPRemoteCommand,
+    enabled: Bool,
+    action: @escaping @MainActor () -> Void
+  ) {
+    command.isEnabled = enabled
+    targets.append((command, command.addTarget { _ in
+      Task { @MainActor in action() }
+      return .success
+    }))
   }
 }
 
 @MainActor
 final class NoopPlayerRemoteCommands: PlayerRemoteCommandManaging {
   func configure(
+    onPlay: @escaping @MainActor () -> Void,
+    onPause: @escaping @MainActor () -> Void,
     onPrevious: @escaping @MainActor () -> Void,
     onNext: @escaping @MainActor () -> Void
   ) {}
   func update(hasPrevious: Bool, hasNext: Bool) {}
+  func updateNowPlaying(
+    title: String,
+    subtitle: String?,
+    duration: TimeInterval,
+    elapsed: TimeInterval,
+    isPlaying: Bool
+  ) {}
   func teardown() {}
 }
 

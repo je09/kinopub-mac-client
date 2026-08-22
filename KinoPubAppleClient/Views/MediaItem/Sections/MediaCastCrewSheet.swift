@@ -85,7 +85,8 @@ struct CastCrewView: View {
   private var orderedProfessionGroups: [(String, [CastCrewMember])] {
     var order: [String] = []
     var map: [String: [CastCrewMember]] = [:]
-    for member in staff {
+    var seen = Set<Int>()
+    for member in staff where seen.insert(member.id).inserted {
       let key = (member.professionText ?? "—")
       if map[key] == nil { order.append(key) }
       map[key, default: []].append(member)

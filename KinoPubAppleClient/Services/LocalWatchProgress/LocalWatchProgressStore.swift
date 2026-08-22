@@ -153,7 +153,40 @@ final class LocalWatchProgressStore {
     persist()
   }
 
-  /// Transitional kino.pub boundary for player code that still exposes numeric transport IDs.
+  /// Records a completed title (position == duration) so it stays in the local history for
+  /// providers without a server-side history (Anime365). The entry is a history item, never a
+  /// resume point — `entry(for:)` rejects it.
+  func recordFinished(contentID: ContentID, season: Int?, episode: Int?, duration: Double) {
+    guard duration.isFinite, duration > 0,
+          let record = PlaybackRecord(
+            contentID: contentID,
+            position: duration,
+            duration: duration,
+            updatedAt: now())
+    else { return }
+    lock.lock(); defer { lock.unlock() }
+    entries[contentID] = LocalWatchEntry(record: record, season: season, episode: episode)
+    persist()
+  }
+
+  /// Provider-aware progress write; the preferred path for all providers.
+  func recordProgress(
+    contentID: ContentID,
+    position: Double,
+    duration: Double,
+    season: Int?,
+    episode: Int?
+  ) {
+    guard let record = PlaybackRecord(
+      contentID: contentID,
+      position: position,
+      duration: duration,
+      updatedAt: now())
+    else { return }
+    recordProgress(record, season: season, episode: episode)
+  }
+
+  /// Transitional kino.pub boundary for legacy callers that still expose numeric transport IDs.
   func recordProgress(mediaId: Int, position: Double, duration: Double, season: Int?, episode: Int?) {
     guard let contentID = ContentID(provider: .kinoPub, integerValue: mediaId),
           let record = PlaybackRecord(
@@ -165,11 +198,15 @@ final class LocalWatchProgressStore {
     recordProgress(record, season: season, episode: episode)
   }
 
-  /// The resume entry for an item, if any (and past the minimum threshold).
+  /// The resume entry for an item, if any (and past the minimum threshold). A completed entry
+  /// (position == duration) is history, not a resume point.
   /// A movie (`season == nil`) matches by id alone — there's a single resume point per movie.
   func entry(for contentID: ContentID, season: Int?, episode: Int?) -> LocalWatchEntry? {
     lock.lock(); defer { lock.unlock() }
-    guard let entry = entries[contentID], entry.position >= Self.minimumSeconds else { return nil }
+    guard let entry = entries[contentID],
+          entry.position >= Self.minimumSeconds,
+          entry.position < entry.duration
+    else { return nil }
     if season == nil {
       return entry.season == nil ? entry : nil
     }
@@ -200,6 +237,15 @@ final class LocalWatchProgressStore {
   func clear(id: Int) {
     guard let contentID = ContentID(provider: .kinoPub, integerValue: id) else { return }
     clear(contentID)
+  }
+
+  /// Removes every resume point for one provider (kino.pub logout must not wipe Anime365 marks).
+  func clear(provider: ProviderID) {
+    lock.lock(); defer { lock.unlock() }
+    let affected = entries.keys.filter { $0.provider == provider }
+    guard !affected.isEmpty else { return }
+    for key in affected { entries[key] = nil }
+    persist()
   }
 
   // MARK: - Persistence

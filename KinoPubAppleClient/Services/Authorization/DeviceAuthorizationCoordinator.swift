@@ -25,6 +25,15 @@ nonisolated struct AuthorizationPollingClock: Sendable {
   }
 }
 
+/// Terminal device-authorization failure surfaced to the user (bounded polling restarts tried).
+nonisolated enum DeviceAuthorizationError: Error, CustomStringConvertible, Sendable {
+  case restartsExhausted
+
+  var description: String {
+    "The authorization code expired too many times. Please try signing in again."
+  }
+}
+
 actor DeviceAuthorizationCoordinator {
   nonisolated enum State: Equatable, Sendable {
     case idle
@@ -50,6 +59,10 @@ actor DeviceAuthorizationCoordinator {
   private var eventHandler: (@MainActor (Event) async -> Void)?
   private var generation = 0
   private var pollingTask: Task<Void, Never>?
+  /// Expiry restarts per `requestCode()` session, bounded so polling cannot spin forever.
+  private var restartCount = 0
+  private let maxRestarts = 3
+  private let maxPollInterval: Int = 60
 
   init(authService: AuthorizationService, pollingClock: AuthorizationPollingClock) {
     self.authService = authService
@@ -63,6 +76,7 @@ actor DeviceAuthorizationCoordinator {
   }
 
   func requestCode() {
+    restartCount = 0
     replaceGeneration()
   }
 
@@ -107,8 +121,7 @@ actor DeviceAuthorizationCoordinator {
     while isCurrent(currentGeneration), !Task.isCancelled {
       if pollingClock.now() >= expiresAt {
         Logger.app.debug("device code expired; requesting a replacement")
-        await setState(.expired(restarting: true))
-        replaceGeneration()
+        guard await restart() else { return }
         return
       }
 
@@ -136,12 +149,13 @@ actor DeviceAuthorizationCoordinator {
         }
         if error.isActivationCodeExpired {
           Logger.app.debug("server expired device code; requesting a replacement")
-          await setState(.expired(restarting: true))
-          replaceGeneration()
+          guard await restart() else { return }
           return
         }
         if error.isRetryableTransportError {
-          Logger.app.debug("transient authorization polling error: \(error)")
+          // Transient transport failures back off.
+          interval = min(interval + 5, maxPollInterval)
+          Logger.app.debug("transient authorization polling error: \(error); interval \(interval)")
           continue
         }
         await fail(error)
@@ -152,6 +166,18 @@ actor DeviceAuthorizationCoordinator {
         return
       }
     }
+  }
+
+  /// Bounded restart: fresh polling generation until the cap is reached, then a terminal failure.
+  private func restart() async -> Bool {
+    restartCount += 1
+    guard restartCount < maxRestarts else {
+      await fail(DeviceAuthorizationError.restartsExhausted)
+      return false
+    }
+    await setState(.expired(restarting: true))
+    replaceGeneration()
+    return true
   }
 
   private func isCurrent(_ candidate: Int) -> Bool {

@@ -86,16 +86,21 @@ struct DeviceSettingsDisplay: Equatable {
   var serverLocation: Int
   var streamingTypeOptions: [DeviceSettingOptionDisplay]
   var serverLocationOptions: [DeviceSettingOptionDisplay]
+  /// Not editable here, but the save posts the whole settings object: carrying the server's current
+  /// values through keeps a location/quality change from clearing TLS or the mixed (HEVC + h264)
+  /// playlist that `DeviceService.syncCapabilities` turned on for AVPlayer.
+  var supportSsl: Bool = true
+  var mixedPlaylist: Bool = false
 
 
   /// Rebuilds the transport value for the save request (options come from the server unchanged).
   func toDTO() -> DeviceSettings {
     DeviceSettings(
-      supportSsl: false,
+      supportSsl: supportSsl,
       supportHevc: supportHevc,
       supportHdr: supportHdr,
       support4k: support4k,
-      mixedPlaylist: false,
+      mixedPlaylist: mixedPlaylist,
       streamingType: streamingType,
       serverLocation: serverLocation,
       streamingTypeOptions: streamingTypeOptions.map { DeviceSettingOption(id: $0.id, label: $0.label) },
@@ -109,7 +114,9 @@ struct DeviceSettingsDisplay: Equatable {
       streamingType: settings.streamingType,
       serverLocation: settings.serverLocation,
       streamingTypeOptions: settings.streamingTypeOptions.map(DeviceSettingOptionDisplay.from),
-      serverLocationOptions: settings.serverLocationOptions.map(DeviceSettingOptionDisplay.from))
+      serverLocationOptions: settings.serverLocationOptions.map(DeviceSettingOptionDisplay.from),
+      supportSsl: settings.supportSsl,
+      mixedPlaylist: settings.mixedPlaylist)
   }
 }
 

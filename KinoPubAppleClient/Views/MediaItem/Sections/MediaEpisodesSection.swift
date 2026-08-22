@@ -24,7 +24,10 @@ struct MediaEpisodesSection: View {
     if !seasons.isEmpty {
       let season = currentSeason(in: seasons)
       VStack(alignment: .leading, spacing: 12) {
-        seasonPicker(seasons: seasons, current: season)
+        franchisePicker
+        if model.franchiseSeasons.count <= 1 {
+          seasonPicker(seasons: seasons, current: season)
+        }
         ScrollViewReader { proxy in
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: 14) {
@@ -111,6 +114,10 @@ struct MediaEpisodesSection: View {
 
   /// Default to the season holding the last watched episode; fall back to the first season.
   private func currentSeason(in seasons: [MediaSeasonDisplay]) -> MediaSeasonDisplay {
+    if let id = model.selectedFranchiseID,
+       let match = seasons.first(where: { $0.number == id }) {
+      return match
+    }
     if let number = model.selectedSeasonNumber,
        let match = seasons.first(where: { $0.number == number }) {
       return match
@@ -131,6 +138,35 @@ struct MediaEpisodesSection: View {
     withAnimation {
       // Center the current episode horizontally so it's the focus when the series page opens.
       proxy.scrollTo(LegacyMediaIdentity.episodeID(for: resume.episodeID), anchor: .center)
+    }
+  }
+
+  /// The provider's franchise chips (sibling seasons) above the episodes; selecting one switches
+  /// the episode shelf in place (the details of each season are prefetched by the model).
+  @ViewBuilder
+  private var franchisePicker: some View {
+    let entries = model.franchiseSeasons
+    if entries.count > 1 {
+      // The picker id is the season number; the current series' season is the default selection.
+      let currentSeason = model.currentFranchiseSeason
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 8) {
+          ForEach(entries, id: \.number) { entry in
+            let selected = entry.number == (model.selectedFranchiseID ?? currentSeason)
+            Button {
+              withAnimation(.easeInOut(duration: 0.18)) {
+                model.selectedFranchiseID = entry.number == currentSeason ? nil : entry.number
+              }
+            } label: {
+              SeasonChip(title: "\(("Season".localized)) \(entry.number)", selected: selected)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+          }
+        }
+        .padding(.horizontal, 20)
+      }
+      .scrollIndicators(.hidden)
     }
   }
 
