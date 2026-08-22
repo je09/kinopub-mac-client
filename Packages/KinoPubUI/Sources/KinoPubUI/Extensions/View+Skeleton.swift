@@ -11,10 +11,6 @@ public extension View {
   func skeleton(enabled: Bool, size: CGSize? = nil) -> some View {
     modifier(KinoPubSkeletonModifier(enabled: enabled, size: size))
   }
-
-  func multilineSkeleton(enabled: Bool, size: CGSize? = nil) -> some View {
-    modifier(KinoPubSkeletonModifier(enabled: enabled, size: size))
-  }
 }
 
 private struct KinoPubSkeletonModifier: ViewModifier {
