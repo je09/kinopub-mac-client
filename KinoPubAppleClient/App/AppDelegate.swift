@@ -2,8 +2,6 @@
 //  AppDelegate.swift
 //  KinoPubAppleClient
 //
-//  Created by Kirill Kunst on 24.07.2023.
-//
 
 import AppKit
 

@@ -2,8 +2,6 @@
 //  MediaItemView.swift
 //  KinoPubAppleClient
 //
-//  Created by Kirill Kunst on 28.07.2023.
-//
 //  Composition only: owns screen state, sheets and the section stack. Section rendering lives in
 //  `Sections/`; behavior lives in `MediaItemModel` and its loaders.
 //

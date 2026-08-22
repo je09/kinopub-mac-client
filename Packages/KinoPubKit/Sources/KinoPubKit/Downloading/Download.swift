@@ -2,32 +2,26 @@
 //  Download.swift
 //
 //
-//  Created by Kirill Kunst on 22.07.2023.
-//
 
 import Foundation
 import KinoPubLogging
 import OSLog
 
-/// `Download` represents a downloadable resource. It provides methods for controlling the download,
-/// such as pausing and resuming, and notifies about the progress through a progress handler.
+/// A downloadable resource: control (pause/resume), progress, and completion notifications.
 @MainActor
 public final class Download<Meta: Codable & Equatable & Sendable>: ObservableObject {
-  /// The state of the download, such as not started, queued, in progress, or paused.
+  /// Lifecycle state of the download.
   public enum State: String {
     case notStarted
     case queued
     case inProgress
     case paused
   }
-  
-  /// URL for the download
+
   public let url: URL
 
-  /// The current state of the download.
   public internal(set) var state: State = .notStarted
 
-  /// Progress value
   @Published public private(set) var progress: Float = 0.0
 
   /// Bytes received so far and the expected total (for size / ETA display).

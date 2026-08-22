@@ -2,8 +2,6 @@
 //  RemoveBookmarkFolderRequest.swift
 //
 //
-//  Created by Claude Opus 4.8 on 25.06.2026.
-//
 
 import Foundation
 

@@ -2,8 +2,6 @@
 //  WindowSettings.swift
 //  KinoPubAppleClient
 //
-//  Created by Kirill Kunst on 28.10.2023.
-//
 
 import AppKit
 import Foundation

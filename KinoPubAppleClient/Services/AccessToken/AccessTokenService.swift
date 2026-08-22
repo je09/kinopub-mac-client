@@ -2,8 +2,6 @@
 //  AccessTokenService.swift
 //  KinoPubAppleClient
 //
-//  Created by Kirill Kunst on 27.07.2023.
-//
 
 import Foundation
 

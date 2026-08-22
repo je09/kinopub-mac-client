@@ -2,8 +2,6 @@
 //  BookmarkView.swift
 //  KinoPubAppleClient
 //
-//  Created by Kirill Kunst on 6.08.2023.
-//
 
 import Foundation
 import SwiftUI
