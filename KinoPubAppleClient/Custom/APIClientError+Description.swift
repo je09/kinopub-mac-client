@@ -8,11 +8,7 @@
 import Foundation
 import KinoPubBackend
 
-extension APIClientError: @retroactive CustomStringConvertible {
-  public var description: String {
-    errorDescription ?? "Unknown KinoPub API error"
-  }
-  
+extension APIClientError {
   var isAuthorizationPending: Bool {
     backendError?.errorCode == .authorizationPending
   }
@@ -27,9 +23,7 @@ extension APIClientError: @retroactive CustomStringConvertible {
   
   var isRetryableTransportError: Bool {
     guard case .networkError(let error) = self, !(error is BackendError) else { return false }
-    if error is URLError { return true }
-    let nsError = error as NSError
-    return nsError.domain == NSURLErrorDomain
+    return (error as NSError).domain == NSURLErrorDomain
   }
   
   private var backendError: BackendError? {

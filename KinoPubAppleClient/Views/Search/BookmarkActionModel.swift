@@ -18,14 +18,14 @@ final class BookmarkActionModel: ObservableObject {
   @Published private(set) var isLoading = true
   @Published private(set) var isMutating = false
 
-  private let membershipProvider: any BookmarkFolderMembershipProviding
+  private let membershipProvider: KinoPubLibraryAdapter
   private let libraryState: LibraryViewState
   private let errorHandler: ErrorHandler
   private var cancellable: AnyCancellable?
 
   init(
     item: MediaSummary,
-    membershipProvider: any BookmarkFolderMembershipProviding,
+    membershipProvider: KinoPubLibraryAdapter,
     libraryState: LibraryViewState,
     errorHandler: ErrorHandler
   ) {

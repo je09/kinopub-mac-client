@@ -186,38 +186,8 @@ struct MediaHeroSection: View {
     if model.canDownload {
       downloadButton
     }
-    if FeatureFlags.threeDEnabled, heroDisplay.isThreeDimensional {
-      threeDModeButton
-    }
     // Trailer button removed from the hero — the Trailers shelf below already exposes it.
     // Like/dislike moved next to the ratings (see `voteControl`).
-  }
-
-  /// 3D view-mode picker for 3D titles (Side-by-Side / Over-Under × 2D / Anaglyph). Writes the
-  /// shared preference the player reads — on a flat screen true stereo can't be shown, so it's either
-  /// one eye as 2D or a red-cyan anaglyph (for glasses).
-  @ViewBuilder
-  private var threeDModeButton: some View {
-    Menu {
-      ForEach(ThreeDMode.allCases) { mode in
-        Button {
-          model.setPreferredThreeDMode(mode)
-        } label: {
-          if model.preferredThreeDMode == mode {
-            Label(mode.title.localized, systemImage: "checkmark")
-          } else {
-            Text(mode.title.localized)
-          }
-        }
-      }
-    } label: {
-      circleIcon("cube")
-    }
-    .menuIndicator(.hidden)
-    .menuStyle(.button)
-    .buttonStyle(.plain)
-    .fixedSize()
-    .accessibilityLabel("3D mode")
   }
 
   private var watchlistButton: some View {

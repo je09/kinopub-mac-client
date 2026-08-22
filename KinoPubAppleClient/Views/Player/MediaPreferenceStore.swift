@@ -13,14 +13,9 @@ final class MediaPreferenceStore {
   }
 
   var streamQuality: StreamQuality { preferences.streamQuality }
-  var threeDMode: ThreeDMode { preferences.threeDMode }
 
   func setStreamQuality(_ quality: StreamQuality) {
     preferences.setStreamQuality(quality)
-  }
-
-  func setThreeDMode(_ mode: ThreeDMode) {
-    preferences.setThreeDMode(mode)
   }
 
   func applyPreferredAudio(to item: AVPlayerItem, itemID: ContentID?) async {

@@ -1,5 +1,4 @@
 import AVFoundation
-import CoreImage
 import KinoPubBackend
 import KinoPubDomain
 import KinoPubKit
@@ -403,19 +402,6 @@ final class AVPlayerControllerTests: XCTestCase {
   }
 }
 
-@MainActor
-final class ThreeDVideoCompositionTests: XCTestCase {
-  func testEyeExtractionRestoresFullFrameExtent() {
-    let image = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 1920, height: 1080))
-
-    for mode in [ThreeDMode.sbsMono, .ouMono] {
-      let eyes = ThreeDVideoComposition.eyeImages(source: image, mode: mode)
-      XCTAssertEqual(eyes.left.extent, image.extent)
-      XCTAssertEqual(eyes.right.extent, image.extent)
-    }
-  }
-}
-
 final class VideoContentPlaybackSourceRemoteFailureMessageTests: XCTestCase {
   func test403IsWordedAsRateLimitForKinoPub() {
     let remote = VideoContentPlaybackSourceRemote(contentService: VideoContentServiceMock())
@@ -569,14 +555,6 @@ final class SubtitleMaterializationTests: XCTestCase {
           subtitleURL: URL(string: "https://smotret-anime.com/translations/vtt/42")!),
         subtitleData: vtt),
       subtitleMaterializer: SystemSubtitleFileMaterializer())
-    let descriptor = PlaybackSourceDescriptor(
-      contentID: ContentID(provider: .anime365, integerValue: 42),
-      mediaID: 42,
-      episodeID: nil,
-      files: [],
-      trailerURL: nil,
-      isThreeDimensional: false)
-
     let localURL = try await XCTUnwrapAsync(
       await repository.materializeSubtitle(
         for: URL(string: "https://smotret-anime.com/translations/vtt/42")!))

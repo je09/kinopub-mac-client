@@ -9,7 +9,7 @@ import Foundation
 import KinoPubBackend
 
 extension Key where Value: Token {
-  static var token: Key { .init(rawValue: "com.kunst.kinopub.token") }
+  nonisolated static var token: Key { .init(rawValue: "com.kunst.kinopub.token") }
 }
 
 nonisolated public final class AccessTokenServiceImpl: AccessTokenService, Sendable {

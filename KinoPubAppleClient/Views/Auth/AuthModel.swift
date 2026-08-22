@@ -62,13 +62,6 @@ final class AuthModel: ObservableObject {
     platform.copyText(deviceCode)
   }
 
-  /// Human-friendly activation page (host + path, without the scheme), e.g. "kino.pub/device".
-  var activationDisplayURL: String {
-    guard let url = URL(string: verificationURL), let host = url.host else { return verificationURL }
-    let path = url.path
-    return path.isEmpty || path == "/" ? host : host + path
-  }
-
   func openActivationURL() {
     guard let url = URL(string: verificationURI) else { return }
 

@@ -340,14 +340,13 @@ actor PlaybackSourceRepository {
   }
 
   nonisolated private func progressiveURL(in files: [PlaybackFile]) -> URL? {
-    let value = BestVideoQualityFinder.bestProgressiveURL(for: files)
-    return value.isEmpty ? nil : URL(string: value)
+    guard let value = progressiveFile(in: files)?.httpURL, !value.isEmpty else { return nil }
+    return URL(string: value)
   }
 
   /// The file backing `progressiveURL`, so a fresh URL is minted for the same rendition.
   nonisolated private func progressiveFile(in files: [PlaybackFile]) -> PlaybackFile? {
-    let value = BestVideoQualityFinder.bestProgressiveURL(for: files)
-    return files.first { $0.httpURL == value }
+    files.max { $0.height < $1.height }
   }
 
   nonisolated private func preferredFile(in files: [PlaybackFile], maximumResolution: Int?) -> PlaybackFile? {

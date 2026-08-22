@@ -78,7 +78,7 @@ class BookmarkModel: ObservableObject {
     case .title:
       return items.sorted { $0.localizedTitle.localizedCaseInsensitiveCompare($1.localizedTitle) == .orderedAscending }
     case .year:
-      return items.sorted { ($0.year ?? 0) > ($1.year ?? 0) }
+      return items.sorted { $0.year > $1.year }
     case .imdb:
       return items.sorted { ($0.imdbRating ?? 0) > ($1.imdbRating ?? 0) }
     case .kinopoisk:
@@ -96,7 +96,7 @@ class BookmarkModel: ObservableObject {
       // Defensive dedup: provider lists (e.g. Anime365 favorites) may repeat an entry, and
       // SwiftUI grids crash on duplicate ids.
       items = Self.deduplicated(try await bookmarkItemsRepository.items(in: folder.id))
-      await pageCache?.save(folder: folder, items: items)
+      pageCache?.save(folder: folder, items: items)
       await libraryState.reconcileBookmarkFolder(
         folderId: folder.id,
         itemIds: items.map(\.id))

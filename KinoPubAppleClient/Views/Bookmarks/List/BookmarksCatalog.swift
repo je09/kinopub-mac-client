@@ -94,7 +94,7 @@ class BookmarksCatalog: ObservableObject {
       let replacementID = try await libraryState.renameBookmarkFolder(
         id: folder.id, title: trimmed, itemIds: loadedItems.map(\.id))
       folderItems.removeValue(forKey: folder.id)
-      if let renamed = LibraryFolder(id: replacementID, title: trimmed) {
+      if LibraryFolder(id: replacementID, title: trimmed) != nil {
         folderItems[replacementID] = loadedItems
       }
     } catch {

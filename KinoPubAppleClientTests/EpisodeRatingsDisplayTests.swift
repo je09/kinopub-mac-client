@@ -40,8 +40,7 @@ final class EpisodeRatingsDisplayTests: XCTestCase {
       episodeRatingsService: StubRatingsService(ratings: ratings),
       extrasService: media.extrasService,
       episodesProvider: StubEpisodesProvider(metadata: metadata),
-      creditsProvider: StubCreditsProvider(cast: [], directors: []),
-      preferences: media.preferences)
+      creditsProvider: StubCreditsProvider(cast: [], directors: []))
 
     model.setEpisodeRatingsVisible(true)
     model.fetchData()
@@ -83,8 +82,7 @@ final class EpisodeRatingsDisplayTests: XCTestCase {
       episodeRatingsService: StubRatingsService(ratings: ratings),
       extrasService: media.extrasService,
       episodesProvider: StubEpisodesProvider(metadata: [:]),
-      creditsProvider: StubCreditsProvider(cast: [], directors: []),
-      preferences: media.preferences)
+      creditsProvider: StubCreditsProvider(cast: [], directors: []))
 
     model.setEpisodeRatingsVisible(true)
     model.fetchData()
@@ -125,8 +123,7 @@ final class EpisodeRatingsDisplayTests: XCTestCase {
       episodeRatingsService: StubRatingsService(ratings: ratings),
       extrasService: media.extrasService,
       episodesProvider: StubEpisodesProvider(metadata: metadata),
-      creditsProvider: StubCreditsProvider(cast: [], directors: []),
-      preferences: media.preferences)
+      creditsProvider: StubCreditsProvider(cast: [], directors: []))
 
     // Data loads regardless of the toggle (cached across sessions); the badge is display-gated.
     model.fetchData()
@@ -157,8 +154,7 @@ final class EpisodeRatingsDisplayTests: XCTestCase {
       seasonDownloadManager: media.seasonDownloadManager,
       episodeRatingsService: StubRatingsService(ratings: [:]),
       extrasService: media.extrasService,
-      creditsProvider: StubCreditsProvider(cast: ["Anna Akana", "Anna Akana", "Bob"]),
-      preferences: media.preferences)
+      creditsProvider: StubCreditsProvider(cast: ["Anna Akana", "Anna Akana", "Bob"]))
     model.injectDetails(details)
     model.fetchData()
     // (fetch resolves enrichment; the credits provider is the flag-bearer for the dedup assert)

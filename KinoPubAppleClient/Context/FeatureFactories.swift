@@ -79,7 +79,6 @@ struct BrowseFeatureFactory {
   let collectionsRepository: any CollectionsRepository
   let searchRepository: any SearchRepository
   let catalogRepository: any CatalogRepository
-  let filterOptions: any FilterOptionsProviding
   let recentsRepository: any RecentSearchRepository
   let localProgressStore: LocalWatchProgressStore
   let authState: AuthState
@@ -119,7 +118,7 @@ struct BrowseFeatureFactory {
   func makeFilterModel(kind: MediaKind = .movie, initialFilter: MediaQuery? = nil) -> FilterModel {
     FilterModel(
       kind: kind,
-      options: filterOptions,
+      contentService: contentService,
       initialFilter: initialFilter)
   }
 
@@ -222,7 +221,6 @@ struct MediaFeatureFactory {
   let contentService: VideoContentService
   let searchRepository: any SearchRepository
   let kinoSearchAdapter: any SearchRepository
-  let mediaDetailsRepository: any MediaDetailsRepository
   /// Anime365 catalog (details + favorites); nil for previews without the provider.
   let anime365Catalog: Anime365CatalogAdapter?
   /// Anime365 animelist status sync; nil for previews without the provider.
@@ -248,7 +246,6 @@ struct MediaFeatureFactory {
   let localProgressStore: LocalWatchProgressStore
   let seasonDownloadManager: SeasonDownloadManager
   let libraryState: LibraryViewState
-  let commentsRepository: any CommentsRepository
   let extrasService: any MediaExtrasProviding
   let reviewsProvider: any ReviewsProviding
   let imagesProvider: any IMDbImagesProviding
@@ -285,15 +282,7 @@ struct MediaFeatureFactory {
       seasonDownloadManager: seasonDownloadManager,
       episodeRatingsService: episodeRatingsService,
       extrasService: extrasService,
-      reviewsProvider: reviewsProvider,
-      preferences: preferences)
-  }
-
-  @MainActor func makeMediaDetailsModel(contentID: ContentID) -> MediaDetailsModel {
-    MediaDetailsModel(
-      contentID: contentID,
-      repository: mediaDetailsRepository,
-      errorHandler: errorHandler)
+      reviewsProvider: reviewsProvider)
   }
 
   /// kino.pub details loader: transport fetch + domain mapping.
@@ -339,9 +328,6 @@ struct MediaFeatureFactory {
           for: contentID, episode: episodeID, translation: nil).url
       },
       franchiseProvider: anime365Franchise,
-      franchiseSeasonRouteProvider: { contentID in
-        Route.content(contentID) as any Hashable
-      },
       detailCache: mediaDetailCache,
       downloadFileProvider: { [playback = anime365Playback] contentID, episode in
         guard let playback else { return [] }
@@ -360,8 +346,7 @@ struct MediaFeatureFactory {
       reviewsProvider: reviewsProvider,
       imagesProvider: imagesProvider,
       episodesProvider: episodesProvider,
-      creditsProvider: creditsProvider,
-      preferences: preferences)
+      creditsProvider: creditsProvider)
   }
 
   /// Provider-neutral route resolution for a qualified content id. Provider dispatch happens in the
@@ -379,10 +364,6 @@ struct MediaFeatureFactory {
     default:
       return .unavailable(contentID)
     }
-  }
-
-  @MainActor func makeCommentsStore(mediaID: Int) -> CommentsStore {
-    CommentsStore(mediaID: mediaID, repository: commentsRepository)
   }
 
 

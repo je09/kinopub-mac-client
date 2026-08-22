@@ -200,7 +200,7 @@ struct AppDependencies {
         defaults.removeObject(forKey: accountKeyDefaultsKey)
         // Session-scoped state must not survive into the next account; the Anime365 session is
         // untouched (ADR-0003 §5).
-        await localProgressStore.clear(provider: .kinoPub)
+        localProgressStore.clear(provider: .kinoPub)
         mediaDetailCache.clearAll()
         bookmarkPageCache.clearAll()
         homeFeedCache.clearAll()
@@ -216,8 +216,7 @@ struct AppDependencies {
     let windowSettings = WindowSettings(
       persistence: settingsPersistence,
       windowLevel: .live)
-    let sectionVisibility = SectionVisibilityStore(
-      persistence: UserDefaultsSectionVisibilityPersistence(defaults: defaults))
+    let sectionVisibility = SectionVisibilityStore(defaults: defaults)
     let playerWindowCoordinator = PlayerWindowCoordinator()
 
     let storageRepository = StorageUsageRepository(
@@ -255,13 +254,11 @@ struct AppDependencies {
       searchRepository: aggregatingSearchRepository,
       kinoSearchAdapter: kinoSearchAdapter,
       catalogRepository: CatalogRepositoryAdapter(client: apiClient),
-      mediaDetailsRepository: MediaDetailsRepositoryAdapter(client: apiClient),
       recentsRepository: recentsRepository,
       mediaDetailCache: mediaDetailCache,
       bookmarkPageCache: bookmarkPageCache,
       homeFeedCache: homeFeedCache,
       mediaSession: mediaSession,
-      commentsRepository: CommentsRepositoryAdapter(client: apiClient),
       extrasService: KinopoiskExtrasAdapter(service: KinopoiskExtrasService(session: auxiliarySession)),
       episodeRatingsService: IMDbEpisodeRatingsService(session: auxiliarySession),
       downloadedFilesDatabase: downloadedFilesDatabase,
@@ -386,8 +383,7 @@ struct AppDependencies {
     let windowSettings = WindowSettings(
       persistence: settingsPersistence,
       windowLevel: .disabled)
-    let sectionVisibility = SectionVisibilityStore(
-      persistence: InMemorySectionVisibilityPersistence())
+    let sectionVisibility = SectionVisibilityStore()
     let playerWindowCoordinator = PlayerWindowCoordinator()
 
     let previewCacheDirectory = FileManager.default.temporaryDirectory
@@ -413,13 +409,11 @@ struct AppDependencies {
       searchRepository: SearchRepositoryStub(),
       kinoSearchAdapter: SearchRepositoryStub(),
       catalogRepository: CatalogRepositoryStub(),
-      mediaDetailsRepository: MediaDetailsRepositoryStub(),
       recentsRepository: InMemoryRecentSearchRepository(),
       mediaDetailCache: mediaDetailCache,
       bookmarkPageCache: bookmarkPageCache,
       homeFeedCache: homeFeedCache,
       mediaSession: previewSession,
-      commentsRepository: PreviewCommentsRepository(),
       extrasService: EmptyMediaExtrasService(),
       episodeRatingsService: NoopEpisodeRatingsService(),
       downloadedFilesDatabase: downloadedFilesDatabase,
@@ -511,13 +505,11 @@ struct AppDependencies {
     searchRepository: any SearchRepository,
     kinoSearchAdapter: any SearchRepository,
     catalogRepository: any CatalogRepository,
-    mediaDetailsRepository: any MediaDetailsRepository,
     recentsRepository: any RecentSearchRepository,
     mediaDetailCache: MediaDetailCache,
     bookmarkPageCache: BookmarkPageCache,
     homeFeedCache: HomeFeedCache,
     mediaSession: URLSession,
-    commentsRepository: any CommentsRepository,
     extrasService: any MediaExtrasProviding,
     episodeRatingsService: any EpisodeRatingsService,
     downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
@@ -570,7 +562,6 @@ struct AppDependencies {
         collectionsRepository: collectionsRepository,
         searchRepository: searchRepository,
         catalogRepository: catalogRepository,
-        filterOptions: KinoPubFilterOptionsProvider(contentService: contentService),
         recentsRepository: recentsRepository,
         localProgressStore: localProgressStore,
         authState: authState,
@@ -591,7 +582,6 @@ struct AppDependencies {
         contentService: contentService,
         searchRepository: searchRepository,
         kinoSearchAdapter: kinoSearchAdapter,
-        mediaDetailsRepository: mediaDetailsRepository,
         anime365Catalog: anime365Provider.catalog,
         anime365Animelist: anime365Provider.animelist,
         anime365Playback: anime365Provider.playback,
@@ -605,7 +595,6 @@ struct AppDependencies {
         localProgressStore: localProgressStore,
         seasonDownloadManager: seasonDownloadManager,
         libraryState: libraryState,
-        commentsRepository: commentsRepository,
         extrasService: extrasService,
         reviewsProvider: AniListReviewsProvider(session: mediaSession),
         imagesProvider: IMDbImagesProvider(session: mediaSession),
@@ -722,8 +711,4 @@ extension Anime365CatalogAdapter: SecondaryHomeFeedProviding {
       query: MediaQuery(year: String(year), limit: limit),
       forceRefresh: forceRefresh).items
   }
-}
-
-private struct PreviewCommentsRepository: CommentsRepository {
-  func comments(for mediaID: Int) async throws -> [KinoPubDomain.Comment] { [] }
 }

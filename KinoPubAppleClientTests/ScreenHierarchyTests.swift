@@ -47,7 +47,6 @@ final class ScreenHierarchyTests: XCTestCase {
     _ = features.profile.makeDeviceSettingsModel()
     _ = features.profile.makeDevicesModel()
     _ = features.media.makeMediaItemModel(id: 1)
-    _ = features.media.makeCommentsStore(mediaID: 1)
     _ = features.media.makePlayerManager(
       item: PlaybackItem(
         contentID: ContentID(provider: .kinoPub, integerValue: 1)!,
