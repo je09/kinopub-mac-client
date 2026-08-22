@@ -12,24 +12,9 @@ struct BookmarkFolderMembership: Equatable, Sendable {
   let folderIDs: Set<BookmarkFolderID>
 }
 
-nonisolated protocol BookmarkFolderMembershipProviding: Sendable {
-  func membership(for contentID: ContentID) async throws -> BookmarkFolderMembership
-}
-
-/// Transitional folder-session capability while bookmark screens still render the legacy DTO.
-nonisolated protocol BookmarkFolderSessionProviding: Sendable {
-  func fetchFolders(for providerID: ProviderID) async throws -> [Bookmark]
-  func createFolder(title: String, providerID: ProviderID) async throws -> BookmarkFolderID
-  func removeFolder(id: BookmarkFolderID) async throws
-}
-
 /// All kino.pub library transport behavior lives in this adapter. The local repository and
 /// Presentation depend only on provider-neutral capabilities.
-nonisolated struct KinoPubLibraryAdapter:
-  LibrarySynchronizing,
-  BookmarkFolderMembershipProviding,
-  BookmarkFolderSessionProviding
-{
+nonisolated struct KinoPubLibraryAdapter: LibrarySynchronizing {
   enum AdapterError: Error {
     case unsupportedProvider(ProviderID)
     case unsupportedContentID(ContentID)

@@ -55,7 +55,7 @@ final class LibraryViewState: ObservableObject {
   // MARK: - Façade dependencies (not owned — queried live)
 
   private let repository: LibraryRepository
-  private let folderSession: any BookmarkFolderSessionProviding
+  private let folderSession: KinoPubLibraryAdapter
   private let downloadManager: DownloadManager<DownloadMeta>
   private let downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
   private let fileMetadata: any FileMetadataReading
@@ -72,7 +72,7 @@ final class LibraryViewState: ObservableObject {
 
   init(
     repository: LibraryRepository,
-    folderSession: any BookmarkFolderSessionProviding,
+    folderSession: KinoPubLibraryAdapter,
     downloadManager: DownloadManager<DownloadMeta>,
     downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
     fileMetadata: any FileMetadataReading

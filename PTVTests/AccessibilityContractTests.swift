@@ -23,8 +23,7 @@ final class AccessibilityContractTests: XCTestCase {
       AccessibilityID.searchDiscovery,
       AccessibilityID.searchLiveResults,
       AccessibilityID.searchCommittedResults,
-      AccessibilityID.searchPartialFailure,
-      AccessibilityID.playerError
+      AccessibilityID.searchPartialFailure
     ]
     
     XCTAssertEqual(Set(identifiers).count, identifiers.count)
@@ -32,7 +31,6 @@ final class AccessibilityContractTests: XCTestCase {
     XCTAssertEqual(AccessibilityID.homeScreen, "home.screen")
     XCTAssertEqual(AccessibilityID.detailScreen, "detail.screen")
     XCTAssertEqual(AccessibilityID.searchScreen, "search.screen")
-    XCTAssertEqual(AccessibilityID.playerError, "player.error")
   }
 
   func testAppearancePaletteSnapshots() throws {

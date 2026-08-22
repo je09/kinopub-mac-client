@@ -1,28 +1,5 @@
 import Foundation
 
-nonisolated enum ThreeDMode: String, CaseIterable, Identifiable, Sendable {
-  case off
-  case sbsMono
-  case sbsAnaglyph
-  case ouMono
-  case ouAnaglyph
-
-  var id: String { rawValue }
-
-  var title: String {
-    switch self {
-    case .off: return "3D: Off"
-    case .sbsMono: return "Side-by-Side · 2D"
-    case .sbsAnaglyph: return "Side-by-Side · Anaglyph"
-    case .ouMono: return "Over-Under · 2D"
-    case .ouAnaglyph: return "Over-Under · Anaglyph"
-    }
-  }
-
-  var isSideBySide: Bool { self == .sbsMono || self == .sbsAnaglyph }
-  var isAnaglyph: Bool { self == .sbsAnaglyph || self == .ouAnaglyph }
-}
-
 nonisolated enum WatchMode: Hashable, Sendable {
   case media
   case trailer

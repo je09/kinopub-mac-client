@@ -55,11 +55,6 @@ class MediaCatalog: ObservableObject {
     return count
   }
 
-  /// Whether the sort differs from the section default (drives the sort dot).
-  var isSortNonDefault: Bool {
-    sort != .updated
-  }
-
   init(
     catalogRepository: any CatalogRepository,
     searchRepository: any SearchRepository,

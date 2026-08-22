@@ -19,7 +19,6 @@ struct FilterView: View {
   private let onClear: () -> Void
 
   private let yearRange = Array(1912...2026)
-  private let ratingRange = Array(0...10)
 
   init(
     model: @autoclosure @escaping () -> FilterModel,

@@ -52,7 +52,7 @@ actor AccessTokenCredentialRefresher: CredentialRefreshing {
 
   init(
     baseURL: String,
-    configuration: Configuration,
+    configuration: BundleConfiguration,
     accessTokenService: AccessTokenService,
     session: URLSessionProtocol
   ) {

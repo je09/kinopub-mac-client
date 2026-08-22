@@ -25,7 +25,6 @@ struct MediaItemView: View {
   @StateObject private var itemModel: MediaItemModel
   
   @State private var plotExpanded: Bool = false
-  @State private var showComments: Bool = false
   @State private var showCastCrew: Bool = false
   @State private var showFacts: Bool = false
   @State private var showReviews: Bool = false
@@ -101,11 +100,6 @@ struct MediaItemView: View {
     .background(Color.clear)
     .accessibilityIdentifier(AccessibilityID.detailScreen)
     .preference(key: WindowHeroMediaPreferenceKey.self, value: windowBackdropMedia)
-    .sheet(isPresented: $showComments) {
-      CommentsView(
-        store: features.media.makeCommentsStore(mediaID: itemModel.mediaItemId)
-      )
-    }
     .sheet(
       isPresented: $showCastCrew,
       onDismiss: {
@@ -220,7 +214,6 @@ struct MediaItemView: View {
       display: itemModel.metadataDisplay(
         usesSidebar: usesSidebarSections,
         openSection: openCategorySection))
-    MediaCommentsSection(showComments: $showComments, isSkeleton: isSkeleton)
   }
 
   private var updateHeroOffset: (CGFloat) -> Void {

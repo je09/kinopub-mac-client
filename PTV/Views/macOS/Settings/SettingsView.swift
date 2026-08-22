@@ -265,8 +265,11 @@ struct SettingsView: View {
   }
 
   private var appVersionDescription: String {
-    let base = "\(Bundle.main.appVersionLong) (\(Bundle.main.appBuild))"
-    return Bundle.main.gitRevision.map { "\(base) · \($0)" } ?? base
+    let info = Bundle.main.infoDictionary ?? [:]
+    let base = "\(info["CFBundleShortVersionString"] as? String ?? "⚠️") (\(info["CFBundleVersion"] as? String ?? "⚠️"))"
+    guard let revision = info["KinoPubGitRevision"] as? String,
+          !revision.hasPrefix("$("), revision != "⚠️" else { return base }
+    return "\(base) · \(revision)"
   }
 
   @ViewBuilder

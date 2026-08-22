@@ -52,15 +52,13 @@ final class AVPlayerController {
 
   func replaceCurrentItem(
     url: URL,
-    maximumResolution: CGSize?,
-    videoComposition: AVVideoComposition? = nil
+    maximumResolution: CGSize?
   ) -> AVPlayerItem {
     removeItemObservers()
     // External subtitles (Anime365 VTT) are rendered by the player's own cue overlay; no
     // AVComposition is needed, which keeps remote playback free of synchronous track loading.
     let item = AVPlayerItem(url: url)
     item.preferredMaximumResolution = maximumResolution ?? .zero
-    item.videoComposition = videoComposition
     player.replaceCurrentItem(with: item)
 
     statusObservation = item.observe(\.status, options: [.new, .initial]) { [weak self, weak item] observed, _ in

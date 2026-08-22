@@ -7,11 +7,7 @@
 
 import Foundation
 
-nonisolated protocol KeyRepresentable: Sendable {
-  var rawValue: String { get }
-}
-
-nonisolated struct Key<Value>: KeyRepresentable, Sendable {
+nonisolated struct Key<Value>: Sendable {
   public let rawValue: String
   public init(rawValue: String) {
     self.rawValue = rawValue

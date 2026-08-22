@@ -11,12 +11,12 @@ import KinoPubBackend
 nonisolated final class AuthorizationServiceImpl: AuthorizationService, Sendable {
   
   private let apiClient: any HTTPClient
-  private let configuration: Configuration
+  private let configuration: BundleConfiguration
   private let accessTokenService: AccessTokenService
   private let credentialRefresher: any CredentialRefreshing
   
   init(apiClient: any HTTPClient,
-       configuration: Configuration,
+       configuration: BundleConfiguration,
        accessTokenService: AccessTokenService,
        credentialRefresher: any CredentialRefreshing) {
     self.apiClient = apiClient
