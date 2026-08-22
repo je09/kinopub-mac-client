@@ -72,14 +72,6 @@ public enum LibrarySynchronizationResult: Equatable, Sendable {
   case voteCommitted(ContentVoteResult)
 }
 
-public protocol LibraryReading: Sendable {
-  func state(for contentID: ContentID) async -> LibraryItemState
-}
-
-public protocol LibraryMutating: Sendable {
-  func apply(_ mutation: LibraryMutation, to contentID: ContentID) async throws
-}
-
 /// Remote synchronization capability. Implementations belong to provider data adapters; local
 /// library ownership and optimistic state remain independent of transport behavior.
 public protocol LibrarySynchronizing: Sendable {

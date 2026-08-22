@@ -10,13 +10,6 @@ public struct TranslationsListRequest: Endpoint {
   }
 }
 
-/// `GET /translations/{id}` — one translation.
-public struct TranslationDetailRequest: Endpoint {
-  public let id: Int
-  public init(id: Int) { self.id = id }
-  public var path: String { "/translations/\(id)" }
-}
-
 /// `GET /translations/embed/{id}` — playback/embed data for a translation.
 public struct TranslationEmbedRequest: Endpoint {
   public let id: Int

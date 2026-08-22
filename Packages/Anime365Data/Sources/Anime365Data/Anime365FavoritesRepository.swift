@@ -40,11 +40,3 @@ public struct FavoritesListRequest: Endpoint {
   public init() {}
   public var path: String { "/series/favorites" }
 }
-
-/// `POST /api/series/{id}/favorite` — toggles a series in the user's favorites.
-public struct FavoriteToggleRequest: Endpoint {
-  public let id: Int
-  public init(id: Int) { self.id = id }
-  public var path: String { "/series/\(id)/favorite" }
-  public var method: HTTPMethod { .post }
-}
