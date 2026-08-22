@@ -280,16 +280,6 @@
     "%@: " : {
 
     },
-    "%@%lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@%2$lld"
-          }
-        }
-      }
-    },
     "%d episodes queued" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -453,6 +443,7 @@
       }
     },
     "3D mode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -498,6 +489,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "200 по ширине"
+          }
+        }
+      }
+    },
+    "A network error occurred (%@)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A network error occurred (%@)."
+          }
+        }
+      }
+    },
+    "A network error occurred: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A network error occurred: %@"
           }
         }
       }
@@ -6388,6 +6401,28 @@
         }
       }
     },
+    "Couldn't reach the KinoPub server. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't reach the KinoPub server. Try again."
+          }
+        }
+      }
+    },
+    "Couldn't reach the video server. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't reach the video server. Try again."
+          }
+        }
+      }
+    },
     "Couldn't start download" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -9939,6 +9974,23 @@
     "Email" : {
 
     },
+    "Enable experimental features" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enable experimental features"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включить экспериментальные функции"
+          }
+        }
+      }
+    },
     "English" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10339,6 +10391,40 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "epizod"
+          }
+        }
+      }
+    },
+    "Experimental" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экспериментальное"
+          }
+        }
+      }
+    },
+    "Experimental: Anime365 connection is a preview feature and may change or break." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental: Anime365 connection is a preview feature and may change or break."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экспериментально: подключение Anime365 — предварительная функция, которая может измениться или сломаться."
           }
         }
       }
@@ -13702,6 +13788,17 @@
     },
     "KinoPub" : {
 
+    },
+    "KinoPub has received too many requests. Wait a minute, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KinoPub has received too many requests. Wait a minute, then try again."
+          }
+        }
+      }
     },
     "KinoPub Red" : {
       "extractionState" : "manual",
@@ -18998,6 +19095,17 @@
         }
       }
     },
+    "No internet connection. Check your connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No internet connection. Check your connection and try again."
+          }
+        }
+      }
+    },
     "No live broadcasts right now" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -21318,21 +21426,6 @@
           }
         }
       }
-    },    "Press Play to try again" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Press Play to try again"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нажмите Play, чтобы повторить попытку"
-          }
-        }
-      }
     },
     "Premiere" : {
       "extractionState" : "stale",
@@ -21431,6 +21524,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Premyera"
+          }
+        }
+      }
+    },
+    "Press Play to try again" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press Play to try again"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите Play, чтобы повторить попытку"
           }
         }
       }
@@ -25260,6 +25370,23 @@
         }
       }
     },
+    "Show experimental features. Note that they may be unfinished or buggy." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show experimental features. Note that they may be unfinished or buggy."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать экспериментальные функции. Обратите внимание: они могут быть недоделанными и содержать ошибки."
+          }
+        }
+      }
+    },
     "Show IMDb ratings on episodes" : {
 
     },
@@ -25629,6 +25756,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Войдите на сайте smotret-anime.com, чтобы привязать аккаунт."
+          }
+        }
+      }
+    },
+    "Sign in with an active subscription is required to watch this title." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with an active subscription is required to watch this title."
           }
         }
       }
@@ -26996,6 +27134,72 @@
         }
       }
     },
+    "The connection was lost while loading the video. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connection was lost while loading the video. Try again."
+          }
+        }
+      }
+    },
+    "The connection was lost. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connection was lost. Try again."
+          }
+        }
+      }
+    },
+    "The KinoPub server is having problems. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The KinoPub server is having problems. Try again later."
+          }
+        }
+      }
+    },
+    "The KinoPub server returned an unexpected response." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The KinoPub server returned an unexpected response."
+          }
+        }
+      }
+    },
+    "The KinoPub server returned HTTP %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The KinoPub server returned HTTP %@."
+          }
+        }
+      }
+    },
+    "The KinoPub session expired. Sign in again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The KinoPub session expired. Sign in again."
+          }
+        }
+      }
+    },
     "The registered API-client id from smotret-anime.app/api/clients. Needed to connect an Anime365 account." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -27009,6 +27213,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Зарегистрированный ID API-клиента с smotret-anime.app/api/clients. Нужен для подключения аккаунта Anime365."
+          }
+        }
+      }
+    },
+    "The request timed out. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The request timed out. Try again."
+          }
+        }
+      }
+    },
+    "The requested content was not found on KinoPub." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The requested content was not found on KinoPub."
+          }
+        }
+      }
+    },
+    "The video couldn't be played (%@). Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video couldn't be played (%@). Try again."
+          }
+        }
+      }
+    },
+    "The video is no longer available on the server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video is no longer available on the server."
+          }
+        }
+      }
+    },
+    "The video is taking too long to load. Check your connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video is taking too long to load. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "The video server is having problems. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video server is having problems. Try again later."
+          }
+        }
+      }
+    },
+    "The video server refused the stream. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video server refused the stream. Try again."
+          }
+        }
+      }
+    },
+    "The video was removed from the server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video was removed from the server."
           }
         }
       }
@@ -27447,6 +27739,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Bu boʻlim oflayn rejimda mavjud emas."
+          }
+        }
+      }
+    },
+    "This translation is no longer available on Anime365." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This translation is no longer available on Anime365."
           }
         }
       }
@@ -28137,6 +28440,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Добавить/убрать из смотрю"
+          }
+        }
+      }
+    },
+    "Too many requests. Please try again shortly." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many requests. Please try again shortly."
+          }
+        }
+      }
+    },
+    "Too many requests. Try again in %@ seconds." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many requests. Try again in %@ seconds."
+          }
+        }
+      }
+    },
+    "Too many requests. Wait a moment and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many requests. Wait a moment and try again."
           }
         }
       }
@@ -29400,6 +29736,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Nomaʼlum qurilma"
+          }
+        }
+      }
+    },
+    "unknown error" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unknown error"
           }
         }
       }
@@ -31851,361 +32198,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Yigʻish"
-          }
-        }
-      }
-    },
-    "Enable experimental features" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enable experimental features"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Включить экспериментальные функции"
-          }
-        }
-      }
-    },
-    "Experimental" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Experimental"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Экспериментальное"
-          }
-        }
-      }
-    },
-    "Experimental: Anime365 connection is a preview feature and may change or break." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Experimental: Anime365 connection is a preview feature and may change or break."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Экспериментально: подключение Anime365 — предварительная функция, которая может измениться или сломаться."
-          }
-        }
-      }
-    },
-    "Show experimental features. Note that they may be unfinished or buggy." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show experimental features. Note that they may be unfinished or buggy."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Показать экспериментальные функции. Обратите внимание: они могут быть недоделанными и содержать ошибки."
-          }
-        }
-      }
-    }
-,
-    "A network error occurred (%@)." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A network error occurred (%@)."
-          }
-        }
-      }
-    },
-    "A network error occurred: %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A network error occurred: %@"
-          }
-        }
-      }
-    },
-    "Couldn't reach the KinoPub server. Try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't reach the KinoPub server. Try again."
-          }
-        }
-      }
-    },
-    "Couldn't reach the video server. Try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't reach the video server. Try again."
-          }
-        }
-      }
-    },
-    "KinoPub has received too many requests. Wait a minute, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KinoPub has received too many requests. Wait a minute, then try again."
-          }
-        }
-      }
-    },
-    "No internet connection. Check your connection and try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No internet connection. Check your connection and try again."
-          }
-        }
-      }
-    },
-    "Sign in with an active subscription is required to watch this title." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in with an active subscription is required to watch this title."
-          }
-        }
-      }
-    },
-    "The KinoPub server is having problems. Try again later." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The KinoPub server is having problems. Try again later."
-          }
-        }
-      }
-    },
-    "The KinoPub server returned HTTP %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The KinoPub server returned HTTP %@."
-          }
-        }
-      }
-    },
-    "The KinoPub server returned an unexpected response." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The KinoPub server returned an unexpected response."
-          }
-        }
-      }
-    },
-    "The KinoPub session expired. Sign in again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The KinoPub session expired. Sign in again."
-          }
-        }
-      }
-    },
-    "The connection was lost while loading the video. Try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The connection was lost while loading the video. Try again."
-          }
-        }
-      }
-    },
-    "The connection was lost. Try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The connection was lost. Try again."
-          }
-        }
-      }
-    },
-    "The request timed out. Try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The request timed out. Try again."
-          }
-        }
-      }
-    },
-    "The requested content was not found on KinoPub." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The requested content was not found on KinoPub."
-          }
-        }
-      }
-    },
-    "The video couldn't be played (%@). Try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The video couldn't be played (%@). Try again."
-          }
-        }
-      }
-    },
-    "The video is no longer available on the server." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The video is no longer available on the server."
-          }
-        }
-      }
-    },
-    "The video is taking too long to load. Check your connection and try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The video is taking too long to load. Check your connection and try again."
-          }
-        }
-      }
-    },
-    "The video server is having problems. Try again later." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The video server is having problems. Try again later."
-          }
-        }
-      }
-    },
-    "The video server refused the stream. Try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The video server refused the stream. Try again."
-          }
-        }
-      }
-    },
-    "The video was removed from the server." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The video was removed from the server."
-          }
-        }
-      }
-    },
-    "This translation is no longer available on Anime365." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This translation is no longer available on Anime365."
-          }
-        }
-      }
-    },
-    "Too many requests. Please try again shortly." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Too many requests. Please try again shortly."
-          }
-        }
-      }
-    },
-    "Too many requests. Try again in %@ seconds." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Too many requests. Try again in %@ seconds."
-          }
-        }
-      }
-    },
-    "Too many requests. Wait a moment and try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Too many requests. Wait a moment and try again."
-          }
-        }
-      }
-    },
-    "unknown error" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "unknown error"
           }
         }
       }
