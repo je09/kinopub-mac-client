@@ -2,8 +2,6 @@
 //  SettingsModel.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 9.08.2023.
-//
 
 import Foundation
 import PTVLogging

@@ -2,8 +2,6 @@
 //  MediaItemModel.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 2.08.2023.
-//
 
 import Foundation
 import SwiftUI
@@ -483,16 +481,9 @@ class MediaItemModel: ObservableObject {
   }
 
   /// The IMDb rating for one episode card, by local `(season, episode)` with a global-position
-  /// fallback on `imdbPosition` (the same position `episodeMetadata` uses).
-  ///
-  /// Two cases need the fallback. Merged franchise entries number episodes continuously
-  /// (S1 1..23, S2 24..47). And long-running entries — anything past IMDb's 250-episode
-  /// paging cap, verified on tt0388629 — file *every* episode under season "1" with a
-  /// continuous episode number, while kino.pub splits the same run into real seasons; the
-  /// direct key then misses for every season past the first.
-  ///
-  /// Single-season titles are unaffected: `imdbPosition == episode.number`, so the fallback
-  /// key equals the direct key that already missed.
+  /// fallback on `imdbPosition` (the same position `episodeMetadata` uses). Long-running entries
+  /// past IMDb's 250-episode paging cap file every episode under season "1", so the direct
+  /// key misses for every season past the first.
   private func episodeRating(for episode: MediaEpisode, seasonNumber: Int, imdbPosition: Int) -> Double? {
     if let direct = episodeRatings[.init(season: seasonNumber, episode: episode.number)] {
       return direct

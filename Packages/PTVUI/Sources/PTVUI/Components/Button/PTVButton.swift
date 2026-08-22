@@ -2,8 +2,6 @@
 //  PTVButton.swift
 //
 //
-//  Created by Kirill Kunst on 31.07.2023.
-//
 
 import Foundation
 import SwiftUI

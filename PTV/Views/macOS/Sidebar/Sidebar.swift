@@ -2,8 +2,6 @@
 //  Sidebar.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 11.08.2023.
-//
 
 import SwiftUI
 import PTVKit

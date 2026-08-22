@@ -2,8 +2,6 @@
 //  FilterModel.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 4.08.2023.
-//
 
 import Foundation
 import SwiftUI

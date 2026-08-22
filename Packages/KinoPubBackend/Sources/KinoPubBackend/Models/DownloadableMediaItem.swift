@@ -2,8 +2,6 @@
 //  DownloadableMediaItem.swift
 //
 //
-//  Created by Kirill Kunst on 10.11.2023.
-//
 
 import Foundation
 
