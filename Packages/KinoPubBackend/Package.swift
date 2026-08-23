@@ -12,13 +12,13 @@ let package = Package(
       targets: ["KinoPubBackend"])
   ],
   dependencies: [
-    .package(name: "KinoPubLogging", path: "../KinoPubLogging")
+    .package(name: "PTVLogging", path: "../PTVLogging")
   ],
   targets: [
     .target(
       name: "KinoPubBackend",
       dependencies: [
-        .product(name: "KinoPubLogging", package: "KinoPubLogging")
+        .product(name: "PTVLogging", package: "PTVLogging")
       ]),
     .testTarget(
       name: "KinoPubBackendTests",

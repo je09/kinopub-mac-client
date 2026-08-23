@@ -1,6 +1,6 @@
 import Foundation
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 
 public struct CommentsRepositoryAdapter: CommentsRepository {
   private let client: any HTTPClient
@@ -9,7 +9,7 @@ public struct CommentsRepositoryAdapter: CommentsRepository {
     self.client = client
   }
 
-  public func comments(for mediaID: Int) async throws -> [KinoPubDomain.Comment] {
+  public func comments(for mediaID: Int) async throws -> [PTVDomain.Comment] {
     guard mediaID > 0 else { return [] }
     let response = try await client.performRequest(
       with: CommentsRequest(id: mediaID),
@@ -21,7 +21,7 @@ public struct CommentsRepositoryAdapter: CommentsRepository {
 }
 
 enum CommentMapper {
-  static func map(_ dto: KinoPubBackend.Comment) -> KinoPubDomain.Comment? {
+  static func map(_ dto: KinoPubBackend.Comment) -> PTVDomain.Comment? {
     guard dto.deleted != true,
           let author = UserSummary(
             id: dto.user.id,
@@ -30,7 +30,7 @@ enum CommentMapper {
           )
     else { return nil }
 
-    return KinoPubDomain.Comment(
+    return PTVDomain.Comment(
       id: dto.id,
       message: dto.message,
       createdAt: Date(timeIntervalSince1970: TimeInterval(dto.created)),

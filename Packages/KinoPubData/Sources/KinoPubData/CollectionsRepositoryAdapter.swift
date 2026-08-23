@@ -1,6 +1,6 @@
 import Foundation
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 
 public struct CollectionsRepositoryAdapter: CollectionsRepository {
   private let client: any HTTPClient

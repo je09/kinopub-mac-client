@@ -1,7 +1,7 @@
 # Dependency lifecycle
 
 The application has one composition root: `AppDependencies.make()` in
-`KinoPubAppleClientApp.init`. `AppDependencies` is neither a singleton nor a SwiftUI environment
+`PTVApp.init`. `AppDependencies` is neither a singleton nor a SwiftUI environment
 value. SwiftUI receives only scoped `FeatureFactories` and intentionally shared observable state.
 
 ## Scopes

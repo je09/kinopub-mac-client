@@ -1,6 +1,6 @@
 import Foundation
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 
 /// kino.pub recommendations: related via the same primary genre + content type; people shelves via
 /// the `director=`/`cast=` filter fields (the transport's person search).

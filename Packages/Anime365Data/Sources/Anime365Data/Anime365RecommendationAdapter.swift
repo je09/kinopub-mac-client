@@ -1,6 +1,6 @@
 import Foundation
 import Anime365Backend
-import KinoPubDomain
+import PTVDomain
 
 /// Anime365 recommendations: "related" comes from the anime365 catalog (same series list), and
 /// there is no person search, so the people shelves stay empty.

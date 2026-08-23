@@ -1,6 +1,6 @@
 import Foundation
 import Anime365Backend
-import KinoPubDomain
+import PTVDomain
 
 /// Anime365 catalog browsing: `/series` list + search.
 ///

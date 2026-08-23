@@ -28,38 +28,38 @@ count_force_operations() {
   fi
 }
 
-app_context_refs="$(count_matches 'AppContext\.shared' KinoPubAppleClient -g '*.swift')"
-view_backend_imports="$(count_matches '^import KinoPubBackend$' KinoPubAppleClient/Views -g '*.swift')"
+app_context_refs="$(count_matches 'AppContext\.shared' PTV -g '*.swift')"
+view_backend_imports="$(count_matches '^import KinoPubBackend$' PTV/Views -g '*.swift')"
 # Transitional ratchet: lower this ceiling in the same PR that migrates a feature to Domain.
 view_backend_import_limit=0
-ui_backend_imports="$(count_matches '^import KinoPubBackend$' Packages/KinoPubUI/Sources -g '*.swift')"
+ui_backend_imports="$(count_matches '^import KinoPubBackend$' Packages/PTVUI/Sources -g '*.swift')"
 transport_force_unwraps="$(count_force_operations Packages/KinoPubBackend/Sources -g '*.swift')"
-production_force_operations="$(count_force_operations KinoPubAppleClient Packages/*/Sources -g '*.swift')"
-comments_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Comments -g '*.swift')"
-search_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Search -g '*.swift')"
-collections_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' KinoPubAppleClient/Views/Collections -g '*.swift')"
+production_force_operations="$(count_force_operations PTV Packages/*/Sources -g '*.swift')"
+comments_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' PTV/Views/Comments -g '*.swift')"
+search_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' PTV/Views/Search -g '*.swift')"
+collections_boundary_violations="$(count_matches '^(import KinoPubBackend|.*AppContext\.shared)' PTV/Views/Collections -g '*.swift')"
 # Bare provider identifiers in any view file. The Sources settings pane is the single sanctioned
 # exception: its job is describing the provider sources a user can connect (App ID, session status,
 # credentials prompt), so it must be able to name them. Everything else must stay provider-agnostic.
-view_provider_branch_violations="$(count_matches '(kinoPub|anime365)' KinoPubAppleClient/Views -g '*.swift' -g '!**/Settings/ProviderSettingsView.swift')"
-concrete_service_transport_dependencies="$(count_matches '(apiClient: APIClient|APIClient[),])' KinoPubAppleClient/Services -g '*ServiceImpl.swift')"
-library_mutation_bypasses="$(count_matches '(actionsService|userActionsService)\.(toggleBookmark|toggleWatchlist|toggleWatching|createBookmarkFolder|removeBookmarkFolder|vote)\(' KinoPubAppleClient/Views KinoPubAppleClient/States -g '*.swift')"
-library_repository_transport_violations="$(count_matches '(KinoPubBackend|UserActionsService|actionsService)' KinoPubAppleClient/Services/Library/LibraryRepository.swift)"
-service_locator_violations="$(count_matches '(@Environment\(\\\.dependencies\)|AppContext\.shared|SectionVisibilityStore\.shared)' KinoPubAppleClient -g '*.swift')"
-feature_ambient_dependency_violations="$(count_matches '(UserDefaults\.standard|FileManager\.default|NSWorkspace\.shared|NSPasteboard\.general|MPRemoteCommandCenter\.shared|URLSession\.shared|NotificationCenter\.default|ImageCache\.shared|KinopoiskExtrasService\(\))' KinoPubAppleClient/Views -g '*Model.swift' -g '*Catalog.swift' -g '*Store.swift' -g 'PlayerManager.swift')"
-view_platform_dependency_violations="$(count_matches '(UserDefaults\.standard|FileManager\.default|NSWorkspace\.shared|NSPasteboard\.general|MPRemoteCommandCenter\.shared|URLSession\.shared|NotificationCenter\.default|ImageCache\.shared)' KinoPubAppleClient/Views -g '*.swift')"
-defaulted_live_dependency_violations="$(count_matches '((Service|Repository|Store|Clock|Preferences|Metadata|Command|Notification|Platform|Session|UserDefaults|FileManager)[^=]*= \.(live|continuous|shared|default)|startMonitoring[^=]*= true|URLSessionImpl\(session: \.shared\))' KinoPubAppleClient Packages/*/Sources -g '*.swift')"
-implicit_preview_environment_violations="$(count_matches 'appPreviewEnvironment\(\)' KinoPubAppleClient -g '*.swift')"
-live_image_environment_defaults="$(count_matches 'defaultValue.*ImageCache\.shared' Packages/KinoPubUI/Sources -g '*.swift')"
-live_video_environment_defaults="$(count_matches 'defaultValue = true' Packages/KinoPubUI/Sources/KinoPubUI/Components/Hero/HeroBackdrop.swift)"
+view_provider_branch_violations="$(count_matches '(kinoPub|anime365)' PTV/Views -g '*.swift' -g '!**/Settings/ProviderSettingsView.swift')"
+concrete_service_transport_dependencies="$(count_matches '(apiClient: APIClient|APIClient[),])' PTV/Services -g '*ServiceImpl.swift')"
+library_mutation_bypasses="$(count_matches '(actionsService|userActionsService)\.(toggleBookmark|toggleWatchlist|toggleWatching|createBookmarkFolder|removeBookmarkFolder|vote)\(' PTV/Views PTV/States -g '*.swift')"
+library_repository_transport_violations="$(count_matches '(KinoPubBackend|UserActionsService|actionsService)' PTV/Services/Library/LibraryRepository.swift)"
+service_locator_violations="$(count_matches '(@Environment\(\\\.dependencies\)|AppContext\.shared|SectionVisibilityStore\.shared)' PTV -g '*.swift')"
+feature_ambient_dependency_violations="$(count_matches '(UserDefaults\.standard|FileManager\.default|NSWorkspace\.shared|NSPasteboard\.general|MPRemoteCommandCenter\.shared|URLSession\.shared|NotificationCenter\.default|ImageCache\.shared|KinopoiskExtrasService\(\))' PTV/Views -g '*Model.swift' -g '*Catalog.swift' -g '*Store.swift' -g 'PlayerManager.swift')"
+view_platform_dependency_violations="$(count_matches '(UserDefaults\.standard|FileManager\.default|NSWorkspace\.shared|NSPasteboard\.general|MPRemoteCommandCenter\.shared|URLSession\.shared|NotificationCenter\.default|ImageCache\.shared)' PTV/Views -g '*.swift')"
+defaulted_live_dependency_violations="$(count_matches '((Service|Repository|Store|Clock|Preferences|Metadata|Command|Notification|Platform|Session|UserDefaults|FileManager)[^=]*= \.(live|continuous|shared|default)|startMonitoring[^=]*= true|URLSessionImpl\(session: \.shared\))' PTV Packages/*/Sources -g '*.swift')"
+implicit_preview_environment_violations="$(count_matches 'appPreviewEnvironment\(\)' PTV -g '*.swift')"
+live_image_environment_defaults="$(count_matches 'defaultValue.*ImageCache\.shared' Packages/PTVUI/Sources -g '*.swift')"
+live_video_environment_defaults="$(count_matches 'defaultValue = true' Packages/PTVUI/Sources/PTVUI/Components/Hero/HeroBackdrop.swift)"
 dependency_lifecycle_docs="$(if [[ -s docs/dependency-lifecycle.md ]]; then echo 1; else echo 0; fi)"
-phase5_view_storage="$(count_matches '@AppStorage|UserDefaults' KinoPubAppleClient/Views/MediaItem KinoPubAppleClient/Views/Search KinoPubAppleClient/Views/Auth -g '*.swift')"
-phase5_view_filesystem="$(count_matches 'FileManager|NSHomeDirectory|attributesOfItem|enumerator' KinoPubAppleClient/Views/MediaItem KinoPubAppleClient/Views/Search KinoPubAppleClient/Views/Auth -g '*.swift')"
-phase5_view_network="$(count_matches 'URLSession|NSWorkspace|NSPasteboard' KinoPubAppleClient/Views/MediaItem KinoPubAppleClient/Views/Search KinoPubAppleClient/Views/Auth -g '*.swift')"
-oversized_screen_files="$({ find KinoPubAppleClient/Views -type f -name '*View.swift' -print0 | xargs -0 wc -l | awk '$1 > 500 && $2 != "total" { print $1 " " $2 }' | sort -nr; } || true)"
+phase5_view_storage="$(count_matches '@AppStorage|UserDefaults' PTV/Views/MediaItem PTV/Views/Search PTV/Views/Auth -g '*.swift')"
+phase5_view_filesystem="$(count_matches 'FileManager|NSHomeDirectory|attributesOfItem|enumerator' PTV/Views/MediaItem PTV/Views/Search PTV/Views/Auth -g '*.swift')"
+phase5_view_network="$(count_matches 'URLSession|NSWorkspace|NSPasteboard' PTV/Views/MediaItem PTV/Views/Search PTV/Views/Auth -g '*.swift')"
+oversized_screen_files="$({ find PTV/Views -type f -name '*View.swift' -print0 | xargs -0 wc -l | awk '$1 > 500 && $2 != "total" { print $1 " " $2 }' | sort -nr; } || true)"
 oversized_screen_count="$(if [[ -n "$oversized_screen_files" ]]; then printf '%s\n' "$oversized_screen_files" | wc -l | tr -d ' '; else echo 0; fi)"
 
-large_files="$({ find KinoPubAppleClient Packages \
+large_files="$({ find PTV Packages \
   -path '*/.build' -prune -o -type f -name '*.swift' -print0 \
   | xargs -0 wc -l \
   | awk '$1 > 500 && $2 != "total" { print $1 " " $2 }' \
@@ -73,7 +73,7 @@ cat <<REPORT
 |---|---:|
 | \`AppContext.shared\` references in app code | $app_context_refs |
 | Views importing \`KinoPubBackend\` (transitional, max $view_backend_import_limit) | $view_backend_imports |
-| KinoPubUI files importing \`KinoPubBackend\` | $ui_backend_imports |
+| PTVUI files importing \`KinoPubBackend\` | $ui_backend_imports |
 | Potential force unwraps in transport sources | $transport_force_unwraps |
 | Production force casts/unwraps (blocking) | $production_force_operations |
 | Comments boundary violations (blocking) | $comments_boundary_violations |
@@ -116,7 +116,7 @@ if (( view_backend_imports > view_backend_import_limit )); then
 fi
 
 if [[ "$ui_backend_imports" != "0" ]]; then
-  echo "KinoPubUI must not import KinoPubBackend" >&2
+  echo "PTVUI must not import KinoPubBackend" >&2
   exit 1
 fi
 

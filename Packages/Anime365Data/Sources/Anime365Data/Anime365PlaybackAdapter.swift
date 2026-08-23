@@ -1,6 +1,6 @@
 import Foundation
 import Anime365Backend
-import KinoPubDomain
+import PTVDomain
 
 /// Anime365 playback: resolves a remote `PlaybackSource` for an episode/translation.
 ///

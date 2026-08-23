@@ -1,6 +1,6 @@
 import Foundation
 import Anime365Backend
-import KinoPubDomain
+import PTVDomain
 
 /// Stores/clears the provider's access token (namespaced by provider + account). The token never
 /// appears in logs, analytics, or the session state — only the store holds it.

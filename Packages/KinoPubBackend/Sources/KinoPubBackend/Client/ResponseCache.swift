@@ -84,7 +84,7 @@ public final class ResponseCache: ResponseCaching, @unchecked Sendable {
 
   private let lock = NSLock()
   private var memory: [String: MemoryEntry] = [:]
-  private let ioQueue = DispatchQueue(label: "com.kinopub.responsecache.io")
+  private let ioQueue = DispatchQueue(label: "com.ptv.responsecache.io")
   private let directory: URL?
 
   public init(directoryName: String = "APIResponseCache") {

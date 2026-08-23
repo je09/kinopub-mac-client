@@ -1,5 +1,5 @@
 import Foundation
-import KinoPubDomain
+import PTVDomain
 
 /// Merges the series of one franchise season into a single continuous episode list.
 ///

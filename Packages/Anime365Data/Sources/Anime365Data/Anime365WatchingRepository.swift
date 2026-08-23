@@ -1,6 +1,6 @@
 import Foundation
 import Anime365Backend
-import KinoPubDomain
+import PTVDomain
 
 /// One franchise season (the Shikimori-derived watch order): the season number + ALL of its
 /// anime365 series ids (the base entry and any "Part 2"/special continuations whose episodes

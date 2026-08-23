@@ -14,11 +14,11 @@ updates:
   - package-ecosystem: "swift"
     directories:
       - "/Packages/KinoPubBackend"
-      - "/Packages/KinoPubDomain"
+      - "/Packages/PTVDomain"
       - "/Packages/KinoPubData"
-      - "/Packages/KinoPubKit"
-      - "/Packages/KinoPubLogging"
-      - "/Packages/KinoPubUI"
+      - "/Packages/PTVKit"
+      - "/Packages/PTVLogging"
+      - "/Packages/PTVUI"
     schedule:
       interval: "weekly"
     commit-message:

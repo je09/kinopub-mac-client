@@ -1,6 +1,6 @@
 import Foundation
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 
 /// kino.pub adapter for the provider-neutral history capability.
 public struct HistoryRepositoryAdapter: HistoryRepository {

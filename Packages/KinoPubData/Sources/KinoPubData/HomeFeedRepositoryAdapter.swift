@@ -1,6 +1,6 @@
 import Foundation
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 
 /// kino.pub adapter for the provider-neutral Home feed. Fresh shelves, the popular feed and the
 /// hero set (with trailer enrichment) are resolved here; the screen never sees transport DTOs.

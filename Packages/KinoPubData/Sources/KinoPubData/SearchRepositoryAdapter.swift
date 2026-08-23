@@ -1,6 +1,6 @@
 import Foundation
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 
 public struct SearchRepositoryAdapter: SearchRepository {
   private let client: any HTTPClient

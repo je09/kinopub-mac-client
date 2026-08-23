@@ -16,7 +16,7 @@ methods and provider switches in features.
 
 ## Decision
 
-1. `KinoPubDomain` owns provider-neutral entities, errors, queries, narrow capability contracts,
+1. `PTVDomain` owns provider-neutral entities, errors, queries, narrow capability contracts,
    and use cases, such as catalog, details, search, library, playback, comments, guide, session, and
    device access. Use cases depend only on these contracts; Presentation invokes use cases rather
    than transport-shaped forwarding services.
@@ -24,7 +24,7 @@ methods and provider switches in features.
    `(providerID, providerItemID)`, where both components are stable opaque values. Features must not
    assume that remote IDs are integers or globally unique.
 3. `KinoPubData` owns each provider adapter and all DTO-to-domain mapping. It may depend on a provider's
-   transport module; Presentation and `KinoPubUI` may not.
+   transport module; Presentation and `PTVUI` may not.
 4. Transport contracts (`HTTPClient`, endpoints, HTTP status, DTOs, response envelopes) stop at the
    provider adapter. They are not multi-provider application contracts.
 5. Capability composition is explicit. A provider registry/router selects adapters by `providerID`;

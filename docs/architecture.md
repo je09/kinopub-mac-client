@@ -3,27 +3,27 @@
 ## Dependency direction
 
 ```text
-KinoPubAppleClient (composition root)
-  ├─ Features / SwiftUI ────────> KinoPubDomain
-  ├─ Infrastructure adapters ───> KinoPubDomain
+PTV (composition root)
+  ├─ Features / SwiftUI ────────> PTVDomain
+  ├─ Infrastructure adapters ───> PTVDomain
   │          ├──────────────────> KinoPubBackend (transport DTOs/client)
   │          └──────────────────> local stores and platform APIs
-  └─ SwiftUI components ────────> KinoPubUI
+  └─ SwiftUI components ────────> PTVUI
 
-KinoPubData ─────────────────────> KinoPubDomain + KinoPubBackend
-KinoPubUI ───────────────────────> SwiftUI/AppKit only
-KinoPubDomain ───────────────────> Foundation only where required
+KinoPubData ─────────────────────> PTVDomain + KinoPubBackend
+PTVUI ───────────────────────> SwiftUI/AppKit only
+PTVDomain ───────────────────> Foundation only where required
 ```
 
-Dependencies point inward toward stable domain contracts. `KinoPubAppleClientApp` and
+Dependencies point inward toward stable domain contracts. `PTVApp` and
 `AppDependencies` are the composition root and may import concrete implementation modules.
 
 ## Clean Architecture mapping
 
 - **Entities and ports:** provider-neutral values, errors, and repository protocols in
-  `KinoPubDomain`.
+  `PTVDomain`.
 - **Use cases:** application workflows expressed only through Domain ports. They may live in
-  `KinoPubDomain` while the codebase is small; they never import transport, UI, or platform APIs.
+  `PTVDomain` while the codebase is small; they never import transport, UI, or platform APIs.
 - **Interface adapters:** provider DTO mapping and repository implementations in `KinoPubData`.
 - **Frameworks and drivers:** HTTP/DTO transport in `KinoPubBackend`, persistence/platform adapters,
   and SwiftUI in the app target.
@@ -35,7 +35,7 @@ protocol does not satisfy the boundary.
 
 ## Module responsibilities
 
-### KinoPubDomain
+### PTVDomain
 
 Stable values, repository protocols, application errors, and workflow contracts. It must not import
 SwiftUI, AppKit, AVKit, URLSession, KinoPubBackend, or KinoPubData.
@@ -50,12 +50,12 @@ retry, and raw-response caching. Transport DTOs must not gain presentation helpe
 DTO/domain mapping and concrete repository adapters. It may import Domain and Backend but must not
 contain SwiftUI views.
 
-### KinoPubUI
+### PTVUI
 
 Reusable rendering components, semantic design tokens, and image-pipeline UI integration. Public
 components accept display values, bindings, and actions. It must not import Backend or Data.
 
-### KinoPubAppleClient
+### PTV
 
 Feature state, SwiftUI screens, navigation, composition, and platform adapters. Feature code should
 consume Domain contracts. Direct Backend imports under `Views` are migration debt and may only
@@ -68,7 +68,7 @@ decrease from the CI baseline.
   cancelled on replacement or teardown.
 - View lifetime: focus, selection, sheet presentation, hover, and other rendering-only state.
 - Durable library mutations use one command path through `LibraryViewState`/`LibraryRepository`.
-- `LibraryRepository` owns local state and depends on `KinoPubDomain` library capabilities; provider
+- `LibraryRepository` owns local state and depends on `PTVDomain` library capabilities; provider
   network behavior is supplied by adapters such as `KinoPubLibraryAdapter` at composition.
 - Transport DTOs are never an additional source of mutable UI truth.
 
@@ -87,7 +87,7 @@ See [dependency-lifecycle.md](dependency-lifecycle.md) for construction and prev
 `scripts/architecture-metrics.sh` runs in CI and blocks:
 
 - service-locator and ambient live dependencies;
-- Backend dependencies in KinoPubUI;
+- Backend dependencies in PTVUI;
 - growth in transitional Backend imports under Views;
 - direct library mutation bypasses;
 - provider transport dependencies in `LibraryRepository`;

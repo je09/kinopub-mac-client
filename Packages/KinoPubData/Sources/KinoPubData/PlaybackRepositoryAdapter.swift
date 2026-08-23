@@ -1,6 +1,6 @@
 import Foundation
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 
 /// kino.pub adapter for the provider-neutral playback capability. Resolves a fresh media-links
 /// response and selects the best progressive/HLS URL, mirroring the player's existing preference.

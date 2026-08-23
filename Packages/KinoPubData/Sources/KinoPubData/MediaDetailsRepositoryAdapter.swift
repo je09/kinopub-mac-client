@@ -1,6 +1,6 @@
 import Foundation
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 
 /// kino.pub adapter for the provider-neutral media-details capability.
 public struct MediaDetailsRepositoryAdapter: MediaDetailsRepository {

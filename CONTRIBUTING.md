@@ -6,7 +6,7 @@ pull requests are welcome.
 ## Getting started
 
 1. **Fork** the repo and clone your fork.
-2. Open `KinoPubAppleClient.xcodeproj` in **Xcode 16+** (the project targets macOS 13+).
+2. Open `PTV.xcodeproj` in **Xcode 16+** (the project targets macOS 13+).
 3. In **Signing & Capabilities**, select your own team. `DEVELOPMENT_TEAM` is intentionally empty in the
    repo — **don't commit your team id**.
 4. Build and run on My Mac.

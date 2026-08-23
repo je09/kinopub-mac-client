@@ -31,9 +31,9 @@ extension APIClientError: LocalizedError {
       case .slowDown: return "The server asked the app to check less frequently."
       case .expiredToken: return "The device activation code expired."
       case .accessDenied: return "Device activation was denied."
-      case .invalidClient: return "The app is not recognized by the KinoPub server."
-      case .unauthorized: return "The KinoPub session is not authorized."
-      default: return "KinoPub server error: \(backendError.errorCode.rawValue)"
+      case .invalidClient: return "The app is not recognized by the PTV server."
+      case .unauthorized: return "The PTV session is not authorized."
+      default: return "PTV server error: \(backendError.errorCode.rawValue)"
       }
     case .httpError(let statusCode, let retryAfter):
       // kino.pub signals rate limiting with 403 instead of 429.
@@ -46,19 +46,19 @@ extension APIClientError: LocalizedError {
         return NSLocalizedString("Too many requests. Please try again shortly.", comment: "API error")
       }
       if statusCode == 401 {
-        return NSLocalizedString("The KinoPub session expired. Sign in again.", comment: "API error")
+        return NSLocalizedString("The PTV session expired. Sign in again.", comment: "API error")
       }
       if statusCode == 404 {
         return NSLocalizedString("The requested content was not found on KinoPub.", comment: "API error")
       }
       if (500..<600).contains(statusCode) {
-        return NSLocalizedString("The KinoPub server is having problems. Try again later.", comment: "API error")
+        return NSLocalizedString("The PTV server is having problems. Try again later.", comment: "API error")
       }
       return String(
-        format: NSLocalizedString("The KinoPub server returned HTTP %@.", comment: "API error"),
+        format: NSLocalizedString("The PTV server returned HTTP %@.", comment: "API error"),
         "\(statusCode)")
     case .decodingError:
-      return NSLocalizedString("The KinoPub server returned an unexpected response.", comment: "API error")
+      return NSLocalizedString("The PTV server returned an unexpected response.", comment: "API error")
     }
   }
 
@@ -75,7 +75,7 @@ extension APIClientError: LocalizedError {
     case NSURLErrorTimedOut:
       return NSLocalizedString("The request timed out. Try again.", comment: "API error")
     case NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost:
-      return NSLocalizedString("Couldn't reach the KinoPub server. Try again.", comment: "API error")
+      return NSLocalizedString("Couldn't reach the PTV server. Try again.", comment: "API error")
     case NSURLErrorNetworkConnectionLost:
       return NSLocalizedString("The connection was lost. Try again.", comment: "API error")
     default:

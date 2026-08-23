@@ -1,7 +1,7 @@
 import XCTest
 import Foundation
 import Anime365Backend
-import KinoPubDomain
+import PTVDomain
 @testable import Anime365Data
 
 private final class ScriptedSiteClient: HTTPClient, @unchecked Sendable {

@@ -5,10 +5,10 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CATALOG = ROOT / "KinoPubAppleClient/Resources/Localizable.xcstrings"
+CATALOG = ROOT / "PTV/Resources/Localizable.xcstrings"
 SOURCE_ROOTS = (
-    ROOT / "KinoPubAppleClient",
-    ROOT / "Packages/KinoPubUI/Sources/KinoPubUI",
+    ROOT / "PTV",
+    ROOT / "Packages/PTVUI/Sources/PTVUI",
 )
 
 
@@ -34,7 +34,7 @@ def source_keys() -> set[str]:
 
 
 def shipped_locales() -> list[str]:
-    project = (ROOT / "KinoPubAppleClient.xcodeproj/project.pbxproj").read_text()
+    project = (ROOT / "PTV.xcodeproj/project.pbxproj").read_text()
     match = re.search(r"knownRegions = \((.*?)\);", project, re.DOTALL)
     if match is None:
         raise RuntimeError("knownRegions is missing")

@@ -1,6 +1,6 @@
 import Foundation
 import Anime365Backend
-import KinoPubDomain
+import PTVDomain
 
 /// Reads/writes the site animelist status (a watched-state analog) through the site's HTML form
 /// (`/animelist/edit/{id}`), which requires the session cookie established by `/api/login`.

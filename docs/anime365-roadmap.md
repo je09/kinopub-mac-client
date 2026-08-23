@@ -3,7 +3,7 @@
 ## Цель
 
 Добавить Anime365 как независимого провайдера, не превращая приложение в набор `if provider == ...`.
-Presentation зависит только от `KinoPubDomain` и узких capability-контрактов. Каждый транспорт,
+Presentation зависит только от `PTVDomain` и узких capability-контрактов. Каждый транспорт,
 auth-flow и DTO mapper остаются в своём provider adapter.
 
 ## Текущая база
@@ -128,7 +128,7 @@ Navigation:
 
 - `Views` imports `KinoPubBackend`: 45 → 0;
 - app routes не содержат bare media/episode IDs;
-- `KinoPubUI` остаётся transport-free;
+- `PTVUI` остаётся transport-free;
 - старые services/compatibility overloads удалены после последнего caller.
 
 ---

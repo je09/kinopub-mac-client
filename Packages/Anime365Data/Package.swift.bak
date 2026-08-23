@@ -9,14 +9,14 @@ let package = Package(
   ],
   dependencies: [
     .package(path: "../Anime365Backend"),
-    .package(path: "../KinoPubDomain")
+    .package(path: "../PTVDomain")
   ],
   targets: [
     .target(
       name: "Anime365Data",
-      dependencies: ["Anime365Backend", "KinoPubDomain"]),
+      dependencies: ["Anime365Backend", "PTVDomain"]),
     .testTarget(
       name: "Anime365DataTests",
-      dependencies: ["Anime365Data", "Anime365Backend", "KinoPubDomain"])
+      dependencies: ["Anime365Data", "Anime365Backend", "PTVDomain"])
   ]
 )

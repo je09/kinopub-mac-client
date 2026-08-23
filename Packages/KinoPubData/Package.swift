@@ -9,17 +9,17 @@ let package = Package(
     .library(name: "KinoPubData", targets: ["KinoPubData"])
   ],
   dependencies: [
-    .package(name: "KinoPubDomain", path: "../KinoPubDomain"),
+    .package(name: "PTVDomain", path: "../PTVDomain"),
     .package(name: "KinoPubBackend", path: "../KinoPubBackend")
   ],
   targets: [
     .target(
       name: "KinoPubData",
-      dependencies: ["KinoPubDomain", "KinoPubBackend"]
+      dependencies: ["PTVDomain", "KinoPubBackend"]
     ),
     .testTarget(
       name: "KinoPubDataTests",
-      dependencies: ["KinoPubData", "KinoPubDomain", "KinoPubBackend"]
+      dependencies: ["KinoPubData", "PTVDomain", "KinoPubBackend"]
     )
   ],
   swiftLanguageModes: [.v6]

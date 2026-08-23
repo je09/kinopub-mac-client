@@ -1,7 +1,7 @@
 import XCTest
 import Foundation
 import Anime365Backend
-import KinoPubDomain
+import PTVDomain
 @testable import Anime365Data
 
 /// Scripted client handling `/accessToken` and `/me` with configurable outcomes.

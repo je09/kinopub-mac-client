@@ -7,7 +7,7 @@
 
 import Foundation
 import OSLog
-import KinoPubLogging
+import PTVLogging
 
 public final class ResponseLoggingPlugin: APIClientPlugin {
 

@@ -206,5 +206,5 @@ private struct ErrorEnvelope: Decodable {
 
 extension Logger {
   /// Redacted transport logging for the Anime365 client.
-  static let api = Logger(subsystem: "com.kinopub.anime365", category: "api")
+  static let api = Logger(subsystem: "com.ptv.anime365", category: "api")
 }

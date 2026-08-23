@@ -1,6 +1,6 @@
 import Foundation
 import Anime365Backend
-import KinoPubDomain
+import PTVDomain
 
 /// Maps Anime365 transport DTOs to provider-neutral domain values (ADR-0003: ids are `.anime365`,
 /// `myAnimeListId` is kept as the external reference; malformed values become nil or a default).

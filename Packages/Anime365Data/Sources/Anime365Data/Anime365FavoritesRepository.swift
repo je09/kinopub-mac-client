@@ -1,6 +1,6 @@
 import Foundation
 import Anime365Backend
-import KinoPubDomain
+import PTVDomain
 
 /// Anime365 favorites (official bookmarks): list via `GET /api/series/favorites`, toggle via
 /// `POST /api/series/{id}/favorite`. Discovered on the live API (smotret-anime.com) — the OpenAPI

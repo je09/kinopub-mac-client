@@ -1,6 +1,6 @@
 import XCTest
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 @testable import KinoPubData
 
 final class CollectionsRepositoryAdapterTests: XCTestCase {

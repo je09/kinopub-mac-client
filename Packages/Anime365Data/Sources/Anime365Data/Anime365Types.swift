@@ -1,5 +1,5 @@
 import Foundation
-import KinoPubDomain
+import PTVDomain
 
 /// Single source of truth for the Anime365 type taxonomy: which series types are seasons, which
 /// episode entries are real episodes, and how a series type maps to the domain kind. The mapper

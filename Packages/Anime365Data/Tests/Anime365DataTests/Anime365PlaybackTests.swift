@@ -1,7 +1,7 @@
 import XCTest
 import Foundation
 import Anime365Backend
-import KinoPubDomain
+import PTVDomain
 @testable import Anime365Data
 
 /// Client scripted for the playback paths (embed + videos) with configurable statuses.

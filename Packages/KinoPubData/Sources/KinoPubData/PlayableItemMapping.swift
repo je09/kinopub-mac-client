@@ -1,6 +1,6 @@
 import Foundation
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 
 /// Maps the kino.pub transport playables (movie / series episode) into the provider-neutral
 /// `PlaybackItem` the player consumes. Transport-specific fields (numeric media id, trailer URL)

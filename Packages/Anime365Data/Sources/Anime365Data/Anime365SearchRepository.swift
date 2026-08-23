@@ -1,6 +1,6 @@
 import Foundation
 import Anime365Backend
-import KinoPubDomain
+import PTVDomain
 
 /// Search-shaped view over the Anime365 catalog. Person searches (cast/director) are unsupported:
 /// the API has no person field, so those return an empty page.

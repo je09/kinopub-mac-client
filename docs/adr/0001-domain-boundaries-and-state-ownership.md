@@ -11,11 +11,11 @@ library state to be mutated through multiple paths.
 
 ## Decision
 
-1. Dependencies point from Presentation and Infrastructure toward `KinoPubDomain`.
+1. Dependencies point from Presentation and Infrastructure toward `PTVDomain`.
 2. `KinoPubBackend` is a transport module; DTOs and response envelopes do not cross completed feature
    boundaries.
 3. `KinoPubData` owns DTO/domain mapping and repository implementations.
-4. `KinoPubUI` remains independent of Backend, Data, and repositories.
+4. `PTVUI` remains independent of Backend, Data, and repositories.
 5. App dependencies are created once in the composition root and supplied explicitly through scoped
    factories. Environment defaults cannot silently construct live capabilities.
 6. Durable library state has one repository/command path and one main-actor UI projection.

@@ -37,11 +37,11 @@ jobs:
       matrix:
         package:
           - Packages/KinoPubBackend
-          - Packages/KinoPubDomain
+          - Packages/PTVDomain
           - Packages/KinoPubData
-          - Packages/KinoPubKit
-          - Packages/KinoPubLogging
-          - Packages/KinoPubUI
+          - Packages/PTVKit
+          - Packages/PTVLogging
+          - Packages/PTVUI
           - Packages/Anime365Backend
           - Packages/Anime365Data
     steps:
@@ -90,8 +90,8 @@ jobs:
         if: matrix.lane == 'latest'
         run: |
           xcodebuild \
-            -project KinoPubAppleClient.xcodeproj \
-            -scheme KinoPubAppleClient \
+            -project PTV.xcodeproj \
+            -scheme PTV \
             -configuration Debug \
             -destination 'platform=macOS' \
             -skipPackagePluginValidation \
@@ -103,8 +103,8 @@ jobs:
         if: matrix.lane == 'minimum'
         run: |
           xcodebuild \
-            -project KinoPubAppleClient.xcodeproj \
-            -scheme KinoPubAppleClient \
+            -project PTV.xcodeproj \
+            -scheme PTV \
             -configuration Debug \
             -destination 'generic/platform=macOS' \
             -skipPackagePluginValidation \

@@ -1,6 +1,6 @@
 import Foundation
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 
 /// kino.pub adapter for the provider-neutral episode capability. Season/episode data is embedded
 /// in the item-details response, so this reuses the details endpoint and maps its season payload.

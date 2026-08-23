@@ -1,0 +1,171 @@
+//
+//  DownloadedItemView.swift
+//  PTV
+//
+//  Created by Kirill Kunst on 8.08.2023.
+//
+
+import Foundation
+import SwiftUI
+import PTVUI
+
+public enum DownloadRowState {
+  /// In-progress shows %/pause; finished shows a "downloaded" checkmark.
+  case auto
+  /// Interrupted (force-quit) shows a "re-download" affordance instead of a (false) checkmark.
+  case interrupted
+}
+
+public struct DownloadedItemView: View {
+  
+  private var mediaItem: DownloadMeta
+  private var progress: Float?
+  private var fileSize: Int64?
+  private var speed: Double?
+  private var remaining: TimeInterval?
+  private var state: DownloadRowState
+  private var onDownloadStateChange: (Bool) -> Void
+  
+  public init(
+    mediaItem: DownloadMeta,
+    progress: Float?,
+    fileSize: Int64? = nil,
+    speed: Double? = nil,
+    remaining: TimeInterval? = nil,
+    state: DownloadRowState = .auto,
+    onDownloadStateChange: @escaping (Bool) -> Void
+  ) {
+    self.mediaItem = mediaItem
+    self.progress = progress
+    self.fileSize = fileSize
+    self.speed = speed
+    self.remaining = remaining
+    self.state = state
+    self.onDownloadStateChange = onDownloadStateChange
+  }
+  
+  public var body: some View {
+    HStack(alignment: .center) {
+      image
+      
+      VStack(alignment: .leading, spacing: 3) {
+        title
+        subtitle
+        if let detail = fileDetail {
+          Text(detail)
+            .lineLimit(1)
+            .font(.system(size: 11.0, weight: .medium))
+            .foregroundStyle(Color.PTV.subtitle)
+        }
+      }.padding(.all, 5)
+      
+      if let progress = progress, progress < 1.0 {
+        Spacer()
+        VStack(alignment: .trailing, spacing: 2) {
+          Text("\(Int(progress * 100))%")
+            .font(.system(size: 13, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(Color.PTV.text)
+          if let transfer = transferString {
+            Text(transfer)
+              .font(.system(size: 10, weight: .medium))
+              .monospacedDigit()
+              .foregroundStyle(Color.PTV.subtitle)
+          }
+        }
+        ProgressButton(progress: progress) { state in
+          onDownloadStateChange(state == .pause)
+        }
+        .buttonStyle(.borderless)
+        .padding(.leading, 8)
+        .padding(.trailing, 16)
+      } else {
+        Spacer()
+        switch state {
+        case .interrupted:
+          // Force-quit download: offer a re-download instead of a (misleading) checkmark.
+          VStack(spacing: 2) {
+            Image(systemName: "arrow.clockwise.circle.fill")
+              .font(.system(size: 22))
+              .foregroundStyle(.white, Color.accentColor)
+            Text("Re-download".localized)
+              .font(.system(size: 10, weight: .medium))
+              .foregroundStyle(Color.PTV.subtitle)
+          }
+          .padding(.trailing, 16)
+        case .auto:
+          // Clear "downloaded" indicator for finished files.
+          Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: 20))
+            .foregroundStyle(Color.accentColor)
+            .padding(.trailing, 16)
+            .accessibilityLabel("Downloaded")
+        }
+      }
+    }
+    .padding(.vertical, 8)
+  }
+  
+  /// "S4E4 · 1080p · 1.4 GB" — episode (series), chosen quality, and on-disk size when known.
+  private var fileDetail: String? {
+    var parts: [String] = []
+    if let episode = mediaItem.episode, !episode.isEmpty {
+      parts.append(episode)
+    }
+    if let quality = mediaItem.quality, !quality.isEmpty {
+      parts.append(quality)
+    }
+    if let size = fileSizeString {
+      parts.append(size)
+    }
+    return parts.isEmpty ? nil : parts.joined(separator: " · ")
+  }
+  
+  /// "12.3 MB/s · 0:45 left" — live speed and ETA for an in-progress download.
+  private var transferString: String? {
+    var parts: [String] = []
+    if let speed, speed > 0 {
+      parts.append("\(Int64(speed).formatted(.byteCount(style: .file)))/s")
+    }
+    if let remaining, remaining > 0 {
+      let eta = Swift.Duration.seconds(remaining).formatted(
+        .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2))
+      parts.append(String.localizedStringWithFormat("%@ %@", eta, "left".localized))
+    }
+    return parts.isEmpty ? nil : parts.joined(separator: " · ")
+  }
+  
+  private var fileSizeString: String? {
+    guard let fileSize, fileSize > 0 else { return nil }
+    return fileSize.formatted(.byteCount(style: .file))
+  }
+  
+  var image: some View {
+    CachedAsyncImage(url: URL(string: mediaItem.imageUrl)) { image in
+      image.resizable()
+        .renderingMode(.original)
+        .posterStyle(size: .small, orientation: .vertical)
+    } placeholder: {
+      Color.PTV.skeleton
+        .frame(
+          width: PosterStyle.Size.small.width,
+          height: PosterStyle.Size.small.height)
+    }
+    .cornerRadius(8)
+  }
+  
+  var title: some View {
+    Text(mediaItem.localizedTitle)
+      .lineLimit(1)
+      .font(.system(size: 14.0, weight: .medium))
+      .foregroundStyle(Color.PTV.text)
+  }
+  
+  var subtitle: some View {
+    Text(mediaItem.originalTitle)
+      .lineLimit(1)
+      .font(.system(size: 12.0, weight: .medium))
+      .foregroundStyle(Color.PTV.subtitle)
+  }
+  
+}

@@ -80,7 +80,7 @@ final class APIClientRateLimitTests: XCTestCase {
       "Too many requests. Try again in 3 seconds.")
     XCTAssertEqual(
       APIClientError.httpError(statusCode: 503, retryAfter: nil).errorDescription,
-      "The KinoPub server is having problems. Try again later.")
+      "The PTV server is having problems. Try again later.")
     XCTAssertEqual(
       APIClientError.transport(URLError(.notConnectedToInternet)).errorDescription,
       "No internet connection. Check your connection and try again.")

@@ -1,6 +1,6 @@
 <div align="center">
 
-# KinoPub for macOS
+# pTV for macOS
 
 Native **macOS-only** client for [kino.pub](https://kino.pub), built with SwiftUI, AppKit, AVKit, and AVFoundation. The interface has been reworked for the desktop with an Apple TV-inspired browsing experience.
 
@@ -29,7 +29,7 @@ Native **macOS-only** client for [kino.pub](https://kino.pub), built with SwiftU
 ## Install
 
 Download the latest `.dmg` from [Releases](https://github.com/je09/kinopub-mac-client/releases/latest),
-open it, and drag **KinoPub** to Applications. Release builds are ad-hoc signed rather than notarized;
+open it, and drag **pTV** to Applications. Release builds are ad-hoc signed rather than notarized;
 the DMG includes a helper command for removing Gatekeeper quarantine when needed.
 
 An active kino.pub subscription is required. Sign in with the device code shown by the app.
@@ -45,14 +45,14 @@ An active kino.pub subscription is required. Sign in with the device code shown 
 ```bash
 git clone https://github.com/je09/kinopub-mac-client.git
 cd kinopub-mac-client
-open KinoPubAppleClient.xcodeproj
+open PTV.xcodeproj
 ```
 
 Build from Xcode, or run:
 
 ```bash
-xcodebuild -project KinoPubAppleClient.xcodeproj \
-  -scheme KinoPubAppleClient -destination 'platform=macOS' \
+xcodebuild -project PTV.xcodeproj \
+  -scheme PTV -destination 'platform=macOS' \
   -skipPackagePluginValidation build
 
 ./scripts/build-macos.sh  # .app + zip in dist/
@@ -70,11 +70,11 @@ remote package dependencies beyond the test-only ViewInspector product.
 
 | Package | Purpose |
 |---|---|
-| `KinoPubAppleClient` | Native macOS application, views, app state, and services |
-| `KinoPubUI` | Reusable SwiftUI components |
-| `KinoPubKit` | Shared business logic and downloads |
+| `PTV` | Native macOS application, views, app state, and services |
+| `PTVUI` | Reusable SwiftUI components |
+| `PTVKit` | Shared business logic and downloads |
 | `KinoPubBackend` | kino.pub API and models |
-| `KinoPubLogging` | OSLog helpers |
+| `PTVLogging` | OSLog helpers |
 
 ## Contributing
 

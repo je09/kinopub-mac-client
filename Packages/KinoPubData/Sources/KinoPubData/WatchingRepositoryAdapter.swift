@@ -1,6 +1,6 @@
 import Foundation
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 
 public enum WatchingEntryMapper {
   public static func map(_ dto: WatchingSerial) -> WatchingEntry? {

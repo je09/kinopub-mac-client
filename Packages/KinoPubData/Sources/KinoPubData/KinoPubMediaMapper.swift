@@ -1,6 +1,6 @@
 import Foundation
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 
 /// Maps kino.pub transport DTOs to provider-neutral domain values. Validation happens here, at the
 /// data boundary, so Presentation never sees malformed wire values.

@@ -1,6 +1,6 @@
 import Foundation
 import KinoPubBackend
-import KinoPubDomain
+import PTVDomain
 
 /// kino.pub implementation of the provider-neutral catalog browse contract. Maps `MediaQuery` onto
 /// the `/v1/items` filter/search endpoints, applies the client-side-only facets (rating/HD/4K/AC3)
