@@ -74,7 +74,7 @@ struct Sidebar: View {
 
         Text(account.displayName)
           .lineLimit(1)
-          .foregroundStyle(selection == .profile ? Color.white : Color.primary)
+          .foregroundStyle(Color.primary)
 
         Spacer(minLength: 0)
       }
@@ -102,7 +102,6 @@ struct Sidebar: View {
   private func row(_ item: SidebarItem) -> some View {
     let locked = !networkMonitor.isOnline && !item.isAvailableOffline
     let selected = selection == item
-    let foreground = selected ? Color.white : Color.primary
     return Button {
       selection = item
       navigationState.popToRoot(for: item)
@@ -117,7 +116,7 @@ struct Sidebar: View {
               .accessibilityLabel("Needs a connection".localized)
           }
         }
-        .foregroundStyle(locked ? Color.secondary : foreground)
+        .foregroundStyle(locked ? Color.secondary : Color.primary)
       } icon: {
         Image(systemName: item.systemImage)
           .symbolRenderingMode(.hierarchical)
