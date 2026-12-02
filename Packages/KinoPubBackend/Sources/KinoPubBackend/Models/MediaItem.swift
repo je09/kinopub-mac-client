@@ -2,8 +2,6 @@
 //  MediaItem.swift
 //
 //
-//  Created by Kirill Kunst on 21.07.2023.
-//
 
 import Foundation
 
@@ -116,40 +114,8 @@ public extension MediaItem {
       .sorted { $0.number < $1.number }
       .flatMap { season in season.episodes.sorted { $0.number < $1.number }.map { (season, $0) } }
   }
-
-  /// Shared "Continue" target for a series, used by both Home and the detail page so the
-  /// behaviour is identical: the in-progress episode, or the episode after the last finished
-  /// one. Returns nil for movies or when there's nothing to continue / everything is watched.
-  func continueEpisode() -> (season: Season, episode: Episode)? {
-    let ordered = orderedEpisodes
-    guard let index = ordered.lastIndex(where: { $0.episode.watching.time > 0 || $0.episode.watched > 0 }) else {
-      return nil
-    }
-    let entry = ordered[index]
-    if entry.episode.watched > 0 || entry.episode.isWatchedToEnd {
-      let next = index + 1
-      return next < ordered.count ? ordered[next] : nil
-    }
-    return entry
-  }
 }
 
-// MARK: - All series files list
-
-public extension MediaItem {
-  
-  var downloadableItems: [DownloadableMediaItem] {
-    return seasons?.flatMap({ season in
-      season.episodes.map({ episode in
-        DownloadableMediaItem(name: "S\(season.number)E\(episode.number)",
-                              files: episode.files,
-                              mediaItem: self,
-                              watchingMetadata: WatchingMetadata(id: episode.id, video: episode.number, season: season.number))
-      })
-    }) ?? []
-  }
-  
-}
 
 // MARK: - Downloadable url
 

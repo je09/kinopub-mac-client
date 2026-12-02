@@ -102,14 +102,6 @@ public protocol CatalogRepository: Sendable {
   func mediaDetails(contentID: ContentID) async throws -> MediaDetails
 }
 
-public protocol MediaDetailsRepository: Sendable {
-  func details(for contentID: ContentID) async throws -> MediaDetails
-}
-
-public protocol EpisodeRepository: Sendable {
-  func episodes(for contentID: ContentID) async throws -> [MediaSeason]
-}
-
 /// The playback role of a provider rendition: carries subtitles, a dubbed audio track, or the
 /// original audio. Provider-neutral — adapters map their own type strings onto it.
 public enum ProviderTranslationKind: String, Equatable, Sendable {

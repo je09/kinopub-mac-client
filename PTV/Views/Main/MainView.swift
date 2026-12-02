@@ -2,8 +2,6 @@
 //  MainView.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 22.07.2023.
-//
 import SwiftUI
 import PTVUI
 import PTVDomain

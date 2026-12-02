@@ -2,12 +2,10 @@
 //  BundleConfiguration.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 26.07.2023.
-//
 
 import Foundation
 
-nonisolated final class BundleConfiguration: Configuration, Sendable {
+nonisolated final class BundleConfiguration: Sendable {
   
   var clientID: String {
     value(for: "ClientID")

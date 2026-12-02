@@ -2,8 +2,6 @@
 //  HistoryModel.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 24.06.2026.
-//
 
 import Foundation
 import PTVDomain

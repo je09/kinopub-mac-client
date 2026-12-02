@@ -2,8 +2,6 @@
 //  DeviceSettingsData.swift
 //
 //
-//  Created by Kirill Kunst on 25.06.2026.
-//
 
 import Foundation
 

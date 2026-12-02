@@ -2,8 +2,6 @@
 //  FilterModel.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 4.08.2023.
-//
 
 import Foundation
 import SwiftUI
@@ -26,7 +24,7 @@ class FilterModel: ObservableObject {
   /// (you can't switch type from inside a section — that was the bug).
   let kind: MediaKind
 
-  private let options: any FilterOptionsProviding
+  private let contentService: VideoContentService
 
   @Published var genres: [Genre] = []
   @Published var countries: [Country] = []
@@ -54,11 +52,11 @@ class FilterModel: ObservableObject {
 
   init(
     kind: MediaKind = .movie,
-    options: any FilterOptionsProviding,
+    contentService: VideoContentService,
     initialFilter: MediaQuery? = nil
   ) {
     self.kind = kind
-    self.options = options
+    self.contentService = contentService
     self.initialFilter = initialFilter
     applyInitialScalars()
     Task { await loadOptions() }
@@ -85,12 +83,15 @@ class FilterModel: ObservableObject {
   /// Loads genres (scoped to the section kind) and countries for the pickers.
   func loadOptions() async {
     do {
-      genres = try await options.genres(kind: kind)
+      let values = try await contentService.fetchGenres(
+        type: KinoPubFilterMapping.mediaType(from: kind))
+      genres = values.compactMap { Genre(id: $0.id, title: $0.title) }
     } catch {
       Logger.app.debug("filter: fetch genres error: \(error)")
     }
     do {
-      countries = try await options.countries()
+      let values = try await contentService.fetchCountries()
+      countries = values.compactMap { PTVDomain.Country(id: $0.id, title: $0.title) }
     } catch {
       // Country options are optional; fall back to "Any" only.
       Logger.app.debug("filter: fetch countries error: \(error)")
@@ -147,12 +148,6 @@ class FilterModel: ObservableObject {
     want4K = false
     wantAC3 = false
   }
-}
-
-/// Fetches the picker option lists (genres scoped to a kind, all countries) for the filter modal.
-protocol FilterOptionsProviding: Sendable {
-  func genres(kind: MediaKind) async throws -> [Genre]
-  func countries() async throws -> [Country]
 }
 
 // MARK: - Dropdown option enums (mirror the web filter)

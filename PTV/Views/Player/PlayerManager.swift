@@ -31,7 +31,6 @@ final class PlayerManager: ObservableObject {
   @Published private(set) var hasPreviousEpisode = false
   @Published private(set) var shouldReturnToContent = false
   @Published private(set) var streamQuality: StreamQuality
-  @Published var threeDMode: ThreeDMode = .off
   @Published private(set) var audioOptions: [PlayerMediaOption] = []
   @Published private(set) var subtitleOptions: [PlayerMediaOption] = []
   @Published private(set) var selectedAudioID: Int?
@@ -93,19 +92,11 @@ final class PlayerManager: ObservableObject {
       if cues.isEmpty { self.selectedExternalSubtitleTrackID = nil }
     }
   }
-  var is3D: Bool {
-    FeatureFlags.threeDEnabled && playItem.isThreeDimensional
-  }
   var offersStreamQualitySelection: Bool {
-    guard watchMode == .media, !is3D, currentSource?.isRemoteMedia == true else { return false }
+    guard watchMode == .media, currentSource?.isRemoteMedia == true else { return false }
     if case .remote(let source) = currentSource, source.recovery == .http { return false }
     return true
   }
-  var maximumStreamResolution: Int? {
-    let resolution = playItem.files.map(\.height).max() ?? 0
-    return resolution > 0 ? resolution : nil
-  }
-
   private var playItem: PlaybackItem
   private let watchMode: WatchMode
   private let localProgressStore: LocalWatchProgressStore
@@ -164,9 +155,6 @@ final class PlayerManager: ObservableObject {
     self.streamQuality = preferences.streamQuality
 
     playbackActivity.beginExclusivePlayback()
-    if watchMode == .media, is3D {
-      threeDMode = preferences.threeDMode
-    }
     seedContinueTime()
     bindPlayerController()
     updateEpisodeNavigation()
@@ -305,7 +293,7 @@ final class PlayerManager: ObservableObject {
     guard watchMode == .media else { return }
     var remoteTime: TimeInterval = 0
     // Anime365 has no server watch-mark endpoint: resumes are local-only.
-    guard await watchProgressSync.canSyncResume(for: playItem.contentID) else {
+    guard watchProgressSync.canSyncResume(for: playItem.contentID) else {
       let localTime = localProgressStore.entry(
         for: playItem.contentID,
         season: playItem.seasonNumber,
@@ -364,13 +352,6 @@ final class PlayerManager: ObservableObject {
     let duration = player.currentItem?.duration.seconds ?? 0
     guard duration.isFinite, duration > 0, position >= duration * 0.9 else { return position }
     return 0
-  }
-
-  func setThreeDMode(_ mode: ThreeDMode) {
-    threeDMode = mode
-    mediaPreferences.setThreeDMode(mode)
-    guard let item = player.currentItem else { return }
-    item.videoComposition = ThreeDVideoComposition.make(for: item.asset, mode: mode)
   }
 
   private func bindPlayerController() {
@@ -567,18 +548,10 @@ final class PlayerManager: ObservableObject {
       self?.loadExternalSubtitles(from: local)
     }
     loadExternalSubtitleTracks()
-    let composition: AVVideoComposition?
-    if is3D, threeDMode != .off {
-      let asset = AVURLAsset(url: source.url)
-      composition = ThreeDVideoComposition.make(for: asset, mode: threeDMode)
-    } else {
-      composition = nil
-    }
     didHandlePlaybackEnd = false
     _ = playerController.replaceCurrentItem(
       url: source.url,
-      maximumResolution: watchMode == .media ? streamQuality.maxResolution : nil,
-      videoComposition: composition)
+      maximumResolution: watchMode == .media ? streamQuality.maxResolution : nil)
   }
 
   private func handlePlaybackFailure(_ item: AVPlayerItem) {
@@ -829,7 +802,7 @@ final class PlayerManager: ObservableObject {
       episodeID: playItem.episodeID,
       files: playItem.files,
       trailerURL: playItem.trailerURL,
-      isThreeDimensional: is3D)
+      isThreeDimensional: false)
   }
 
   private func presentFailure(_ message: String) {

@@ -2,8 +2,6 @@
 //  MediaCatalog.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 27.07.2023.
-//
 
 import Foundation
 import PTVDomain
@@ -53,11 +51,6 @@ class MediaCatalog: ObservableObject {
     if filter.qualityMax != nil { count += 1 }
     if filter.requiresAC3 == true { count += 1 }
     return count
-  }
-
-  /// Whether the sort differs from the section default (drives the sort dot).
-  var isSortNonDefault: Bool {
-    sort != .updated
   }
 
   init(

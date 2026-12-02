@@ -142,7 +142,7 @@ actor DeviceAuthorizationCoordinator {
         guard isCurrent(currentGeneration) else { return }
         if error.isAuthorizationPending { continue }
         if error.shouldSlowAuthorizationPolling {
-          interval += 5
+          interval = min(interval + 5, maxPollInterval)
           await setState(.slowingDown)
           Logger.app.debug("authorization poll slowed to \(interval) seconds")
           continue

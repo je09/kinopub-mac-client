@@ -2,8 +2,6 @@
 //  SportModel.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 24.06.2026.
-//
 
 import Foundation
 import OSLog
@@ -104,10 +102,7 @@ class SportModel: ObservableObject {
     guard let programs = epgByChannel[channel.id] else { return [] }
     return Array(programs.filter { $0.stop > now }.prefix(limit))
   }
-  
-  /// Whether any EPG data was matched at all (used to decide whether to show programme UI).
-  var hasGuide: Bool { !epgByChannel.isEmpty }
-  
+
   private func subscribeForAuth() {
     authState.$userState.filter({ $0 == .authorized }).first().sink { [weak self] _ in
       Task {

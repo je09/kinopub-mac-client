@@ -2,16 +2,10 @@
 //  KeychainStorage.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 27.07.2023.
-//
 
 import Foundation
 
-nonisolated protocol KeyRepresentable: Sendable {
-  var rawValue: String { get }
-}
-
-nonisolated struct Key<Value>: KeyRepresentable, Sendable {
+nonisolated struct Key<Value>: Sendable {
   public let rawValue: String
   public init(rawValue: String) {
     self.rawValue = rawValue

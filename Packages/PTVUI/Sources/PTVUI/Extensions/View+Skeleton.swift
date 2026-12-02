@@ -2,8 +2,6 @@
 //  View+Skeleton.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 2.08.2023.
-//
 
 import SwiftUI
 
@@ -11,10 +9,6 @@ import SwiftUI
 /// based on SwiftUI's native redaction avoids a runtime dependency for a purely visual effect.
 public extension View {
   func skeleton(enabled: Bool, size: CGSize? = nil) -> some View {
-    modifier(PTVSkeletonModifier(enabled: enabled, size: size))
-  }
-
-  func multilineSkeleton(enabled: Bool, size: CGSize? = nil) -> some View {
     modifier(PTVSkeletonModifier(enabled: enabled, size: size))
   }
 }

@@ -2,8 +2,6 @@
 //  SearchModel.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 24.06.2026.
-//
 
 import Foundation
 import PTVDomain
@@ -483,13 +481,6 @@ struct SearchRepositoryStub: SearchRepository {
     Page(items: [MediaSummary](), total: 0, current: 0, perPage: 0)
   }
   func genres() async throws -> [Genre] { [] }
-}
-
-/// Empty media-details repository for SwiftUI previews.
-struct MediaDetailsRepositoryStub: MediaDetailsRepository {
-  func details(for contentID: ContentID) async throws -> MediaDetails {
-    throw MediaError.notFound(contentID)
-  }
 }
 
 /// Empty catalog repository for SwiftUI previews.

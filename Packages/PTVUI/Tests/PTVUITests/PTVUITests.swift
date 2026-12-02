@@ -5,30 +5,6 @@ import SwiftUI
 @MainActor
 final class PTVUITests: XCTestCase {
 
-  // MARK: - PTVButton
-
-  func testPTVButton_StoresConfiguration() {
-    var didTap = false
-    let button = PTVButton(title: "Watch", color: .green, action: { didTap = true })
-
-    XCTAssertEqual(button.title, "Watch")
-    XCTAssertEqual(button.color, .green)
-
-    button.action()
-    XCTAssertTrue(didTap)
-  }
-
-  func testButtonColor_MapsToExpectedColors() {
-    XCTAssertEqual(PTVButton.ButtonColor.green.color, Color.accentColor)
-    XCTAssertEqual(PTVButton.ButtonColor.red.color, Color.PTV.accentRed)
-    XCTAssertEqual(PTVButton.ButtonColor.blue.color, Color.PTV.accentBlue)
-    XCTAssertEqual(PTVButton.ButtonColor.gray.color, Color.PTV.selectionBackground)
-    XCTAssertEqual(PTVButton.ButtonColor.green.foregroundColor, .black)
-    XCTAssertEqual(PTVButton.ButtonColor.red.foregroundColor, .black)
-    XCTAssertEqual(PTVButton.ButtonColor.blue.foregroundColor, .white)
-    XCTAssertEqual(PTVButton.ButtonColor.gray.foregroundColor, .primary)
-  }
-
   // MARK: - Double formatting
 
   func testScoreFormatted_RoundsToOneDecimal() {

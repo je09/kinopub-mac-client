@@ -18,10 +18,6 @@ extension TrailerProviding {
   func trailerThumbnailURL(imdbID: String) async -> URL? { nil }
 }
 
-nonisolated struct NoopTrailerProvider: TrailerProviding {
-  func trailerURL(imdbID: String) async -> URL? { nil }
-}
-
 actor IMDbTrailerProvider: TrailerProviding {
   private let session: URLSession
   private var cache: [String: URL?] = [:]

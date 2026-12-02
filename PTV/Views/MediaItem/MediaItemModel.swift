@@ -2,8 +2,6 @@
 //  MediaItemModel.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 2.08.2023.
-//
 
 import Foundation
 import SwiftUI
@@ -31,9 +29,7 @@ class MediaItemModel: ObservableObject {
   /// Optional IMDb trailer fallback for providers without their own trailers (Anime365).
   private let trailerProvider: (any TrailerProviding)?
   private let imdbSearchProvider: (any IMDbSearchProviding)?
-  private let imdbIDCache: (any IMDbIDCaching)?
   private let franchiseProvider: (any FranchiseProviding)?
-  private let franchiseSeasonRouteProvider: (@MainActor @Sendable (ContentID) -> (any Hashable)?)?
   /// Last-known detail screen state: the screen opens from it instantly, then refreshes.
   private let detailCache: MediaDetailCache?
   /// Resolves a provider trailer episode's stream (Anime365 preview entries); nil for providers
@@ -94,12 +90,10 @@ class MediaItemModel: ObservableObject {
   @Published public var dislikeCount: Int = 0
   /// Transient typed message shown as a toast (e.g. after toggling a bookmark).
   @Published public var toastMessage: ToastMessage?
-  @Published public private(set) var preferredThreeDMode: ThreeDMode
   /// Supplementary shelves load independently so failures do not blank the primary details.
   public let recommendations: MediaRecommendationsLoader
   /// Kinopoisk facts, reviews, crew, and stills load independently from primary details.
   public let extras: MediaExtrasLoader
-  private let preferences: any UserPreferences
   public var primaryDirector: String? { directorNames.first }
   public var primaryActor: String? { castNames.first }
 
@@ -404,11 +398,6 @@ class MediaItemModel: ObservableObject {
     linkProvider.filteredCatalog(query: facetQuery(year: "\(year)"), title: "\(year)")
   }
 
-  /// Route to a person search for an actor (kino.pub `field=cast`).
-  func actorRoute(_ name: String) -> (any Hashable)? {
-    linkProvider.personSearch(query: name, field: "cast", title: name)
-  }
-
   /// Route to a person search for a director (kino.pub `field=director`).
   func directorRoute(_ name: String) -> (any Hashable)? {
     linkProvider.personSearch(query: name, field: "director", title: name)
@@ -422,9 +411,7 @@ class MediaItemModel: ObservableObject {
     trailerProvider: (any TrailerProviding)? = nil,
     imdbSearchProvider: (any IMDbSearchProviding)? = NoopIMDbSearchProvider(),
     trailerResolver: (@Sendable (ContentID, EpisodeID) async -> URL?)? = nil,
-    imdbIDCache: (any IMDbIDCaching)? = nil,
     franchiseProvider: (any FranchiseProviding)? = nil,
-    franchiseSeasonRouteProvider: (@MainActor @Sendable (ContentID) -> (any Hashable)?)? = nil,
     detailCache: MediaDetailCache? = nil,
     downloadFileProvider: (@Sendable (ContentID, EpisodeID?) async throws -> [PlaybackFile])? = nil,
     showsWatchlistForAnyKind: Bool = false,
@@ -440,16 +427,13 @@ class MediaItemModel: ObservableObject {
     reviewsProvider: any ReviewsProviding = NoopReviewsProvider(),
     imagesProvider: any IMDbImagesProviding = NoopIMDbImagesProvider(),
     episodesProvider: any IMDbEpisodesProviding = NoopIMDbEpisodesProvider(),
-    creditsProvider: any IMDbCreditsProviding = NoopIMDbCreditsProvider(),
-    preferences: any UserPreferences
+    creditsProvider: any IMDbCreditsProviding = NoopIMDbCreditsProvider()
   ) {
     self.detailsLoader = detailsLoader
     self.watchStateSyncer = watchStateSyncer
     self.trailerProvider = trailerProvider
     self.imdbSearchProvider = imdbSearchProvider
-    self.imdbIDCache = imdbIDCache
     self.franchiseProvider = franchiseProvider
-    self.franchiseSeasonRouteProvider = franchiseSeasonRouteProvider
     self.detailCache = detailCache
     self.trailerResolver = trailerResolver
     self.downloadFileProvider = downloadFileProvider
@@ -473,8 +457,6 @@ class MediaItemModel: ObservableObject {
       extrasService: extrasService,
       reviewsProvider: reviewsProvider,
       imagesProvider: imagesProvider)
-    self.preferences = preferences
-    self.preferredThreeDMode = preferences.threeDMode
   }
 
   /// Test seam: injects the loaded details (the production path goes through `fetchData`).
@@ -499,16 +481,9 @@ class MediaItemModel: ObservableObject {
   }
 
   /// The IMDb rating for one episode card, by local `(season, episode)` with a global-position
-  /// fallback on `imdbPosition` (the same position `episodeMetadata` uses).
-  ///
-  /// Two cases need the fallback. Merged franchise entries number episodes continuously
-  /// (S1 1..23, S2 24..47). And long-running entries — anything past IMDb's 250-episode
-  /// paging cap, verified on tt0388629 — file *every* episode under season "1" with a
-  /// continuous episode number, while kino.pub splits the same run into real seasons; the
-  /// direct key then misses for every season past the first.
-  ///
-  /// Single-season titles are unaffected: `imdbPosition == episode.number`, so the fallback
-  /// key equals the direct key that already missed.
+  /// fallback on `imdbPosition` (the same position `episodeMetadata` uses). Long-running entries
+  /// past IMDb's 250-episode paging cap file every episode under season "1", so the direct
+  /// key misses for every season past the first.
   private func episodeRating(for episode: MediaEpisode, seasonNumber: Int, imdbPosition: Int) -> Double? {
     if let direct = episodeRatings[.init(season: seasonNumber, episode: episode.number)] {
       return direct
@@ -616,18 +591,11 @@ class MediaItemModel: ObservableObject {
       await resolveIMDbEnrichment(imdbID: imdb)
       return
     }
-    // Providers without a native IMDb id (Anime365): the resolved id is cached across sessions,
-    // so the romaji search runs once per title.
-    if let cached = await imdbIDCache?.cachedID(for: contentID) {
-      await resolveIMDbEnrichment(imdbID: cached)
-      return
-    }
     guard let search = imdbSearchProvider else { return }
     let terms = [details.originalTitle, details.localizedTitle]
       .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
       .filter { !$0.isEmpty }
     guard let imdb = await search.imdbID(terms: terms, year: details.metadata.year) else { return }
-    await imdbIDCache?.store(imdb, for: contentID)
     await resolveIMDbEnrichment(imdbID: imdb)
   }
 
@@ -653,12 +621,6 @@ class MediaItemModel: ObservableObject {
   /// season's series happens in the data layer).
   func seasonDetails(season: Int) -> MediaDetails? {
     franchiseDetails[season]
-  }
-
-  /// Route to a sibling season's details page (composition provides the provider route).
-  func franchiseSeasonRoute(for season: FranchiseSeason) -> (any Hashable)? {
-    guard season.contentID != contentID else { return nil }
-    return franchiseSeasonRouteProvider?(season.contentID)
   }
 
   /// Effective trailer URL: the provider's own first, then the IMDb fallback.
@@ -758,11 +720,6 @@ class MediaItemModel: ObservableObject {
             episode: episode, seasonNumber: season.number, details: details)
     else { return nil }
     return PlaybackIntent(item: playable, episodeQueue: [playable])
-  }
-
-  func setPreferredThreeDMode(_ mode: ThreeDMode) {
-    preferredThreeDMode = mode
-    preferences.setThreeDMode(mode)
   }
 
   // MARK: - Metadata display (DTO-free section input)

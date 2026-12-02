@@ -2,8 +2,6 @@
 //  AuthModel.swift
 //  PTV
 //
-//  Created by Kirill Kunst on 27.07.2023.
-//
 
 import Foundation
 import SwiftUI
@@ -60,13 +58,6 @@ final class AuthModel: ObservableObject {
   func copyCode() {
     guard !deviceCode.isEmpty else { return }
     platform.copyText(deviceCode)
-  }
-
-  /// Human-friendly activation page (host + path, without the scheme), e.g. "kino.pub/device".
-  var activationDisplayURL: String {
-    guard let url = URL(string: verificationURL), let host = url.host else { return verificationURL }
-    let path = url.path
-    return path.isEmpty || path == "/" ? host : host + path
   }
 
   func openActivationURL() {
