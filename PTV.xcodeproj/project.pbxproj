@@ -61,9 +61,6 @@
 		E8415D36DAA8E2323FA543DB /* Anime365Data in Frameworks */ = {isa = PBXBuildFile; productRef = AED178A3A23A4960B5B4791D /* Anime365Data */; };
 		D20000000000000000000002 /* KinoPubData in Frameworks */ = {isa = PBXBuildFile; productRef = D20000000000000000000012 /* KinoPubData */; };
 		D20000000000000000000003 /* PTVDomain in Frameworks */ = {isa = PBXBuildFile; productRef = D20000000000000000000011 /* PTVDomain */; };
-		D20000000000000000000004 /* CommentsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000014 /* CommentsStore.swift */; };
-		D20000000000000000000005 /* CommentsStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000015 /* CommentsStoreTests.swift */; };
-		D20000000000000000000003 /* KinoPubDomain in Frameworks */ = {isa = PBXBuildFile; productRef = D20000000000000000000011 /* KinoPubDomain */; };
 		004DA870AEAB48D39E765EC5 /* InlinePlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0147169BF0594D23A485BA23 /* InlinePlayerView.swift */; };
 		13DE1D2418FC48E6BB538483 /* HistoryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD13911584DC413B9B356179 /* HistoryModel.swift */; };
 		188EDB242F3742D7B647CCE4 /* DeviceSettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBDFD113A58A4EBC86A2F77C /* DeviceSettingsModel.swift */; };
@@ -293,7 +290,6 @@ DAFDC896B6E380D2898ADCDD /* HeroPlayFacet.swift */ = {isa = PBXFileReference; la
 		AB1000000000000000000013 /* KinoPubLibraryAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinoPubLibraryAdapter.swift; path = PTV/Services/Library/KinoPubLibraryAdapter.swift; sourceTree = SOURCE_ROOT; };
 A0BE81EF96F1E9908F0B2B45 /* KinoPubFilterMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinoPubFilterMapping.swift; path = "PTV/Services/KinoPubFilterMapping.swift"; sourceTree = SOURCE_ROOT; };
 		4CDFE2F099BB496175DB9AE7 /* MediaItem+ContentItemPresentable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MediaItem+ContentItemPresentable.swift"; path = "PTV/Services/MediaItem+ContentItemPresentable.swift"; sourceTree = SOURCE_ROOT; };
-ED8B4353549C712F5329DBD6 /* KinoPubFilterOptionsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinoPubFilterOptionsProvider.swift; path = "PTV/Services/KinoPubFilterOptionsProvider.swift"; sourceTree = SOURCE_ROOT; };
 6B4EFB4FE03C8CDDDE301C99 /* KinoPubProfileMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinoPubProfileMapping.swift; path = "PTV/Services/KinoPubProfileMapping.swift"; sourceTree = SOURCE_ROOT; };
 4523A45E0EE97394CA1A3B05 /* SportChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SportChannel.swift; path = "PTV/Services/EPG/SportChannel.swift"; sourceTree = SOURCE_ROOT; };
 B9EC3E48086107186347534F /* PlaybackFailureDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlaybackFailureDiagnostics.swift; path = "PTV/Views/Player/PlaybackFailureDiagnostics.swift"; sourceTree = SOURCE_ROOT; };
@@ -316,12 +312,10 @@ B789B2255C7B89CFF2A455AC /* AggregatingSearchRepository.swift */ = {isa = PBXFil
 		AB12CD34EF567890123456C2 /* IMDbTitleID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbTitleID.swift; path = "PTV/Services/IMDbTitleID.swift"; sourceTree = SOURCE_ROOT; };
 		AB12CD34EF567890123456D2 /* ProviderGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderGate.swift; path = "PTV/Services/ProviderGate.swift"; sourceTree = SOURCE_ROOT; };
 		AB12CD34EF56789012345689 /* IMDbCreditsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbCreditsProvider.swift; path = "PTV/Services/IMDbCreditsProvider.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF5678901234568B /* IMDbIDCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbIDCache.swift; path = "PTV/Services/IMDbIDCache.swift"; sourceTree = SOURCE_ROOT; };
 		AB12CD34EF5678901234568D /* LocalFirstBookmarkItemsRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalFirstBookmarkItemsRepository.swift; path = "PTV/Services/Library/LocalFirstBookmarkItemsRepository.swift"; sourceTree = SOURCE_ROOT; };
 		AB12CD34EF5678901234568F /* MergedWatchingRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MergedWatchingRepository.swift; path = "PTV/Services/Watching/MergedWatchingRepository.swift"; sourceTree = SOURCE_ROOT; };
 		AB12CD34EF56789012345679 /* AniListReviewsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AniListReviewsProvider.swift; path = "PTV/Services/AniListReviewsProvider.swift"; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000015 /* LegacyMediaIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LegacyMediaIdentity.swift; path = PTV/Services/Identity/LegacyMediaIdentity.swift; sourceTree = SOURCE_ROOT; };
-		AB1000000000000000000017 /* MediaDetailsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDetailsModel.swift; path = PTV/Views/MediaItem/MediaDetailsModel.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000019 /* ProviderUnavailableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderUnavailableView.swift; path = PTV/Views/MediaItem/ProviderUnavailableView.swift; sourceTree = SOURCE_ROOT; };
 		AB100000000000000000001B /* MediaMetadataDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaMetadataDisplay.swift; path = PTV/Views/MediaItem/MediaMetadataDisplay.swift; sourceTree = SOURCE_ROOT; };
 		AB100000000000000000001D /* MediaHeroDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaHeroDisplay.swift; path = PTV/Views/MediaItem/MediaHeroDisplay.swift; sourceTree = SOURCE_ROOT; };
@@ -332,48 +326,6 @@ B789B2255C7B89CFF2A455AC /* AggregatingSearchRepository.swift */ = {isa = PBXFil
 C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDownloadBadge.swift; path = "PTV/Views/Components/MediaDownloadBadge.swift"; sourceTree = SOURCE_ROOT; };
 104685B45CD8DDD0065E0B23 /* ProviderSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderSettingsView.swift; path = "PTV/Views/macOS/Settings/ProviderSettingsView.swift"; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000006 /* MediaCardStatusBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaCardStatusBadge.swift; path = PTV/Views/Components/MediaCardStatusBadge.swift; sourceTree = SOURCE_ROOT; };
-		AB100000000000000000000D /* LibraryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LibraryRepository.swift; path = KinoPubAppleClient/Services/Library/LibraryRepository.swift; sourceTree = SOURCE_ROOT; };
-		AB100000000000000000000F /* LibraryViewState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LibraryViewState.swift; path = KinoPubAppleClient/Services/Library/LibraryViewState.swift; sourceTree = SOURCE_ROOT; };
-		AB1000000000000000000011 /* LibraryViewState+KinoPubCompatibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LibraryViewState+KinoPubCompatibility.swift"; path = "KinoPubAppleClient/Services/Library/LibraryViewState+KinoPubCompatibility.swift"; sourceTree = SOURCE_ROOT; };
-		AB1000000000000000000013 /* KinoPubLibraryAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinoPubLibraryAdapter.swift; path = KinoPubAppleClient/Services/Library/KinoPubLibraryAdapter.swift; sourceTree = SOURCE_ROOT; };
-A0BE81EF96F1E9908F0B2B45 /* KinoPubFilterMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinoPubFilterMapping.swift; path = "KinoPubAppleClient/Services/KinoPubFilterMapping.swift"; sourceTree = SOURCE_ROOT; };
-		4CDFE2F099BB496175DB9AE7 /* MediaItem+ContentItemPresentable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MediaItem+ContentItemPresentable.swift"; path = "KinoPubAppleClient/Services/MediaItem+ContentItemPresentable.swift"; sourceTree = SOURCE_ROOT; };
-6B4EFB4FE03C8CDDDE301C99 /* KinoPubProfileMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KinoPubProfileMapping.swift; path = "KinoPubAppleClient/Services/KinoPubProfileMapping.swift"; sourceTree = SOURCE_ROOT; };
-4523A45E0EE97394CA1A3B05 /* SportChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SportChannel.swift; path = "KinoPubAppleClient/Services/EPG/SportChannel.swift"; sourceTree = SOURCE_ROOT; };
-B9EC3E48086107186347534F /* PlaybackFailureDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlaybackFailureDiagnostics.swift; path = "KinoPubAppleClient/Views/Player/PlaybackFailureDiagnostics.swift"; sourceTree = SOURCE_ROOT; };
-061356B41933BD4F95BE40CE /* Bookmark+LibraryFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "Bookmark+LibraryFolder.swift"; path = "KinoPubAppleClient/Services/Bookmark+LibraryFolder.swift"; sourceTree = SOURCE_ROOT; };
-7BECBABAEAFE95571AE74F20 /* ProviderPreferenceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderPreferenceStore.swift; path = "KinoPubAppleClient/Services/ProviderPreferenceStore.swift"; sourceTree = SOURCE_ROOT; };
-B6BA5C54863D603F8ECF7B99 /* ProviderSessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderSessionStore.swift; path = "KinoPubAppleClient/Services/ProviderSessionStore.swift"; sourceTree = SOURCE_ROOT; };
-B0DDAE6A4741CDF9449395B3 /* Anime365ProviderAssembly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Anime365ProviderAssembly.swift; path = "KinoPubAppleClient/Services/Anime365ProviderAssembly.swift"; sourceTree = SOURCE_ROOT; };
-031EF5C4ACC590F783F1DDBB /* SessionTokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SessionTokenStore.swift; path = "KinoPubAppleClient/Services/SessionTokenStore.swift"; sourceTree = SOURCE_ROOT; };
-3FAB87EC5789AF566DF8AEC1 /* ProviderAccounts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderAccounts.swift; path = "KinoPubAppleClient/Services/ProviderAccounts.swift"; sourceTree = SOURCE_ROOT; };
-B789B2255C7B89CFF2A455AC /* AggregatingSearchRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AggregatingSearchRepository.swift; path = "KinoPubAppleClient/Services/AggregatingSearchRepository.swift"; sourceTree = SOURCE_ROOT; };
-0140DF7FB5B8BE7013C4F614 /* Anime365Config.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Anime365Config.swift; path = "KinoPubAppleClient/Services/Anime365Config.swift"; sourceTree = SOURCE_ROOT; };
-15C033232177EB3AABA3AD4F /* IMDbTrailerProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbTrailerProvider.swift; path = "KinoPubAppleClient/Services/IMDbTrailerProvider.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF5678901234567B /* IMDbSearchProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbSearchProvider.swift; path = "KinoPubAppleClient/Services/IMDbSearchProvider.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF5678901234567D /* IMDbImagesProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbImagesProvider.swift; path = "KinoPubAppleClient/Services/IMDbImagesProvider.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF5678901234567F /* SubtitleFileMaterializer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SubtitleFileMaterializer.swift; path = "KinoPubAppleClient/Services/Subtitles/SubtitleFileMaterializer.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF56789012345681 /* SubtitleCueParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SubtitleCueParser.swift; path = "KinoPubAppleClient/Services/Subtitles/SubtitleCueParser.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF56789012345683 /* PlayerSubtitleOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlayerSubtitleOverlay.swift; path = "KinoPubAppleClient/Views/Player/PlayerSubtitleOverlay.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF56789012345685 /* PlayerAudioMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlayerAudioMenu.swift; path = "KinoPubAppleClient/Views/Player/PlayerAudioMenu.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF56789012345687 /* IMDbEpisodesProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbEpisodesProvider.swift; path = "KinoPubAppleClient/Services/IMDbEpisodesProvider.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF567890123456C2 /* IMDbTitleID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbTitleID.swift; path = "KinoPubAppleClient/Services/IMDbTitleID.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF567890123456D2 /* ProviderGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderGate.swift; path = "KinoPubAppleClient/Services/ProviderGate.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF56789012345689 /* IMDbCreditsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IMDbCreditsProvider.swift; path = "KinoPubAppleClient/Services/IMDbCreditsProvider.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF5678901234568D /* LocalFirstBookmarkItemsRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalFirstBookmarkItemsRepository.swift; path = "KinoPubAppleClient/Services/Library/LocalFirstBookmarkItemsRepository.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF5678901234568F /* MergedWatchingRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MergedWatchingRepository.swift; path = "KinoPubAppleClient/Services/Watching/MergedWatchingRepository.swift"; sourceTree = SOURCE_ROOT; };
-		AB12CD34EF56789012345679 /* AniListReviewsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AniListReviewsProvider.swift; path = "KinoPubAppleClient/Services/AniListReviewsProvider.swift"; sourceTree = SOURCE_ROOT; };
-		AB1000000000000000000015 /* LegacyMediaIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LegacyMediaIdentity.swift; path = KinoPubAppleClient/Services/Identity/LegacyMediaIdentity.swift; sourceTree = SOURCE_ROOT; };
-		AB1000000000000000000019 /* ProviderUnavailableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderUnavailableView.swift; path = KinoPubAppleClient/Views/MediaItem/ProviderUnavailableView.swift; sourceTree = SOURCE_ROOT; };
-		AB100000000000000000001B /* MediaMetadataDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaMetadataDisplay.swift; path = KinoPubAppleClient/Views/MediaItem/MediaMetadataDisplay.swift; sourceTree = SOURCE_ROOT; };
-		AB100000000000000000001D /* MediaHeroDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaHeroDisplay.swift; path = KinoPubAppleClient/Views/MediaItem/MediaHeroDisplay.swift; sourceTree = SOURCE_ROOT; };
-		AB1000000000000000000021 /* MediaDescriptionDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDescriptionDisplay.swift; path = KinoPubAppleClient/Views/MediaItem/MediaDescriptionDisplay.swift; sourceTree = SOURCE_ROOT; };
-		AB1000000000000000000023 /* MediaTrailersSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaTrailersSection.swift; path = KinoPubAppleClient/Views/MediaItem/Sections/MediaTrailersSection.swift; sourceTree = SOURCE_ROOT; };
-		AB1000000000000000000025 /* MediaDescriptionSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDescriptionSection.swift; path = KinoPubAppleClient/Views/MediaItem/Sections/MediaDescriptionSection.swift; sourceTree = SOURCE_ROOT; };
-		AB1000000000000000000027 /* MediaSummary+ContentItemPresentable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MediaSummary+ContentItemPresentable.swift"; path = "KinoPubAppleClient/Views/Components/MediaSummary+ContentItemPresentable.swift"; sourceTree = SOURCE_ROOT; };
-C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaDownloadBadge.swift; path = "KinoPubAppleClient/Views/Components/MediaDownloadBadge.swift"; sourceTree = SOURCE_ROOT; };
-104685B45CD8DDD0065E0B23 /* ProviderSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderSettingsView.swift; path = "KinoPubAppleClient/Views/macOS/Settings/ProviderSettingsView.swift"; sourceTree = SOURCE_ROOT; };
-		AB1000000000000000000006 /* MediaCardStatusBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaCardStatusBadge.swift; path = KinoPubAppleClient/Views/Components/MediaCardStatusBadge.swift; sourceTree = SOURCE_ROOT; };
 		AB1000000000000000000008 /* DeviceCapabilities.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DeviceCapabilities.swift; sourceTree = "<group>"; };
 		AB100000000000000000000A /* DevicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DevicesView.swift; path = PTV/Views/Profile/Device/DevicesView.swift; sourceTree = SOURCE_ROOT; };
 		AB100000000000000000000C /* ActorImageProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ActorImageProvider.swift; path = PTV/Services/ActorImages/ActorImageProvider.swift; sourceTree = SOURCE_ROOT; };
@@ -434,10 +386,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 		FC803933273AE6425DA932CC /* Anime365Backend */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = Anime365Backend; path = Packages/Anime365Backend; sourceTree = "<group>"; };
 		EC5BB34C3A3D0290C31FD79D /* Anime365Data */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = Anime365Data; path = Packages/Anime365Data; sourceTree = "<group>"; };
 
-		D20000000000000000000014 /* CommentsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentsStore.swift; sourceTree = "<group>"; };
-		D20000000000000000000015 /* CommentsStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentsStoreTests.swift; sourceTree = "<group>"; };
 		CC88E1F72A65A42B00E9387F /* PTVUI */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = PTVUI; path = Packages/PTVUI; sourceTree = "<group>"; };
-		CC88E1F72A65A42B00E9387F /* KinoPubUI */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = KinoPubUI; path = Packages/KinoPubUI; sourceTree = "<group>"; };
 		CCC70B892A7FC15F00274E5F /* BookmarkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkView.swift; sourceTree = "<group>"; };
 		CCC70B8B2A7FC16A00274E5F /* BookmarkModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkModel.swift; sourceTree = "<group>"; };
 		CCC70B912A7FCA0D00274E5F /* ErrorHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorHandler.swift; sourceTree = "<group>"; };
@@ -564,6 +513,13 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 				FABD71B3BB5D41E0B69E6F76 /* HomeModel.swift */,
 			);
 			path = Home;
+			sourceTree = "<group>";
+		};
+		AAAAAAAA0000000000000001 /* Comments */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = Comments;
 			sourceTree = "<group>";
 		};
 		AD715E06CC734B0FBE841065 /* Sport */ = {
@@ -701,6 +657,7 @@ C7A561137472356866F18FC0 /* MediaDownloadBadge.swift */ = {isa = PBXFileReferenc
 			children = (
 				CC71E6F52A6C05BF004AFB3F /* Auth */,
 				CC71E6F42A6C05B9004AFB3F /* Bookmarks */,
+				AAAAAAAA0000000000000001 /* Comments */,
 				CC71E6FD2A6C0691004AFB3F /* Downloads */,
 				2AA09B834B2843AC9BDA5D24 /* History */,
 				AD715E06CC734B0FBE841065 /* Sport */,

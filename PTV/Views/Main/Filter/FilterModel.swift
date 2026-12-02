@@ -91,7 +91,7 @@ class FilterModel: ObservableObject {
     }
     do {
       let values = try await contentService.fetchCountries()
-      countries = values.compactMap { KinoPubDomain.Country(id: $0.id, title: $0.title) }
+      countries = values.compactMap { PTVDomain.Country(id: $0.id, title: $0.title) }
     } catch {
       // Country options are optional; fall back to "Any" only.
       Logger.app.debug("filter: fetch countries error: \(error)")
