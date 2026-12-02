@@ -14,15 +14,18 @@ public struct CollectionItemsData: Decodable {
 
   public let collection: Collection?
   public let items: [MediaItem]
+  public let pagination: Pagination?
 
   private enum CodingKeys: String, CodingKey {
     case collection
     case items
+    case pagination
   }
 
-  public init(collection: Collection?, items: [MediaItem]) {
+  public init(collection: Collection?, items: [MediaItem], pagination: Pagination? = nil) {
     self.collection = collection
     self.items = items
+    self.pagination = pagination
   }
 
   public init(from decoder: Decoder) throws {
@@ -31,6 +34,7 @@ public struct CollectionItemsData: Decodable {
     // Decode defensively & lossily: if a single MediaItem fails to decode we must
     // NOT lose the whole collection. Decode element by element, skipping failures.
     self.items = container.decodeLossyArray(MediaItem.self, forKey: .items)
+    self.pagination = try container.decodeIfPresent(Pagination.self, forKey: .pagination)
   }
 
   public static func mock(collection: Collection? = nil, items: [MediaItem] = []) -> CollectionItemsData {

@@ -1,6 +1,6 @@
 <div align="center">
 
-# KinoPub for macOS
+# pTV for macOS
 
 Native **macOS-only** client for [kino.pub](https://kino.pub), built with SwiftUI, AppKit, AVKit, and AVFoundation. The interface has been reworked for the desktop with an Apple TV-inspired browsing experience.
 
@@ -29,30 +29,30 @@ Native **macOS-only** client for [kino.pub](https://kino.pub), built with SwiftU
 ## Install
 
 Download the latest `.dmg` from [Releases](https://github.com/je09/kinopub-mac-client/releases/latest),
-open it, and drag **KinoPub** to Applications. Release builds are ad-hoc signed rather than notarized;
+open it, and drag **pTV** to Applications. Release builds are ad-hoc signed rather than notarized;
 the DMG includes a helper command for removing Gatekeeper quarantine when needed.
 
 An active kino.pub subscription is required. Sign in with the device code shown by the app.
 
 ## Requirements
 
-- macOS **13 Ventura** or newer
+- macOS **14 Sonoma** or newer (the project and local packages share this deployment floor)
 - Apple Silicon or Intel Mac
-- Xcode **16+** to build; release automation uses Xcode 26
+- Xcode **16.4+** to build; CI verifies Xcode 16.4 and the pinned Xcode 26.6 release lane
 
 ## Building
 
 ```bash
 git clone https://github.com/je09/kinopub-mac-client.git
 cd kinopub-mac-client
-open KinoPubAppleClient.xcodeproj
+open PTV.xcodeproj
 ```
 
 Build from Xcode, or run:
 
 ```bash
-xcodebuild -project KinoPubAppleClient.xcodeproj \
-  -scheme KinoPubAppleClient -destination 'platform=macOS' \
+xcodebuild -project PTV.xcodeproj \
+  -scheme PTV -destination 'platform=macOS' \
   -skipPackagePluginValidation build
 
 ./scripts/build-macos.sh  # .app + zip in dist/
@@ -62,15 +62,27 @@ xcodebuild -project KinoPubAppleClient.xcodeproj \
 The repository intentionally has an empty `DEVELOPMENT_TEAM`. Choose your own team locally if you
 want normal signing; never commit the team identifier.
 
+CI compiles the app with a macOS 14 deployment target on the minimum-Xcode lane and runs the full
+suite on the latest lane. Dependabot checks every local package directory explicitly; the app has no
+remote package dependencies beyond the test-only ViewInspector product.
+
 ## Project structure
 
 | Package | Purpose |
 |---|---|
-| `KinoPubAppleClient` | Native macOS application, views, app state, and services |
-| `KinoPubUI` | Reusable SwiftUI components |
-| `KinoPubKit` | Shared business logic and downloads |
-| `KinoPubBackend` | kino.pub API and models |
-| `KinoPubLogging` | OSLog helpers |
+| `PTV` | Native macOS application, views, app state, and services |
+| `PTVDomain` | Provider-neutral media and playback contracts |
+| `PTVUI` | Reusable SwiftUI components and image pipeline |
+| `PTVKit` | Shared downloads and network utilities |
+| `PTVLogging` | OSLog helpers |
+| `KinoPubBackend` / `KinoPubData` | kino.pub API client and domain adapters |
+| `Anime365Backend` / `Anime365Data` | Optional Anime365 API client and adapters |
+
+## Releases
+
+Release Please manages versions, tags, GitHub Releases, and `CHANGELOG.md` from Conventional Commits.
+After a release PR is merged, the reusable Release workflow builds and uploads the ad-hoc signed zip
+and DMG. Maintainers can also run that workflow manually for an existing tag to retry packaging.
 
 ## Contributing
 

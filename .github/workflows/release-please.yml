@@ -1,8 +1,7 @@
 name: Release Please
 
-# Conventional-commit driven SemVer. On every push to main, opens/updates a "release PR" that bumps
-# version.txt + CHANGELOG.md. Merging that PR creates the tag vX.Y.Z and the GitHub Release, which in
-# turn triggers the Release workflow to build and attach the macOS artifacts.
+# Conventional-commit driven SemVer. On every push to main, opens/updates a release PR and
+# CHANGELOG. The resulting vX.Y.Z Git tag is the build's sole release-version source.
 on:
   push:
     branches: [ main ]
@@ -10,7 +9,6 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  actions: write
 
 concurrency:
   group: release-please-${{ github.ref }}
@@ -19,6 +17,9 @@ concurrency:
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
@@ -29,11 +30,9 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-      # Release Please creates the release with GITHUB_TOKEN, which (by design) does NOT trigger the
-      # Release workflow's `release: published` event. So dispatch it explicitly — workflow_dispatch
-      # via GITHUB_TOKEN is allowed — to build and attach the macOS artifacts.
-      - name: Build & attach artifacts for the new release
-        if: ${{ steps.release.outputs.release_created }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run release.yml -f tag=${{ steps.release.outputs.tag_name }} --repo "${{ github.repository }}"
+  build-release:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}

@@ -8,7 +8,7 @@
 import Foundation
 
 /// One option of a "list"-type device setting (e.g. a stream type or a server location).
-public struct DeviceSettingOption: Codable, Identifiable, Hashable {
+public struct DeviceSettingOption: Codable, Identifiable, Hashable, Sendable {
   public let id: Int
   public let label: String
   public init(id: Int, label: String) {
@@ -17,7 +17,7 @@ public struct DeviceSettingOption: Codable, Identifiable, Hashable {
   }
 }
 
-public struct DeviceSettings: Codable {
+public struct DeviceSettings: Codable, Sendable {
 
   public var supportSsl: Bool
   public var supportHevc: Bool

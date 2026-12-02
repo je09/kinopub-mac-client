@@ -14,7 +14,7 @@
 
 ## Tested
 
-- [ ] macOS 13+
+- [ ] macOS 14+
 - [ ] Apple Silicon or Intel, where relevant
 
 ## Checklist

@@ -19,7 +19,7 @@ import Foundation
 
 // MARK: - Policy
 
-public enum CachePolicy {
+public enum CachePolicy: Sendable {
   case noCache
   /// Kept in memory only; cleared on relaunch.
   case memory(ttl: TimeInterval)
@@ -50,23 +50,23 @@ public extension CacheableRequest where Self: Endpoint {
   /// Stable key derived from the path and sorted parameters (order-independent).
   var cacheKey: String {
     let query = parameters?
-      .map { "\($0.key)=\($0.value)" }
+      .map { "\($0.key)=\($0.value.encodedValue)" }
       .sorted()
       .joined(separator: "&") ?? ""
-    return "\(method) \(path)?\(query)"
+    return "schema=1 \(method.rawValue) \(path)?\(query)"
   }
 }
 
 // MARK: - Cache
 
-public protocol ResponseCaching: AnyObject {
+public protocol ResponseCaching: AnyObject, Sendable {
   func data(for key: String) -> Data?
   func store(_ data: Data, for key: String, ttl: TimeInterval, persist: Bool)
   func remove(for key: String)
   func clear()
 }
 
-public final class ResponseCache: ResponseCaching {
+public final class ResponseCache: ResponseCaching, @unchecked Sendable {
 
   private struct MemoryEntry {
     let data: Data
@@ -84,7 +84,7 @@ public final class ResponseCache: ResponseCaching {
 
   private let lock = NSLock()
   private var memory: [String: MemoryEntry] = [:]
-  private let ioQueue = DispatchQueue(label: "com.kinopub.responsecache.io")
+  private let ioQueue = DispatchQueue(label: "com.ptv.responsecache.io")
   private let directory: URL?
 
   public init(directoryName: String = "APIResponseCache") {

@@ -6,7 +6,7 @@ pull requests are welcome.
 ## Getting started
 
 1. **Fork** the repo and clone your fork.
-2. Open `KinoPubAppleClient.xcodeproj` in **Xcode 16+** (the project targets macOS 13+).
+2. Open `PTV.xcodeproj` in **Xcode 16.4+** (the project targets macOS 14+).
 3. In **Signing & Capabilities**, select your own team. `DEVELOPMENT_TEAM` is intentionally empty in the
    repo — **don't commit your team id**.
 4. Build and run on My Mac.
@@ -35,8 +35,9 @@ pull requests are welcome.
 ## Releases
 
 You don't tag manually. Merging conventional commits to `main` makes **Release Please** open a release
-PR that bumps `version.txt` and `CHANGELOG.md`. Merging that PR cuts the tag + GitHub Release, and the
-**Release** workflow builds and attaches the ad-hoc signed macOS zip and DMG automatically.
+PR that updates `CHANGELOG.md`. Merging that PR cuts the tag + GitHub Release, then calls the reusable
+**Release** workflow to build and attach the ad-hoc signed macOS zip and DMG. The Release workflow can
+also be run manually for an existing tag if an artifact build needs to be retried.
 
 ## Code of Conduct
 

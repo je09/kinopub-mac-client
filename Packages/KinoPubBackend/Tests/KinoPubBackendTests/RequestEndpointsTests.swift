@@ -204,6 +204,24 @@ final class RequestEndpointsTests: XCTestCase {
     XCTAssertEqual(request?.httpMethod, "GET")
   }
 
+  func testSetBookmarkRequest_UsesExplicitIdempotentEndpoint() {
+    let add = SetBookmarkFolderRequest(item: 42, folder: 7, isOn: true)
+    let remove = SetBookmarkFolderRequest(item: 42, folder: 7, isOn: false)
+
+    XCTAssertEqual(requestBuilder.build(with: add)?.url?.path, "/v1/bookmarks/add")
+    XCTAssertEqual(requestBuilder.build(with: remove)?.url?.path, "/v1/bookmarks/remove-item")
+    XCTAssertEqual(bodyDictionary(for: add), ["item": "42", "folder": "7"])
+    XCTAssertTrue(add.allowsAuthenticationReplay)
+  }
+
+  func testCollectionViewRequest_IncludesPage() {
+    let endpoint = CollectionViewRequest(id: 9, page: 3)
+    let query = queryItems(for: endpoint)
+
+    XCTAssertEqual(query["id"], "9")
+    XCTAssertEqual(query["page"], "3")
+  }
+
   // MARK: - ShortcutItemsRequest
 
   func testShortcutItemsRequest_PathContainsShortcutRawValue() {
@@ -223,6 +241,28 @@ final class RequestEndpointsTests: XCTestCase {
 
     XCTAssertEqual(items["type"], MediaType.serial.rawValue)
     XCTAssertNil(items["page"])
+  }
+
+  func testGenreIgnoresUnknownOptionalType() throws {
+    let genre = try JSONDecoder().decode(
+      MediaGenre.self,
+      from: Data(#"{"id":10,"title":"Disaster","type":"docu"}"#.utf8))
+
+    XCTAssertEqual(genre.id, 10)
+    XCTAssertEqual(genre.title, "Disaster")
+    XCTAssertNil(genre.type)
+  }
+
+  func testArrayDataDecodesWrappedAndPlainArrays() throws {
+    struct Item: Codable, Equatable { let id: Int }
+    let decoder = JSONDecoder()
+
+    XCTAssertEqual(
+      try decoder.decode(ArrayData<Item>.self, from: Data(#"{"items":[{"id":1}]}"#.utf8)).items,
+      [Item(id: 1)])
+    XCTAssertEqual(
+      try decoder.decode(ArrayData<Item>.self, from: Data(#"[{"id":2}]"#.utf8)).items,
+      [Item(id: 2)])
   }
 
   // MARK: - GenresRequest / CountriesRequest
@@ -331,5 +371,35 @@ final class RequestEndpointsTests: XCTestCase {
     XCTAssertEqual(body["title"], "Kirill's Mac")
     XCTAssertEqual(body["hardware"], "Mac15,3")
     XCTAssertEqual(body["software"], "macOS 26.0")
+  }
+
+  // MARK: - UpdateDeviceSettingsRequest (POST -> form-urlencoded body)
+
+  /// The endpoint applies the posted body as the whole settings object, so every field it accepts
+  /// has to be present — an omitted `supportSsl` reads as "no TLS" and earns cleartext media URLs
+  /// that App Transport Security then refuses to load.
+  func testUpdateDeviceSettingsRequest_PostsEverySettingInFormBody() {
+    let settings = DeviceSettings(
+      supportSsl: true,
+      supportHevc: true,
+      supportHdr: true,
+      support4k: true,
+      mixedPlaylist: true,
+      streamingType: 4,
+      serverLocation: 1)
+    let endpoint = UpdateDeviceSettingsRequest(id: 123, settings: settings)
+    let request = requestBuilder.build(with: endpoint)
+    let body = bodyDictionary(for: endpoint)
+
+    XCTAssertEqual(request?.url?.path, "/v1/device/123/settings")
+    XCTAssertEqual(request?.httpMethod, "POST")
+    XCTAssertNil(request?.url?.query)
+    XCTAssertEqual(body["supportSsl"], "1")
+    XCTAssertEqual(body["supportHevc"], "1")
+    XCTAssertEqual(body["supportHdr"], "1")
+    XCTAssertEqual(body["support4k"], "1")
+    XCTAssertEqual(body["mixedPlaylist"], "1")
+    XCTAssertEqual(body["streamingType"], "4")
+    XCTAssertEqual(body["serverLocation"], "1")
   }
 }

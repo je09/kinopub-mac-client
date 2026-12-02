@@ -10,15 +10,17 @@ import Foundation
 /// The specific media (episode/video) a history entry refers to. Schema is undocumented, so
 /// fields are decoded defensively under several likely names.
 public struct HistoryMedia: Codable, Hashable {
+  public let id: Int?
   public let title: String?
   public let number: Int?
   public let seasonNumber: Int?
 
   private enum CodingKeys: String, CodingKey {
-    case title, number, season, snumber
+    case id, title, number, season, snumber
   }
 
-  public init(title: String? = nil, number: Int? = nil, seasonNumber: Int? = nil) {
+  public init(id: Int? = nil, title: String? = nil, number: Int? = nil, seasonNumber: Int? = nil) {
+    self.id = id
     self.title = title
     self.number = number
     self.seasonNumber = seasonNumber
@@ -26,6 +28,7 @@ public struct HistoryMedia: Codable, Hashable {
 
   public init(from decoder: Decoder) throws {
     let container = try? decoder.container(keyedBy: CodingKeys.self)
+    id = (try? container?.decodeIfPresent(Int.self, forKey: .id)) ?? nil
     title = (try? container?.decodeIfPresent(String.self, forKey: .title)) ?? nil
     number = (try? container?.decodeIfPresent(Int.self, forKey: .number)) ?? nil
     seasonNumber = ((try? container?.decodeIfPresent(Int.self, forKey: .season)) ?? nil)
@@ -34,6 +37,7 @@ public struct HistoryMedia: Codable, Hashable {
 
   public func encode(to encoder: Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encodeIfPresent(id, forKey: .id)
     try container.encodeIfPresent(title, forKey: .title)
     try container.encodeIfPresent(number, forKey: .number)
     try container.encodeIfPresent(seasonNumber, forKey: .season)
@@ -54,7 +58,7 @@ public struct HistoryItem: Codable, Hashable, Identifiable {
   /// Stable, collision-free id for `ForEach` (a series can appear in several entries with the
   /// same `item.id`, which broke grid rendering — gaps/recycling — when keyed by `id` alone).
   public var uniqueID: String {
-    "\(item.id)-\(Int(lastSeen ?? firstSeen ?? time ?? 0))-\(media?.number ?? 0)"
+    "\(item.id)-\(media?.id ?? 0)-\(Int(lastSeen ?? firstSeen ?? time ?? 0))-\(media?.number ?? 0)"
   }
 
   private static let seriesTypes: Set<String> = ["serial", "docuserial", "tvshow"]

@@ -3,14 +3,11 @@
   "packages": {
     ".": {
       "release-type": "simple",
-      "package-name": "KinoPub",
+      "package-name": "pTV",
       "include-component-in-tag": false,
       "changelog-path": "CHANGELOG.md",
       "bump-minor-pre-major": true,
-      "bump-patch-for-minor-pre-major": false,
-      "extra-files": [
-        { "type": "generic", "path": "KinoPubAppleClient.xcodeproj/project.pbxproj" }
-      ]
+      "bump-patch-for-minor-pre-major": false
     }
   },
   "changelog-sections": [

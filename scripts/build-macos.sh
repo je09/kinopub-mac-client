@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 #
-# Build a macOS .app of KinoPub and zip it for distribution.
+# Build a macOS .app of PTV and zip it for distribution.
 #
 # The app is ad-hoc signed (no Developer ID / team) and carries an anonymized bundle identifier.
 # Because it isn't notarized, macOS Gatekeeper will quarantine it after download — users open it via
-# right-click → Open the first time, or run:  xattr -dr com.apple.quarantine /Applications/KinoPub.app
+# right-click → Open the first time, or run:  xattr -dr com.apple.quarantine /Applications/pTV.app
 #
 # Usage:
-#   ./scripts/build-macos.sh                        # bundle id com.kino.pub
+#   ./scripts/build-macos.sh                        # bundle id com.ptv.app
 #   BUNDLE_ID=com.foo.bar ./scripts/build-macos.sh  # custom bundle id
 #
 set -euo pipefail
 
 # ---- config -----------------------------------------------------------------
-PROJECT="KinoPubAppleClient.xcodeproj"
-SCHEME="KinoPubAppleClient"
+PROJECT="PTV.xcodeproj"
+SCHEME="PTV"
 CONFIGURATION="Release"
-APP_NAME="KinoPub"
-BUNDLE_ID="${BUNDLE_ID:-com.kino.pub}"
+APP_NAME="pTV"
+BUNDLE_ID="${BUNDLE_ID:-com.ptv.app}"
 # -----------------------------------------------------------------------------
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,9 +27,9 @@ PRODUCTS_DIR="${BUILD_DIR}/Build/Products/${CONFIGURATION}"
 
 cd "${ROOT_DIR}"
 
-MARKETING_VERSION="$(tr -d '[:space:]' < "${ROOT_DIR}/version.txt" 2>/dev/null || true)"
-MARKETING_VERSION="${MARKETING_VERSION:-1.0}"
-BUILD_NUMBER="${BUILD_NUMBER:-1}"
+# Git is the build identity source: exact vX.Y.Z tag → release version; otherwise append g<hash>
+# to artifact names while keeping CFBundleShortVersionString numeric.
+source "${ROOT_DIR}/scripts/git-version.sh"
 
 echo "==> Cleaning previous macOS build"
 rm -rf "${BUILD_DIR}"
@@ -43,9 +43,10 @@ xcodebuild \
   -destination "platform=macOS" \
   -derivedDataPath "${BUILD_DIR}" \
   -skipPackagePluginValidation \
-  KINO_APP_BUNDLE_IDENTIFIER="${BUNDLE_ID}" \
+  PTV_APP_BUNDLE_IDENTIFIER="${BUNDLE_ID}" \
   MARKETING_VERSION="${MARKETING_VERSION}" \
   CURRENT_PROJECT_VERSION="${BUILD_NUMBER}" \
+  PTVGitRevision="${GIT_REVISION}" \
   CODE_SIGN_IDENTITY="-" \
   CODE_SIGNING_ALLOWED=YES \
   CODE_SIGNING_REQUIRED=NO \
@@ -59,7 +60,7 @@ if [[ ! -d "${APP_PATH}" ]]; then
   exit 1
 fi
 
-ZIP_PATH="${DIST_DIR}/${APP_NAME}-macOS-${MARKETING_VERSION}-${BUILD_NUMBER}.zip"
+ZIP_PATH="${DIST_DIR}/${APP_NAME}-macOS-${ARTIFACT_VERSION}-${BUILD_NUMBER}.zip"
 echo "==> Zipping (ditto, preserves bundle + signature)"
 rm -f "${ZIP_PATH}"
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "${APP_PATH}" "${ZIP_PATH}"
@@ -69,4 +70,4 @@ echo "✅ Done"
 echo "   App:        ${APP_PATH}"
 echo "   Zip:        ${ZIP_PATH}"
 echo "   Bundle ID:  ${BUNDLE_ID}"
-echo "   Version:    ${MARKETING_VERSION} (${BUILD_NUMBER})"
+echo "   Version:    ${MARKETING_VERSION} (${BUILD_NUMBER}, ${GIT_REVISION})"

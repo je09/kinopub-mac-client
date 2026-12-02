@@ -20,23 +20,27 @@ public struct WatchProgress: Equatable, Hashable {
 
   /// Seconds watched.
   public let position: Double
-  /// Total runtime in seconds. May be 0 or non-finite for live channels / trailers — handled as
-  /// "no progress".
+  /// Total runtime in seconds. May be 0 or non-finite for live channels / trailers.
   public let duration: Double
+  public let kind: Kind
+
+  public enum Kind: Equatable, Hashable {
+    case movie
+    case episode
+
+    public var finishedFraction: Double {
+      switch self {
+      case .movie: return 0.85
+      case .episode: return 0.70
+      }
+    }
+  }
 
   // MARK: Thresholds (the only place these numbers exist)
 
   /// Below this many seconds a title counts as "not really started" (an accidental tap) and is kept
   /// out of Continue Watching.
   public static let startedSeconds: Double = 10
-
-  /// How close to the end counts as "watched the credits" — a fraction of the runtime, floored and
-  /// capped so it's never absurdly short or long, and never more than half the runtime (so short
-  /// clips aren't marked finished from the first seconds). Mirrors kino.pub's server-side rule.
-  public static func endTolerance(forDuration duration: Double) -> Double {
-    let byFraction = min(max(duration * 0.08, 60), 180)
-    return min(byFraction, duration * 0.5)
-  }
 
   public enum State: Equatable {
     /// Not started (or below the "started" floor, or no usable duration).
@@ -47,9 +51,10 @@ public struct WatchProgress: Equatable, Hashable {
     case finished
   }
 
-  public init(position: Double, duration: Double) {
+  public init(position: Double, duration: Double, kind: Kind = .movie) {
     self.position = position
     self.duration = duration
+    self.kind = kind
   }
 
   private var hasUsableDuration: Bool { duration.isFinite && duration > 0 }
@@ -65,11 +70,10 @@ public struct WatchProgress: Equatable, Hashable {
     hasUsableDuration && position >= Self.startedSeconds
   }
 
-  /// Watched to the end / credits.
+  /// Episodes complete sooner than movies, matching kino.pub viewing expectations.
   public var isFinished: Bool {
-    guard hasUsableDuration, position > 0 else { return false }
-    if position >= duration { return true }
-    return position >= duration - Self.endTolerance(forDuration: duration)
+    guard let fraction, position > 0 else { return false }
+    return fraction >= kind.finishedFraction
   }
 
   public var state: State {

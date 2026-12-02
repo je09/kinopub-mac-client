@@ -9,22 +9,26 @@ import Foundation
 
 public struct CollectionViewRequest: Endpoint {
 
-  private var id: Int
+  private let id: Int
+  private let page: Int?
 
-  public init(id: Int) {
+  public init(id: Int, page: Int? = nil) {
     self.id = id
+    self.page = page
   }
 
   public var path: String {
     "/v1/collections/view"
   }
 
-  public var method: String {
-    "GET"
+  public var method: HTTPMethod {
+    .get
   }
 
-  public var parameters: [String: Any]? {
-    ["id": "\(id)"]
+  public var parameters: HTTPParameters? {
+    var parameters: HTTPParameters = ["id": id]
+    if let page { parameters["page"] = page }
+    return parameters
   }
 
   public var headers: [String: String]? {

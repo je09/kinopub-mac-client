@@ -9,11 +9,11 @@ import Foundation
 
 public struct WatchingSerialsRequest: Endpoint {
 
-  // 0 — all unwatched serials with new episodes, 1 — only serials in the watchlist
+  // Live API semantics: nil/0 returns non-subscribed suggestions; 1 returns the user's watchlist.
+  // New Episodes must therefore use 1 and filter `new > 0` client-side.
   private var subscribed: Int?
-  // Content-type sub-filter for the new-episodes tab (serial / docuserial / tvshow),
-  // mirroring the web /media/new-serial-episodes?type=… . Best-effort: when nil the
-  // existing subscribed-only behaviour is unchanged.
+  // The live endpoint currently ignores this parameter. Retained for API compatibility; callers
+  // filter the returned subscribed feed by type client-side.
   private var type: String?
 
   public init(subscribed: Int? = nil, type: String? = nil) {
@@ -25,12 +25,12 @@ public struct WatchingSerialsRequest: Endpoint {
     "/v1/watching/serials"
   }
 
-  public var method: String {
-    "GET"
+  public var method: HTTPMethod {
+    .get
   }
 
-  public var parameters: [String: Any]? {
-    var params: [String: Any] = [:]
+  public var parameters: HTTPParameters? {
+    var params: HTTPParameters = [:]
     if let subscribed = subscribed {
       params["subscribed"] = subscribed
     }

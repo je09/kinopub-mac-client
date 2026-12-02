@@ -2,17 +2,24 @@ name: Release
 
 # Builds the native macOS app for a Release Please tag and attaches a zip + DMG.
 on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Existing tag to build and attach (e.g. v1.0.0)'
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       tag:
         description: 'Existing tag to build and attach (e.g. v1.0.0)'
         required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  group: release-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:
@@ -21,26 +28,31 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
-
       - name: Resolve tag
         id: tag
-        run: echo "tag=${{ github.event.inputs.tag || github.ref_name }}" >> "$GITHUB_OUTPUT"
+        run: echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
 
-      - name: Select Xcode 26
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Verify tagged source
         run: |
-          XC="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)"
-          [ -n "$XC" ] && sudo xcode-select -s "$XC"
+          test "$(git tag --points-at HEAD --list '${{ steps.tag.outputs.tag }}')" = "${{ steps.tag.outputs.tag }}"
+          echo "Building $(git describe --tags --always) at $(git rev-parse --short=8 HEAD)"
+
+      - name: Select pinned Xcode 26.6
+        run: |
+          XC=/Applications/Xcode_26.6.app
+          test -d "$XC" || { echo "Missing pinned toolchain: $XC"; exit 1; }
+          sudo xcode-select -s "$XC"
           xcodebuild -version
 
       - name: Build macOS app (ad-hoc signed)
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
         run: ./scripts/build-macos.sh
 
       - name: Package DMG
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
         run: ./scripts/build-dmg.sh
 
       - name: Upload macOS artifacts

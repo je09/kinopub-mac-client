@@ -12,8 +12,8 @@
 	"argv": [
 		"/opt/homebrew/bin/xcode-build-server"
 	],
-	"workspace": "/Users/moreblood/Documents/GitHub/kinopub-apple-client/KinoPubAppleClient.xcodeproj/project.xcworkspace",
-	"build_root": "/Users/moreblood/Library/Developer/Xcode/DerivedData/KinoPubAppleClient-etenzwpepbaxjsgehraieomurdxp",
-	"scheme": "KinoPubAppleClient",
+	"workspace": "/Users/moreblood/Documents/GitHub/kinopub-apple-client/PTV.xcodeproj/project.xcworkspace",
+	"build_root": "/Users/moreblood/Library/Developer/Xcode/DerivedData/PTV-etenzwpepbaxjsgehraieomurdxp",
+	"scheme": "PTV",
 	"kind": "xcode"
 }

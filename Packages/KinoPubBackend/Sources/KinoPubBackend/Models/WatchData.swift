@@ -7,21 +7,21 @@
 
 import Foundation
 
-public struct WatchData: Codable, Hashable {
+public struct WatchData: Codable, Hashable, Sendable {
   
-  public struct Season: Codable, Hashable {
+  public struct Season: Codable, Hashable, Sendable {
     public var id: Int
     public var number: Int
     public var status: Int
     public var episodes: [WatchDataVideoItem]
   }
   
-  public struct WatchDataItem: Codable, Hashable {
+  public struct WatchDataItem: Codable, Hashable, Sendable {
     public var seasons: [Season]?
     public var videos: [WatchDataVideoItem]?
   }
   
-  public struct WatchDataVideoItem: Codable, Hashable {
+  public struct WatchDataVideoItem: Codable, Hashable, Sendable {
     public var id: Int
     public var number: Int
     public var title: String

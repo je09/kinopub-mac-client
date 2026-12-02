@@ -1,0 +1,63 @@
+//
+//  MediaCardStatusBadge.swift
+//  PTV
+//
+//  Unified status corner-badges for a media card (poster/landscape) sourced from the single client
+//  library state, so watched / downloaded / downloading reads are identical on every screen. Layered
+//  as an overlay at call sites because the card components live in PTVUI (which can't see the
+//  app's LibraryRepository-backed projection) — this keeps the dependency direction clean.
+//
+
+import SwiftUI
+import PTVDomain
+import PTVUI
+
+struct MediaCardStatusBadge: View {
+  @Environment(\.libraryViewState) private var libraryState
+  private let contentID: ContentID?
+  private let isSeries: Bool
+  private let serverWatched: Bool
+  /// Whether to show the "watched" check (hidden on Continue Watching, where it's redundant).
+  var showsWatched: Bool
+
+  init(summary: MediaSummary, showsWatched: Bool = true) {
+    contentID = summary.id
+    isSeries = summary.isSeries
+    serverWatched = false
+    self.showsWatched = showsWatched
+  }
+
+  var body: some View {
+    let downloaded = contentID.map {
+      libraryState?.isDownloadedAny(itemId: $0) ?? false
+    } ?? false
+    let downloading = !downloaded
+      && (contentID.map { libraryState?.isDownloadingAny(itemId: $0) ?? false } ?? false)
+    let watched = showsWatched
+      && !isSeries
+      && (contentID.map {
+        libraryState?.movieWatched(itemId: $0, serverWatched: serverWatched) ?? false
+      } ?? false)
+
+    HStack(spacing: 4) {
+      if watched { badge("eye.fill") }
+      if downloaded {
+        badge("arrow.down.circle.fill")
+      } else if downloading {
+        ProgressView()
+          .controlSize(.mini)
+          .padding(4)
+          .background(Circle().fill(.black.opacity(0.45)))
+      }
+    }
+    .padding(6)
+  }
+
+  private func badge(_ systemName: String) -> some View {
+    Image(systemName: systemName)
+      .font(.system(size: 16, weight: .semibold))
+      .foregroundStyle(.white, Color.accentColor)
+      .padding(3)
+      .background(Circle().fill(.black.opacity(0.35)))
+  }
+}

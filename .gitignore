@@ -2,6 +2,7 @@
 build/
 build-ipad/
 build-macos/
+build-phase8/
 dist/
 DerivedData/
 *.xcarchive
@@ -18,6 +19,9 @@ xcuserdata/
 
 # macOS
 .DS_Store
+
+# Local implementation/refactoring plans
+plans*
 
 # Local icon exports (sources kept locally, not in the repo)
 AppIcon Exports/

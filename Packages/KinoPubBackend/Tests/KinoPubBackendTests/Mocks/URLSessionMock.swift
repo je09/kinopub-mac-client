@@ -8,7 +8,7 @@
 import Foundation
 @testable import KinoPubBackend
 
-public class URLSessionMock: URLSessionProtocol {
+public final class URLSessionMock: URLSessionProtocol, @unchecked Sendable {
   var data: Data?
   var response: URLResponse?
   var error: Error?

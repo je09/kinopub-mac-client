@@ -1,0 +1,61 @@
+//
+//  File.swift
+//
+//
+//  Created by Kirill Kunst on 8.08.2023.
+//
+
+import Foundation
+import SwiftUI
+
+public struct ProgressButton: View {
+  
+  public enum ProgressState {
+    case pause
+    case resume
+  }
+  
+  private var action: (ProgressState) -> Void
+  var progress: Float
+  
+  public init(progress: Float, action: @escaping (ProgressState) -> Void) {
+    self.action = action
+    self.progress = progress
+  }
+  
+  @State private var progressState = ProgressState.resume
+  
+  public var body: some View {
+    ZStack {
+      // Progress Ring
+      
+      Circle()
+        .trim(from: 0.0, to: 1.0)
+        .stroke(Color.accentColor.opacity(0.2), lineWidth: 3)
+        .background(Color.clear)
+        .frame(width: 35, height: 35)
+        .rotationEffect(.degrees(-90))
+      
+      Circle()
+        .trim(from: 0.0, to: CGFloat(progress))
+        .stroke(Color.accentColor, lineWidth: 3)
+        .background(Color.clear)
+        .frame(width: 40, height: 40)
+        .rotationEffect(.degrees(-90))
+      
+      Button(action: {
+        progressState = progressState == .pause ? .resume : .pause
+        action(progressState)
+      }) {
+        Image(systemName: progressState == .resume ? "pause.fill" : "play.fill")
+          .foregroundColor(Color.accentColor)
+          .font(.headline)
+          .frame(width: 40, height: 40)
+          .contentShape(Circle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(progressState == .resume ? "Pause download" : "Resume download")
+      .accessibilityValue(progress.formatted(.percent.precision(.fractionLength(0))))
+    }
+  }
+}

@@ -95,6 +95,13 @@ final class ModelDecodingTests: XCTestCase {
     XCTAssertEqual(links.subtitles?.first?.url, "")
   }
 
+  func testMediaItemMissingVideoURLsAreNil() {
+    let item = MediaItem.mock()
+
+    XCTAssertNil(item.downloadableURL)
+    XCTAssertNil(item.watchableURL)
+  }
+
   // MARK: - Bookmark (count as Int or String)
 
   func testBookmark_DecodesNumericCountAsString() throws {
