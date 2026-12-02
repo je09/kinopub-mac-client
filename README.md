@@ -71,10 +71,18 @@ remote package dependencies beyond the test-only ViewInspector product.
 | Package | Purpose |
 |---|---|
 | `PTV` | Native macOS application, views, app state, and services |
-| `PTVUI` | Reusable SwiftUI components |
-| `PTVKit` | Shared business logic and downloads |
-| `KinoPubBackend` | kino.pub API and models |
+| `PTVDomain` | Provider-neutral media and playback contracts |
+| `PTVUI` | Reusable SwiftUI components and image pipeline |
+| `PTVKit` | Shared downloads and network utilities |
 | `PTVLogging` | OSLog helpers |
+| `KinoPubBackend` / `KinoPubData` | kino.pub API client and domain adapters |
+| `Anime365Backend` / `Anime365Data` | Optional Anime365 API client and adapters |
+
+## Releases
+
+Release Please manages versions, tags, GitHub Releases, and `CHANGELOG.md` from Conventional Commits.
+After a release PR is merged, the reusable Release workflow builds and uploads the ad-hoc signed zip
+and DMG. Maintainers can also run that workflow manually for an existing tag to retry packaging.
 
 ## Contributing
 
