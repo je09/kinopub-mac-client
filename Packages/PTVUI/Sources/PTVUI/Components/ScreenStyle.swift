@@ -172,9 +172,9 @@ private struct WindowGlassProbe: NSViewRepresentable {
 }
 
 private struct StableWindowToolbarModifier: ViewModifier {
+#if compiler(>=6.2)
   @ToolbarContentBuilder
   private var stableSlot: some ToolbarContent {
-#if compiler(>=6.2)
     if #available(macOS 26.0, *) {
       // Removing the sidebar toggle leaves screens without actions with an empty toolbar. Tahoe
       // then falls back to the legacy sidebar geometry until another item appears. Keep a zero-width
@@ -186,11 +186,15 @@ private struct StableWindowToolbarModifier: ViewModifier {
       }
       .sharedBackgroundVisibility(.hidden)
     }
-#endif
   }
+#endif
 
   func body(content: Content) -> some View {
+#if compiler(>=6.2)
     content.toolbar { stableSlot }
+#else
+    content
+#endif
   }
 }
 
