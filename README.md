@@ -66,7 +66,7 @@ the app.
 
 - macOS **14 Sonoma** or newer on Apple Silicon or Intel Mac
 - iOS or iPadOS **17** or newer
-- Xcode **16.4+** to build; CI verifies Xcode 16.4 and the pinned Xcode 26.6 release lane
+- Xcode **16.4+** to build; CI and releases use the pinned Xcode 26.6 lane
 
 ## Building
 
@@ -96,8 +96,8 @@ xcodebuild -project PTV.xcodeproj \
 The repository intentionally has an empty `DEVELOPMENT_TEAM`. Choose your own team locally if you
 want normal signing; never commit the team identifier.
 
-CI compiles the macOS app with a macOS 14 deployment target on the minimum-Xcode lane and runs the
-full suite on the latest lane. The iOS target and all local packages share an iOS 17 deployment floor.
+CI runs two jobs: the app build with a macOS 14 deployment target plus its test suite, and the local
+package tests. The iOS target and all packages share an iOS 17 deployment floor.
 Dependabot checks every local package directory explicitly; the app has no remote package
 dependencies beyond the test-only ViewInspector product.
 
