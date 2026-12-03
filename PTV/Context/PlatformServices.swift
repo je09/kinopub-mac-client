@@ -6,8 +6,12 @@
 //  Feature models receive these explicitly; previews use the in-memory/no-op implementations.
 //
 
-import AppKit
 import Foundation
+#if canImport(AppKit)
+import AppKit
+#else
+import UIKit
+#endif
 import MediaPlayer
 import SwiftUI
 import KinoPubBackend
@@ -53,12 +57,18 @@ struct AuthorizationPlatformServices {
   let copyText: (String) -> Void
   let openURL: (URL) -> Void
 
+#if os(macOS)
   static let live = AuthorizationPlatformServices(
     copyText: { text in
       NSPasteboard.general.clearContents()
       NSPasteboard.general.setString(text, forType: .string)
     },
     openURL: { NSWorkspace.shared.open($0) })
+#else
+  static let live = AuthorizationPlatformServices(
+    copyText: { UIPasteboard.general.string = $0 },
+    openURL: { UIApplication.shared.open($0) })
+#endif
 
   static let disabled = AuthorizationPlatformServices(copyText: { _ in }, openURL: { _ in })
 }
@@ -67,9 +77,15 @@ struct AuthorizationPlatformServices {
 struct FileRevealAction: Sendable {
   let reveal: @MainActor @Sendable (URL) -> Void
 
+#if os(macOS)
   static let live = FileRevealAction { url in
     NSWorkspace.shared.activateFileViewerSelecting([url])
   }
+#else
+  static let live = FileRevealAction { url in
+    UIApplication.shared.open(url)
+  }
+#endif
 
   static let disabled = FileRevealAction { _ in }
 }
@@ -108,9 +124,13 @@ nonisolated struct ImageCacheActions: Sendable {
 struct WindowLevelActions {
   let apply: (Bool) -> Void
 
+#if os(macOS)
   static let live = WindowLevelActions { alwaysOnTop in
     NSApp.windows.forEach { $0.level = alwaysOnTop ? .floating : .normal }
   }
+#else
+  static let live = WindowLevelActions { _ in }
+#endif
   static let disabled = WindowLevelActions(apply: { _ in })
 }
 
@@ -118,7 +138,8 @@ struct WindowLevelActions {
 struct ApplicationLifecycleActions {
   let restart: () -> Void
 
-  /// Relaunches the app for settings that require a restart (e.g. language), then terminates.
+  /// Relaunches the macOS app for settings that require a restart.
+#if os(macOS)
   static let live = ApplicationLifecycleActions(restart: {
     if let executableURL = Bundle.main.executableURL {
       let process = Process()
@@ -128,6 +149,9 @@ struct ApplicationLifecycleActions {
     }
     NSApp.terminate(nil)
   })
+#else
+  static let live = ApplicationLifecycleActions(restart: {})
+#endif
   static let disabled = ApplicationLifecycleActions(restart: {})
 }
 

@@ -17,6 +17,11 @@ nonisolated protocol VideoContentService: Sendable {
 }
 
 nonisolated struct VideoContentServiceMock: VideoContentService {
+  let showsPlaceholders: Bool
+
+  init(showsPlaceholders: Bool = false) {
+    self.showsPlaceholders = showsPlaceholders
+  }
   func fetchGenres(type: MediaType?) async throws -> [MediaGenre] {
     return []
   }
@@ -26,7 +31,8 @@ nonisolated struct VideoContentServiceMock: VideoContentService {
   }
   
   func fetchDetails(for id: String) async throws -> SingleItemData<MediaItem> {
-    return SingleItemData.mock(data: MediaItem.mock())
+    return SingleItemData.mock(data: MediaItem.mock(
+      posterURL: showsPlaceholders ? "https://preview.local/preview_backdrop_01" : ""))
   }
   
   func fetchMediaLinks(mediaID: Int) async throws -> MediaLinksData {

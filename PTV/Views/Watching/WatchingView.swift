@@ -46,6 +46,7 @@ struct WatchingView: View {
     .kinoScreen((model.tab == .newEpisodes ? "New episodes" : "Watching").localized)
     .handleError(state: $errorHandler.state)
     .onAppear { model.refreshOnAppear() }
+#if os(macOS)
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Button {
@@ -57,6 +58,7 @@ struct WatchingView: View {
         .accessibilityLabel("Refresh".localized)
       }
     }
+#endif
   }
   
   @ViewBuilder
@@ -71,7 +73,39 @@ struct WatchingView: View {
     }
   }
   
+  @ViewBuilder
   var contentTypePicker: some View {
+#if os(iOS)
+    Menu {
+      ForEach(WatchingContentType.available(for: model.tab)) { type in
+        Button {
+          model.select(contentType: type)
+        } label: {
+          if type == model.contentType {
+            Label(type.title.localized, systemImage: "checkmark")
+          } else {
+            Text(type.title.localized)
+          }
+        }
+      }
+    } label: {
+      HStack(spacing: 8) {
+        Label(model.contentType.title.localized, systemImage: "line.3.horizontal.decrease")
+        Image(systemName: "chevron.down")
+          .font(.caption.weight(.semibold))
+          .foregroundStyle(Color.PTV.subtitle)
+      }
+      .foregroundStyle(Color.PTV.text)
+      .padding(.horizontal, 16)
+      .frame(minHeight: 44)
+      .background(Color.PTV.selectionBackground, in: Capsule())
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, 20)
+    .padding(.vertical, 8)
+    .accessibilityLabel("Content type".localized)
+    .accessibilityValue(model.contentType.title.localized)
+#else
     FilterChipBar(
       items: WatchingContentType.available(for: model.tab).map {
         FilterChipItem(id: $0.rawValue, title: $0.title.localized)
@@ -84,6 +118,7 @@ struct WatchingView: View {
           }
         }
       ))
+#endif
   }
   
   private func serialsGrid(width: CGFloat) -> some View {

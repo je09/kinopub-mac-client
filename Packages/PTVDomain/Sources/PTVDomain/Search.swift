@@ -99,7 +99,7 @@ public enum MediaKind: Equatable, Hashable, Sendable, Codable {
   public var title: String {
     switch self {
     case .movie: return "Movie"
-    case .serial: return "Serial"
+    case .serial: return "Series"
     case .threeD: return "3D"
     case .concert: return "Concert"
     case .documovie: return "Documental"

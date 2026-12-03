@@ -16,11 +16,11 @@ struct MediaDescriptionSection: View {
     if !display.plot.isEmpty {
       VStack(alignment: .leading, spacing: 10) {
         Text("Description")
-          .font(.system(size: 22, weight: .bold))
+          .font(.title2.bold())
           .foregroundStyle(Color.PTV.text)
         genreChips
         Text(display.plot)
-          .font(.system(size: 14))
+          .font(.body)
           .foregroundStyle(Color.PTV.text)
           .multilineTextAlignment(.leading)
       }
@@ -39,12 +39,10 @@ struct MediaDescriptionSection: View {
   @ViewBuilder
   private var genreChips: some View {
     if !display.genres.isEmpty {
-      ScrollView(.horizontal, showsIndicators: false) {
-        HStack(spacing: 8) {
-          ForEach(display.genres) { genre in
-            facetControl(route: genre.route, action: genre.action) {
-              chip(genre.title.uppercased())
-            }
+      FacetFlowLayout(spacing: 8) {
+        ForEach(display.genres) { genre in
+          facetControl(route: genre.route, action: genre.action) {
+            chip(genre.title.uppercased())
           }
         }
       }
@@ -53,13 +51,14 @@ struct MediaDescriptionSection: View {
 
   private func chip(_ text: String) -> some View {
     Text(text)
-      .font(.system(size: 12, weight: .semibold))
+      .font(.footnote.weight(.semibold))
       .foregroundStyle(Color.accentColor)
       .padding(.horizontal, 10)
       .padding(.vertical, 5)
       .background(
         Capsule().fill(Color.accentColor.opacity(0.15))
       )
+      .frame(minHeight: 44)
   }
 
   @ViewBuilder
@@ -80,6 +79,56 @@ struct MediaDescriptionSection: View {
       .buttonStyle(.plain)
     } else {
       label()
+    }
+  }
+}
+
+private struct FacetFlowLayout: Layout {
+  let spacing: CGFloat
+
+  func sizeThatFits(
+    proposal: ProposedViewSize,
+    subviews: Subviews,
+    cache: inout ()
+  ) -> CGSize {
+    let width = proposal.width ?? .infinity
+    var x: CGFloat = 0
+    var y: CGFloat = 0
+    var rowHeight: CGFloat = 0
+
+    for subview in subviews {
+      let size = subview.sizeThatFits(.unspecified)
+      if x > 0, x + size.width > width {
+        x = 0
+        y += rowHeight + spacing
+        rowHeight = 0
+      }
+      x += size.width + spacing
+      rowHeight = max(rowHeight, size.height)
+    }
+    return CGSize(width: proposal.width ?? max(0, x - spacing), height: y + rowHeight)
+  }
+
+  func placeSubviews(
+    in bounds: CGRect,
+    proposal: ProposedViewSize,
+    subviews: Subviews,
+    cache: inout ()
+  ) {
+    var x = bounds.minX
+    var y = bounds.minY
+    var rowHeight: CGFloat = 0
+
+    for subview in subviews {
+      let size = subview.sizeThatFits(.unspecified)
+      if x > bounds.minX, x + size.width > bounds.maxX {
+        x = bounds.minX
+        y += rowHeight + spacing
+        rowHeight = 0
+      }
+      subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+      x += size.width + spacing
+      rowHeight = max(rowHeight, size.height)
     }
   }
 }

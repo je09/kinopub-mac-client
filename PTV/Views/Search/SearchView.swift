@@ -42,13 +42,25 @@ struct SearchView: View {
         .id(searchContentID)
         .searchContentMargins()
       }
+#if os(iOS)
+      .searchable(
+        text: $model.query,
+        placement: .navigationBarDrawer(displayMode: .always),
+        prompt: "Search".localized)
+      .navigationTitle("Search".localized)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbarBackground(Color.PTV.background, for: .navigationBar)
+      .toolbarBackground(.visible, for: .navigationBar)
+      .toolbarColorScheme(.dark, for: .navigationBar)
+#else
       .searchable(
         text: $model.query,
         placement: .toolbarPrincipal,
         prompt: "Search".localized)
+      .navigationTitle(Text(verbatim: "\u{200B}"))
+#endif
       .background(Color.PTV.background)
       .accessibilityIdentifier(AccessibilityID.searchScreen)
-      .navigationTitle(Text(verbatim: "\u{200B}"))
       .routeDestinations()
       .handleError(state: $errorHandler.state)
       .task { await model.loadGenres(previewLimit: AppleTVBrowseArtwork.browseGenreIDs.count) }

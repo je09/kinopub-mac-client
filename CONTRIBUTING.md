@@ -6,10 +6,10 @@ pull requests are welcome.
 ## Getting started
 
 1. **Fork** the repo and clone your fork.
-2. Open `PTV.xcodeproj` in **Xcode 16.4+** (the project targets macOS 14+).
+2. Open `PTV.xcodeproj` in **Xcode 16.4+** (the project targets macOS 14+ and iOS 17+).
 3. In **Signing & Capabilities**, select your own team. `DEVELOPMENT_TEAM` is intentionally empty in the
    repo — **don't commit your team id**.
-4. Build and run on My Mac.
+4. Build and run on My Mac, an iOS Simulator, or a locally signed iPhone/iPad.
 
 ## Branching & commits
 
@@ -24,7 +24,9 @@ pull requests are welcome.
 
 ## Checks
 
-- **CI** builds the native macOS app on every PR (required to merge).
+- **CI** builds the native macOS app and runs the shared test suite on every PR (required to merge).
+- Before changing mobile UI, also build the `PTV` scheme for `generic/platform=iOS Simulator` and
+  inspect the affected screens on both compact and regular-width devices.
 - **Lint** runs SwiftLint + swift-format and reports as annotations (informational, not blocking).
   Run them locally before pushing:
   ```bash

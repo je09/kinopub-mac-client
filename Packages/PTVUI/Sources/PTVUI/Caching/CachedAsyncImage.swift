@@ -6,10 +6,14 @@
 //  (memory + disk with a 6-month expiry) instead of hitting the network every time.
 //
 
-import AppKit
 import SwiftUI
-
+#if canImport(AppKit)
+import AppKit
 public typealias KinoPlatformImage = NSImage
+#else
+import UIKit
+public typealias KinoPlatformImage = UIImage
+#endif
 
 /// Injectable image boundary. The environment defaults to a disabled loader so previews and tests
 /// cannot silently contact production hosts; the app bootstrap explicitly installs a loader.
@@ -92,6 +96,10 @@ public struct CachedAsyncImage<Content: View, Placeholder: View>: View {
 
 extension Image {
   init(platformImage: KinoPlatformImage) {
+#if canImport(AppKit)
     self.init(nsImage: platformImage)
+#else
+    self.init(uiImage: platformImage)
+#endif
   }
 }

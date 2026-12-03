@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
   name: "PTVDomain",
-  platforms: [.macOS(.v14)],
+  platforms: [.iOS(.v17), .macOS(.v14)],
   products: [
     .library(name: "PTVDomain", targets: ["PTVDomain"])
   ],

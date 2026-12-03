@@ -21,6 +21,11 @@ final class AirPlayRouteAvailability: ObservableObject {
   private var observation: NSKeyValueObservation?
 
   init() {
+#if os(iOS)
+    // iOS owns route discovery inside AVRoutePickerView; observing AVRouteDetector crashes on
+    // current simulators and needlessly hides the standard picker before discovery completes.
+    hasRoutes = true
+#else
     detector.isRouteDetectionEnabled = true
     observation = detector.observe(
       \.multipleRoutesDetected,
@@ -29,15 +34,19 @@ final class AirPlayRouteAvailability: ObservableObject {
       let detected = detector.multipleRoutesDetected
       Task { @MainActor in self?.hasRoutes = detected }
     }
+#endif
   }
 
   isolated deinit {
     observation = nil
+#if os(macOS)
     detector.isRouteDetectionEnabled = false
+#endif
   }
 }
 
 /// The standard AirPlay picker, drawn borderless and white to sit inside the player's glass capsule.
+#if os(macOS)
 struct AirPlayRoutePicker: NSViewRepresentable {
   func makeNSView(context: Context) -> AVRoutePickerView {
     let view = AVRoutePickerView()
@@ -50,3 +59,15 @@ struct AirPlayRoutePicker: NSViewRepresentable {
 
   func updateNSView(_ view: AVRoutePickerView, context: Context) {}
 }
+#else
+struct AirPlayRoutePicker: UIViewRepresentable {
+  func makeUIView(context: Context) -> AVRoutePickerView {
+    let view = AVRoutePickerView()
+    view.tintColor = .white
+    view.activeTintColor = .white
+    return view
+  }
+
+  func updateUIView(_ view: AVRoutePickerView, context: Context) {}
+}
+#endif

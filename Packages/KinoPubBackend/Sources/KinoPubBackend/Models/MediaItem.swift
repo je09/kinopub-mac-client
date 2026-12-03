@@ -138,7 +138,7 @@ public extension MediaItem {
     }
   }
 
-  static func mock(id: Int = 1, skeleton: Bool = false) -> MediaItem {
+  static func mock(id: Int = 1, skeleton: Bool = false, posterURL: String = "") -> MediaItem {
     MediaItem(id: id, type: "test",
               subtype: "test",
               title: "Стражи Галактики. Часть 3 / Guardians of the Galaxy Vol. 3",
@@ -173,7 +173,11 @@ public extension MediaItem {
               ratingPercentage: 0,
               views: 730000,
               comments: 0,
-              posters: Posters(small: "", medium: "", big: "", wide: ""),
+              posters: Posters(
+                small: posterURL,
+                medium: posterURL,
+                big: posterURL,
+                wide: posterURL),
               trailer: nil,
               finished: true,
               advert: true,

@@ -31,6 +31,7 @@ struct InlinePlayerView: View {
   }
 }
 
+#if os(macOS)
 struct PlatformInlinePlayer: NSViewRepresentable {
   let url: URL
   
@@ -51,3 +52,23 @@ struct PlatformInlinePlayer: NSViewRepresentable {
     view.player = nil
   }
 }
+#else
+struct PlatformInlinePlayer: UIViewControllerRepresentable {
+  let url: URL
+
+  func makeUIViewController(context: Context) -> AVPlayerViewController {
+    let controller = AVPlayerViewController()
+    controller.player = AVPlayer(url: url)
+    controller.allowsPictureInPicturePlayback = true
+    controller.player?.play()
+    return controller
+  }
+
+  func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {}
+
+  static func dismantleUIViewController(_ controller: AVPlayerViewController, coordinator: ()) {
+    controller.player?.pause()
+    controller.player = nil
+  }
+}
+#endif

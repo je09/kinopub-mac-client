@@ -4,6 +4,15 @@ import PTVDomain
 
 @MainActor
 final class SearchModelTests: XCTestCase {
+  func testLayoutPreviewFixtureLoadsBundledMediaAndArtwork() async throws {
+    let page = try await SearchRepositoryStub(showsPlaceholders: true)
+      .search(query: "", field: .title, page: nil)
+
+    XCTAssertEqual(page.items.count, 12)
+    let posterURL = try XCTUnwrap(URL(string: page.items[0].posters.medium))
+    XCTAssertNotNil(PreviewAssetImageLoader().cachedImage(for: posterURL))
+  }
+
   func testOlderMainSearchResponseCannotReplaceNewerQuery() async throws {
     let repository = ControlledSearchRepository()
     let model = makeModel(repository: repository)

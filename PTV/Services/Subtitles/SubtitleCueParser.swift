@@ -15,6 +15,25 @@ nonisolated struct SubtitleCue: Equatable, Sendable {
   let text: String
 }
 
+nonisolated enum SubtitleCueLookup {
+  static func text(in cues: [SubtitleCue], at time: TimeInterval) -> String? {
+    var lower = 0
+    var upper = cues.count
+    while lower < upper {
+      let middle = (lower + upper) / 2
+      if cues[middle].start <= time {
+        lower = middle + 1
+      } else {
+        upper = middle
+      }
+    }
+
+    guard lower > 0 else { return nil }
+    let cue = cues[lower - 1]
+    return time < cue.end ? cue.text : nil
+  }
+}
+
 nonisolated enum SubtitleCueParser {
   /// Parses a WebVTT (`WEBVTT` header) or SubRip document — both are cue blocks introduced by a
   /// `HH:MM:SS,mmm --> HH:MM:SS,mmm` line, so one scanner covers them. `shift` is the provider's

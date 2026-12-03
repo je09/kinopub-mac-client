@@ -116,11 +116,19 @@ struct RootView: View {
   @EnvironmentObject private var appearance: AppearanceSettings
   
   var body: some View {
+    rootContent
+      .tint(appearance.accent.color)
+      .accentColor(appearance.accent.color)
+  }
+
+  @ViewBuilder
+  private var rootContent: some View {
+#if os(iOS)
+    MobileRootView()
+#else
     SidebarView()
       .kinoWindowChrome()
-      .tint(appearance.accent.color)
-    // Custom drawing uses `Color.accentColor`; keep it synchronized with native control tint.
-      .accentColor(appearance.accent.color)
+#endif
   }
 }
 

@@ -7,8 +7,10 @@
 //  its own navigationTitle / display-mode / toolbar combination).
 //
 
-import AppKit
 import SwiftUI
+#if canImport(AppKit)
+import AppKit
+#endif
 
 private struct WindowHeroScrollBindingKey: EnvironmentKey {
   static let defaultValue: Binding<CGFloat>? = nil
@@ -28,9 +30,15 @@ public extension View {
   }
 
   /// Restores the full-height hero beneath the transparent titlebar.
+  @ViewBuilder
   func heroNavBar() -> some View {
+#if os(macOS)
     ignoresSafeArea(.container, edges: .top)
       .toolbarBackground(.hidden, for: .windowToolbar)
+#else
+    ignoresSafeArea(.container, edges: .top)
+      .toolbar(.hidden, for: .navigationBar)
+#endif
   }
 
   /// Lets macOS composite the scrolling hero with NavigationSplitView's floating sidebar. A custom
@@ -41,13 +49,29 @@ public extension View {
   }
 
   /// Shared navigation and scroll treatment for full-bleed hero screens.
+  @ViewBuilder
   func heroScreenChrome() -> some View {
+#if os(iOS) && compiler(>=6.2)
+    if #available(iOS 26.0, *) {
+      heroScrollEdge()
+        .scrollEdgeEffectHidden(for: .top)
+        .heroNavBar()
+        .modifier(StableWindowToolbarModifier())
+    } else {
+      heroScrollEdge().heroNavBar().modifier(StableWindowToolbarModifier())
+    }
+#else
     heroScrollEdge().heroNavBar().modifier(StableWindowToolbarModifier())
+#endif
   }
 
   @ViewBuilder
   func kinoWindowChrome() -> some View {
+#if os(macOS)
     background(WindowGlassProbe())
+#else
+    self
+#endif
   }
 
   /// Hides navigation chrome in the same transaction that presents the player, before its AppKit
@@ -55,9 +79,14 @@ public extension View {
   /// one frame; standard traffic lights remain owned by the window.
   @ViewBuilder
   func cinematicPlayerChrome() -> some View {
+#if os(macOS)
     navigationTitle("")
       .toolbar(.hidden, for: .windowToolbar)
       .toolbar(removing: .sidebarToggle)
+#else
+    navigationTitle("")
+      .toolbar(.hidden, for: .navigationBar)
+#endif
   }
 
   /// Places content on the system Liquid Glass material. Unlike a hand-built blur/material, the
@@ -68,7 +97,7 @@ public extension View {
     // `glassEffect` only exists in the macOS 26 SDK (Xcode 26 = Swift 6.2). Compile-time gate so
     // older toolchains (e.g. CI on Xcode 16) still build.
 #if compiler(>=6.2)
-    if #available(macOS 26.0, *) {
+    if #available(macOS 26.0, iOS 26.0, *) {
       self.glassEffect(.regular, in: shape)
     } else {
       self.background(.ultraThinMaterial, in: shape)
@@ -84,7 +113,7 @@ public extension View {
   @ViewBuilder
   func systemClearGlass<S: Shape>(in shape: S) -> some View {
 #if compiler(>=6.2)
-    if #available(macOS 26.0, *) {
+    if #available(macOS 26.0, iOS 26.0, *) {
       self.glassEffect(.clear, in: shape)
     } else {
       self.background(.ultraThinMaterial, in: shape)
@@ -104,7 +133,7 @@ private struct HeroScrollEdgeModifier: ViewModifier {
   @ViewBuilder
   func body(content: Content) -> some View {
 #if compiler(>=6.2)
-    if #available(macOS 26.0, *) {
+    if #available(macOS 26.0, iOS 26.0, *) {
       content.scrollEdgeEffectStyle(.soft, for: .top)
     } else {
       content
@@ -115,6 +144,7 @@ private struct HeroScrollEdgeModifier: ViewModifier {
   }
 }
 
+#if os(macOS)
 private struct WindowGlassProbe: NSViewRepresentable {
   func makeNSView(context: Context) -> GlassProbeView { GlassProbeView() }
   func updateNSView(_ view: GlassProbeView, context: Context) { view.configureWindow() }
@@ -135,9 +165,10 @@ private struct WindowGlassProbe: NSViewRepresentable {
     }
   }
 }
+#endif
 
 private struct StableWindowToolbarModifier: ViewModifier {
-#if compiler(>=6.2)
+#if compiler(>=6.2) && os(macOS)
   @ToolbarContentBuilder
   private var stableSlot: some ToolbarContent {
     if #available(macOS 26.0, *) {
@@ -155,7 +186,7 @@ private struct StableWindowToolbarModifier: ViewModifier {
 #endif
 
   func body(content: Content) -> some View {
-#if compiler(>=6.2)
+#if compiler(>=6.2) && os(macOS)
     content.toolbar { stableSlot }
 #else
     content
@@ -166,10 +197,21 @@ private struct StableWindowToolbarModifier: ViewModifier {
 private struct KinoScreenModifier: ViewModifier {
   let title: String
 
+  @ViewBuilder
   func body(content: Content) -> some View {
+#if os(iOS)
+    content
+      .navigationTitle(title)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbarBackground(Color.PTV.background, for: .navigationBar)
+      .toolbarBackground(.visible, for: .navigationBar)
+      .toolbarColorScheme(.dark, for: .navigationBar)
+      .background(Color.PTV.background)
+#else
     content
       .navigationTitle(title)
       .background(Color.PTV.background)
       .modifier(StableWindowToolbarModifier())
+#endif
   }
 }

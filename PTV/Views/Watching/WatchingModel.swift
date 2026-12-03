@@ -39,7 +39,7 @@ enum WatchingContentType: String, CaseIterable, Identifiable {
   var id: String { rawValue }
   var title: String {
     switch self {
-    case .serial: return "Serial"
+    case .serial: return "Series"
     case .docuserial: return "Documental Series"
     case .tvshow: return "TV Show"
     case .movie: return "Movie"

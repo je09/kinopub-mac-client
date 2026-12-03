@@ -1,12 +1,12 @@
 <div align="center">
 
-# pTV for macOS
+# pTV for Apple platforms
 
-Native **macOS-only** client for [kino.pub](https://kino.pub), built with SwiftUI, AppKit, AVKit, and AVFoundation. The interface has been reworked for the desktop with an Apple TV-inspired browsing experience.
+Native client for [kino.pub](https://kino.pub) on macOS, iPhone, and iPad, built with SwiftUI, AppKit, UIKit, AVKit, and AVFoundation. The interface uses an Apple TV-inspired browsing experience adapted to each platform.
 
 [![CI](https://github.com/je09/kinopub-mac-client/actions/workflows/ci.yml/badge.svg)](https://github.com/je09/kinopub-mac-client/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/je09/kinopub-mac-client?sort=semver)](https://github.com/je09/kinopub-mac-client/releases/latest)
-[![Platform](https://img.shields.io/badge/platform-macOS-blue)](#requirements)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20iOS-blue)](#requirements)
 
 🌐 **[Website](https://je09.github.io/kinopub-mac-client/)** · 📥 **[Download](https://github.com/je09/kinopub-mac-client/releases/latest)** · 📖 **[Wiki / FAQ](https://github.com/je09/kinopub-mac-client/wiki)**
 
@@ -19,25 +19,54 @@ Native **macOS-only** client for [kino.pub](https://kino.pub), built with SwiftU
 
 - Reworked Apple TV-inspired interface with full-width heroes, media shelves, and trailer previews
 - Native macOS sidebar, toolbar, menus, keyboard shortcuts, Settings window, and system notifications
-- Native AVKit player with fullscreen, Picture in Picture, stream quality controls, gesture seeking, system playback controls, and HDR support
+- Native iPhone and iPad tab navigation, touch-first detail screens, safe-area-aware player controls, and mobile settings
+- Native AVKit player with fullscreen, Picture in Picture, AirPlay, stream quality and media-track controls, gesture seeking, system playback controls, and HDR support
 - Catalog, collections, bookmarks, history, and Continue Watching
 - Search by title, cast, and crew
 - Offline MP4 downloads with native download notifications
 - Sport channels with multi-source EPG
 - 16 interface languages
 
+## Screenshots
+
+### macOS
+
+<p align="center">
+  <img src="docs/screenshots/macos/home.jpg" alt="macOS home" width="32%">
+  <img src="docs/screenshots/macos/detail.jpg" alt="macOS media details" width="32%">
+  <img src="docs/screenshots/macos/player.jpg" alt="macOS player" width="32%">
+</p>
+
+### iPhone and iPad
+
+<p align="center">
+  <img src="docs/screenshots/ios/home.jpg" alt="iOS home" width="23%">
+  <img src="docs/screenshots/ios/detail.jpg" alt="iOS media details" width="23%">
+  <img src="docs/screenshots/ios/player-fit.jpg" alt="iOS player fitted" width="23%">
+  <img src="docs/screenshots/ios/player-fill.jpg" alt="iOS player filled" width="23%">
+</p>
+
 ## Install
+
+### macOS
 
 Download the latest `.dmg` from [Releases](https://github.com/je09/kinopub-mac-client/releases/latest),
 open it, and drag **pTV** to Applications. Release builds are ad-hoc signed rather than notarized;
 the DMG includes a helper command for removing Gatekeeper quarantine when needed.
 
-An active kino.pub subscription is required. Sign in with the device code shown by the app.
+### iPhone and iPad
+
+iOS builds require local signing. Open the project in Xcode, select your development team and device,
+then build the `PTV` scheme. The repository does not distribute a pre-signed IPA or provisioning
+profile.
+
+An active kino.pub subscription is required on every platform. Sign in with the device code shown by
+the app.
 
 ## Requirements
 
-- macOS **14 Sonoma** or newer (the project and local packages share this deployment floor)
-- Apple Silicon or Intel Mac
+- macOS **14 Sonoma** or newer on Apple Silicon or Intel Mac
+- iOS or iPadOS **17** or newer
 - Xcode **16.4+** to build; CI verifies Xcode 16.4 and the pinned Xcode 26.6 release lane
 
 ## Building
@@ -51,8 +80,14 @@ open PTV.xcodeproj
 Build from Xcode, or run:
 
 ```bash
+# macOS
 xcodebuild -project PTV.xcodeproj \
   -scheme PTV -destination 'platform=macOS' \
+  -skipPackagePluginValidation build
+
+# iOS Simulator
+xcodebuild -project PTV.xcodeproj \
+  -scheme PTV -destination 'generic/platform=iOS Simulator' \
   -skipPackagePluginValidation build
 
 ./scripts/build-macos.sh  # .app + zip in dist/
@@ -62,15 +97,16 @@ xcodebuild -project PTV.xcodeproj \
 The repository intentionally has an empty `DEVELOPMENT_TEAM`. Choose your own team locally if you
 want normal signing; never commit the team identifier.
 
-CI compiles the app with a macOS 14 deployment target on the minimum-Xcode lane and runs the full
-suite on the latest lane. Dependabot checks every local package directory explicitly; the app has no
-remote package dependencies beyond the test-only ViewInspector product.
+CI compiles the macOS app with a macOS 14 deployment target on the minimum-Xcode lane and runs the
+full suite on the latest lane. The iOS target and all local packages share an iOS 17 deployment floor.
+Dependabot checks every local package directory explicitly; the app has no remote package
+dependencies beyond the test-only ViewInspector product.
 
 ## Project structure
 
 | Package | Purpose |
 |---|---|
-| `PTV` | Native macOS application, views, app state, and services |
+| `PTV` | Native macOS and iOS application, views, app state, and services |
 | `PTVDomain` | Provider-neutral media and playback contracts |
 | `PTVUI` | Reusable SwiftUI components and image pipeline |
 | `PTVKit` | Shared downloads and network utilities |

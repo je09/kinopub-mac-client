@@ -3,8 +3,12 @@
 //  PTV
 //
 
-import AppKit
 import Foundation
+#if canImport(AppKit)
+import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 import PTVUI
 
@@ -27,7 +31,12 @@ enum AppAccent: String, CaseIterable, Identifiable {
   
   var color: Color {
     switch self {
-    case .system: return Color(nsColor: .controlAccentColor)
+    case .system:
+#if canImport(AppKit)
+      return Color(nsColor: .controlAccentColor)
+#else
+      return Color(uiColor: .tintColor)
+#endif
     case .kinoPub: return Color.PTV.accent
     case .blue: return .blue
     case .purple: return .purple
@@ -38,7 +47,11 @@ enum AppAccent: String, CaseIterable, Identifiable {
   }
 
   var foregroundColor: Color {
+#if canImport(AppKit)
     self == .system ? Color(nsColor: .selectedControlTextColor) : .black
+#else
+    self == .system ? .primary : .black
+#endif
   }
 }
 

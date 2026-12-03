@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
   name: "Anime365Data",
-  platforms: [.macOS(.v14)],
+  platforms: [.iOS(.v17), .macOS(.v14)],
   products: [
     .library(name: "Anime365Data", targets: ["Anime365Data"])
   ],

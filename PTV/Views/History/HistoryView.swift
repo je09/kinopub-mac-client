@@ -38,6 +38,7 @@ struct HistoryView: View {
       .onChange(of: navigationState.historyRoutes.isEmpty) { isAtRoot in
         if isAtRoot { catalog.refreshOnAppear() }
       }
+#if os(macOS)
       .toolbar {
         ToolbarItem(placement: .primaryAction) {
           Button {
@@ -49,6 +50,7 @@ struct HistoryView: View {
           .accessibilityLabel("Refresh".localized)
         }
       }
+#endif
   }
   
   // MARK: - Filter tabs
@@ -172,15 +174,13 @@ struct HistoryView: View {
   func sectionHeader(_ title: String) -> some View {
     HStack {
       Text(title)
-        .font(.system(size: 15, weight: .semibold))
+        .font(.headline)
         .foregroundStyle(Color.PTV.text)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
-        .glassCapsule()
       Spacer()
     }
     .padding(.horizontal, 20)
-    .padding(.vertical, 6)
+    .padding(.vertical, 10)
+    .background(Color.PTV.background.opacity(0.96))
   }
   
   func emptyHistory(height: CGFloat) -> some View {

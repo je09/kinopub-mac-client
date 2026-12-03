@@ -18,65 +18,87 @@ struct MainView: View {
   // Local path: each category catalog owns its navigation so two stacks never share a binding
   // (sharing navigationState.mainRoutes with Home crashed when switching sidebar sections).
   @State private var path: [Route] = []
+  @Environment(\.sectionEmbedded) private var sectionEmbedded
 
   init(catalog: @autoclosure @escaping () -> MediaCatalog) {
     _catalog = StateObject(wrappedValue: catalog())
   }
 
   var toolbarItemPlacement: ToolbarItemPlacement {
+#if os(iOS)
+    .primaryAction
+#else
     .navigation
+#endif
   }
 
+  @ViewBuilder
   var body: some View {
-    NavigationStack(path: $path) {
-      VStack {
-        if catalog.items.isEmpty && !catalog.query.isEmpty {
-          emptyView
-        } else {
-          catalogView
-        }
+    if sectionEmbedded {
+      screenContent.routeDestinations()
+    } else {
+      NavigationStack(path: $path) {
+        screenContent.routeDestinations()
       }
-      .searchable(text: $catalog.query, placement: .automatic)
-      .kinoScreen(catalog.title.localized)
-      .moreBackButton()
-      .toolbar {
-        ToolbarItem(placement: toolbarItemPlacement) {
-          CatalogSortMenu(sort: $catalog.sort)
-        }
+    }
+  }
 
-        ToolbarItem(placement: toolbarItemPlacement) {
-          Button {
-            showFilterPicker = true
-          } label: {
-            FilterBadgeIcon(count: catalog.activeFilterCount)
-          }
-          .accessibilityLabel("Filter")
-          .accessibilityValue("\(catalog.activeFilterCount) active filters")
-        }
+  private var screenContent: some View {
+    VStack {
+      if catalog.items.isEmpty && !catalog.query.isEmpty {
+        emptyView
+      } else {
+        catalogView
       }
-      .background(Color.PTV.background)
-      .sheet(
-        isPresented: $showFilterPicker,
-        content: {
-          FilterView(
-            model: features.browse.makeFilterModel(
-              kind: catalog.kind ?? .movie,
-              initialFilter: catalog.activeFilter),
-            onApply: { filter in
-              catalog.apply(filter: filter)
-            },
-            onClear: {
-              catalog.clearFilter()
-            })
-        }
-      )
-      .routeDestinations()
-      .handleError(state: $errorHandler.state)
-      // The deep-link filter is already captured by the catalog above; clear it so a later
-      // manual selection of this section isn't unexpectedly pre-filtered.
-      .onAppear {
-        navigationState.pendingCategoryFilter = nil
+    }
+    .searchable(text: $catalog.query, placement: .automatic)
+    .kinoScreen(catalog.title.localized)
+    .moreBackButton()
+    .toolbar {
+#if os(iOS)
+      ToolbarItem(placement: toolbarItemPlacement) {
+        CatalogActionsMenu(
+          sort: $catalog.sort,
+          activeFilterCount: catalog.activeFilterCount,
+          showFilters: { showFilterPicker = true })
       }
+#else
+      ToolbarItem(placement: toolbarItemPlacement) {
+        CatalogSortMenu(sort: $catalog.sort)
+      }
+
+      ToolbarItem(placement: toolbarItemPlacement) {
+        Button {
+          showFilterPicker = true
+        } label: {
+          FilterBadgeIcon(count: catalog.activeFilterCount)
+        }
+        .accessibilityLabel("Filter")
+        .accessibilityValue("\(catalog.activeFilterCount) active filters")
+      }
+#endif
+    }
+    .background(Color.PTV.background)
+    .sheet(
+      isPresented: $showFilterPicker,
+      content: {
+        FilterView(
+          model: features.browse.makeFilterModel(
+            kind: catalog.kind ?? .movie,
+            initialFilter: catalog.activeFilter),
+          onApply: { filter in
+            catalog.apply(filter: filter)
+          },
+          onClear: {
+            catalog.clearFilter()
+          })
+      }
+    )
+    .handleError(state: $errorHandler.state)
+    // The deep-link filter is already captured by the catalog above; clear it so a later
+    // manual selection of this section isn't unexpectedly pre-filtered.
+    .onAppear {
+      navigationState.pendingCategoryFilter = nil
     }
   }
 
@@ -142,7 +164,11 @@ struct FilteredCatalogView: View {
   }
 
   private var toolbarItemPlacement: ToolbarItemPlacement {
+#if os(iOS)
+    .primaryAction
+#else
     .navigation
+#endif
   }
 
   // Lands on the actual section catalog (e.g. Serials) pre-filtered, with the section's own
@@ -182,6 +208,14 @@ struct FilteredCatalogView: View {
     .kinoScreen(title.localized)
     .moreBackButton()
     .toolbar {
+#if os(iOS)
+      ToolbarItem(placement: toolbarItemPlacement) {
+        CatalogActionsMenu(
+          sort: $catalog.sort,
+          activeFilterCount: catalog.activeFilterCount,
+          showFilters: { showFilterPicker = true })
+      }
+#else
       ToolbarItem(placement: toolbarItemPlacement) {
         CatalogSortMenu(sort: $catalog.sort)
       }
@@ -192,6 +226,7 @@ struct FilteredCatalogView: View {
           FilterBadgeIcon(count: catalog.activeFilterCount)
         }
       }
+#endif
     }
     .sheet(isPresented: $showFilterPicker) {
       // Seed the sheet with the section's active filter (e.g. a preset's genre), so opening Filters
@@ -293,13 +328,44 @@ struct PersonSearchView: View {
 
 // MARK: - Toolbar indicators
 
+private struct CatalogActionsMenu: View {
+  @Binding var sort: SortOption
+  let activeFilterCount: Int
+  let showFilters: () -> Void
+
+  var body: some View {
+    Menu {
+      Section("Sort".localized) {
+        ForEach(SortOption.allCases) { option in
+          Button {
+            sort = option
+          } label: {
+            if sort == option {
+              Label(option.titleKey.localized, systemImage: "checkmark")
+            } else {
+              Text(option.titleKey.localized)
+            }
+          }
+        }
+      }
+      Button(action: showFilters) {
+        Label("Filter".localized, systemImage: "line.3.horizontal.decrease")
+      }
+    } label: {
+      FilterBadgeIcon(count: activeFilterCount)
+    }
+    .accessibilityLabel("Catalog options".localized)
+    .accessibilityValue("\(activeFilterCount) active filters")
+  }
+}
+
 /// Filter icon with a count badge when filters are active. macOS 26+ uses the system `.badge`
 /// (not clipped by the toolbar group); older OSes fall back to a corner overlay. No padding
 /// is applied to the icon itself, so the toolbar icons keep their native alignment.
 private struct FilterBadgeIcon: View {
   let count: Int
   var body: some View {
-    if #available(macOS 26.0, *) {
+    if #available(macOS 26.0, iOS 26.0, *) {
       Image(systemName: "line.3.horizontal.decrease.circle")
         .foregroundStyle(count > 0 ? Color.accentColor : Color.PTV.text)
         .modifier(SystemCountBadge(count: count))

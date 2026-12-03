@@ -539,6 +539,20 @@ final class SubtitleCueParserTests: XCTestCase {
     """.utf8)
     XCTAssertEqual(SubtitleCueParser.parse(srt).first?.text, "Наверху")
   }
+
+  func testCueLookupUsesExactBoundariesAndGaps() {
+    let cues = [
+      SubtitleCue(start: 1, end: 2, text: "First"),
+      SubtitleCue(start: 3, end: 4, text: "Second")
+    ]
+
+    XCTAssertNil(SubtitleCueLookup.text(in: cues, at: 0.99))
+    XCTAssertEqual(SubtitleCueLookup.text(in: cues, at: 1), "First")
+    XCTAssertNil(SubtitleCueLookup.text(in: cues, at: 2))
+    XCTAssertNil(SubtitleCueLookup.text(in: cues, at: 2.5))
+    XCTAssertEqual(SubtitleCueLookup.text(in: cues, at: 3.5), "Second")
+    XCTAssertNil(SubtitleCueLookup.text(in: cues, at: 4))
+  }
 }
 
 final class SubtitleMaterializationTests: XCTestCase {

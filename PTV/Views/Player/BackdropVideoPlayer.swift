@@ -1,5 +1,9 @@
-import AppKit
 import AVFoundation
+#if canImport(AppKit)
+import AppKit
+#else
+import UIKit
+#endif
 import PTVUI
 import SwiftUI
 
@@ -56,6 +60,7 @@ final class PreviewPlaybackCoordinator {
   }
 }
 
+#if os(macOS)
 private struct LoopingBackdropVideo: NSViewRepresentable {
   let url: URL
   let isPlaying: Bool
@@ -227,3 +232,90 @@ private final class BackdropVideoView: NSView {
     isPlaying = false
   }
 }
+#else
+private struct LoopingBackdropVideo: UIViewRepresentable {
+  let url: URL
+  let isPlaying: Bool
+  let isMuted: Bool
+  let onReady: () -> Void
+
+  func makeUIView(context: Context) -> BackdropVideoView {
+    let view = BackdropVideoView()
+    view.onReady = onReady
+    view.configure(url: url)
+    view.setPlaying(isPlaying)
+    view.setMuted(isMuted)
+    return view
+  }
+
+  func updateUIView(_ view: BackdropVideoView, context: Context) {
+    view.onReady = onReady
+    view.configure(url: url)
+    view.setPlaying(isPlaying)
+    view.setMuted(isMuted)
+  }
+
+  static func dismantleUIView(_ view: BackdropVideoView, coordinator: Void) {
+    view.unregisterPreview()
+    view.stop()
+  }
+}
+
+private final class BackdropVideoView: UIView {
+  override class var layerClass: AnyClass { AVPlayerLayer.self }
+
+  private var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+  private var player: AVQueuePlayer?
+  private var looper: AVPlayerLooper?
+  private var currentURL: URL?
+  private var readyObservation: NSKeyValueObservation?
+  private var desiredPlaying = false
+  var onReady: () -> Void = {}
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    playerLayer.videoGravity = .resizeAspectFill
+    readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.new]) { [weak self] layer, _ in
+      guard layer.isReadyForDisplay else { return }
+      Task { @MainActor [weak self] in self?.onReady() }
+    }
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  func configure(url: URL) {
+    PreviewPlaybackCoordinator.shared.register(
+      self,
+      stop: { [weak self] in self?.player?.pause() },
+      resume: { [weak self] in if self?.desiredPlaying == true { self?.player?.play() } })
+    guard currentURL != url else { return }
+    stopPlayer()
+    currentURL = url
+    let player = AVQueuePlayer()
+    player.isMuted = true
+    player.actionAtItemEnd = .none
+    self.player = player
+    looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+    playerLayer.player = player
+  }
+
+  func unregisterPreview() { PreviewPlaybackCoordinator.shared.unregister(self) }
+  func setMuted(_ muted: Bool) { player?.isMuted = muted }
+  func setPlaying(_ playing: Bool) {
+    desiredPlaying = playing
+    playing && !PreviewPlaybackCoordinator.shared.hasExclusivePlayback ? player?.play() : player?.pause()
+  }
+  func stop() {
+    stopPlayer()
+    currentURL = nil
+    desiredPlaying = false
+  }
+  private func stopPlayer() {
+    player?.pause()
+    looper?.disableLooping()
+    looper = nil
+    player = nil
+    playerLayer.player = nil
+  }
+}
+#endif

@@ -3,9 +3,11 @@
 //  PTV
 //
 
-import AppKit
 import SwiftUI
 import PTVUI
+#if canImport(AppKit)
+import AppKit
+#endif
 
 /// A full-window macOS activation experience. Native window controls remain the only close affordance;
 /// the content follows the familiar sign-in layout of one focused task, one prominent action, and a
@@ -23,48 +25,74 @@ struct AuthView: View {
   }
   
   var body: some View {
-    ScrollView {
-      VStack(spacing: 24) {
-        activationIcon
-        
-        VStack(spacing: 8) {
-          Text("Auth_CodeActivationTitle")
-            .font(.title.weight(.semibold))
-            .foregroundStyle(Color.PTV.text)
-          
-          Text("Open the activation page, sign in to kino.pub, and enter this code.")
-            .font(.body)
-            .foregroundStyle(Color.PTV.subtitle)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        
-        deviceCodePanel
-        
-        Button(action: model.openActivationURL) {
-          Label("Open Activation Page", systemImage: "safari")
+    Group {
+#if os(iOS)
+      ZStack {
+        Color.PTV.background.ignoresSafeArea()
+
+        GeometryReader { proxy in
+          ScrollView {
+            VStack {
+              Spacer(minLength: 24)
+              activationCore
+                .frame(maxWidth: 420)
+                .padding(.horizontal, 24)
+              Spacer(minLength: 24)
+            }
             .frame(maxWidth: .infinity)
+            .frame(minHeight: proxy.size.height)
+          }
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .accessibilityIdentifier(AccessibilityID.authActivation)
-        .keyboardShortcut(.defaultAction)
-        .disabled(model.deviceCode.isEmpty || model.verificationURL.isEmpty)
-        
-        activationStatus
       }
-      .frame(maxWidth: 420)
-      .frame(maxWidth: .infinity)
-      .padding(.horizontal, 32)
-      .padding(.vertical, 64)
+#else
+      ScrollView {
+        activationCore
+          .frame(maxWidth: 420)
+          .frame(maxWidth: .infinity)
+          .padding(.horizontal, 32)
+          .padding(.vertical, 64)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
+#endif
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
     .accessibilityIdentifier(AccessibilityID.authScreen)
     .interactiveDismissDisabled(true)
     .task { model.fetchDeviceCode() }
     .handleError(state: $errorHandler.state)
     .onDisappear { copyResetTask?.cancel() }
+  }
+
+  private var activationCore: some View {
+    VStack(spacing: 24) {
+      activationIcon
+
+      VStack(spacing: 8) {
+        Text("Auth_CodeActivationTitle")
+          .font(.title.weight(.semibold))
+          .foregroundStyle(Color.PTV.text)
+
+        Text("Open the activation page, sign in to kino.pub, and enter this code.")
+          .font(.body)
+          .foregroundStyle(Color.PTV.subtitle)
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+
+      deviceCodePanel
+
+      Button(action: model.openActivationURL) {
+        Label("Open Activation Page", systemImage: "safari")
+          .frame(maxWidth: .infinity)
+      }
+      .buttonStyle(.borderedProminent)
+      .controlSize(.large)
+      .accessibilityIdentifier(AccessibilityID.authActivation)
+      .keyboardShortcut(.defaultAction)
+      .disabled(model.deviceCode.isEmpty || model.verificationURL.isEmpty)
+
+      activationStatus
+    }
   }
   
   private var activationIcon: some View {
@@ -92,33 +120,20 @@ struct AuthView: View {
         .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
         .accessibilityIdentifier(AccessibilityID.authLoading)
       } else {
-        HStack(spacing: 16) {
-          Text(model.deviceCode)
-            .font(.title.monospaced().weight(.semibold))
-            .tracking(4)
-            .foregroundStyle(Color.PTV.text)
-            .textSelection(.enabled)
-            .accessibilityLabel("Device code")
-            .accessibilityValue(model.deviceCode.map(String.init).joined(separator: " "))
-            .accessibilityIdentifier(AccessibilityID.authCode)
-          
-          Spacer(minLength: 8)
-          
-          Button {
-            model.copyCode()
-            copyResetTask?.cancel()
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) { copied = true }
-            copyResetTask = Task { @MainActor in
-              try? await Task.sleep(for: .seconds(1.6))
-              guard !Task.isCancelled else { return }
-              withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) { copied = false }
-            }
-          } label: {
-            Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
-          }
-          .buttonStyle(.bordered)
-          .controlSize(.regular)
+#if os(iOS)
+        VStack(spacing: 16) {
+          deviceCode
+            .frame(maxWidth: .infinity, alignment: .center)
+          copyButton
+            .frame(maxWidth: .infinity)
         }
+#else
+        HStack(spacing: 16) {
+          deviceCode
+          Spacer(minLength: 8)
+          copyButton
+        }
+#endif
       }
     }
     .padding(20)
@@ -130,6 +145,41 @@ struct AuthView: View {
     }
   }
   
+  private var deviceCode: some View {
+    Text(model.deviceCode)
+      .font(.title.monospaced().weight(.semibold))
+      .tracking(4)
+      .foregroundStyle(Color.PTV.text)
+      .textSelection(.enabled)
+#if os(iOS)
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+#endif
+      .accessibilityLabel("Device code")
+      .accessibilityValue(model.deviceCode.map(String.init).joined(separator: " "))
+      .accessibilityIdentifier(AccessibilityID.authCode)
+  }
+
+  private var copyButton: some View {
+    Button {
+      model.copyCode()
+      copyResetTask?.cancel()
+      withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) { copied = true }
+      copyResetTask = Task { @MainActor in
+        try? await Task.sleep(for: .seconds(1.6))
+        guard !Task.isCancelled else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) { copied = false }
+      }
+    } label: {
+      Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+#if os(iOS)
+        .frame(maxWidth: .infinity)
+#endif
+    }
+    .buttonStyle(.bordered)
+    .controlSize(.regular)
+  }
+
   @ViewBuilder
   private var activationStatus: some View {
     if !model.deviceCode.isEmpty {

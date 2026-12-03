@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import PTVImagePipeline
 import PTVUI
 
 struct ProfileView: View {
@@ -22,7 +23,19 @@ struct ProfileView: View {
 
   var body: some View {
     Group {
+#if os(iOS)
+      if ProcessInfo.processInfo.environment["PTV_LAYOUT_SETTINGS"] == "1" {
+        MobileSettingsView(
+          imageCache: .live(cache: .shared),
+          model: features.profile.makePreferencesSettingsModel())
+      } else if sectionEmbedded {
+        profileContent
+      } else {
+        NavigationStack { profileContent }
+      }
+#else
       if sectionEmbedded { profileContent } else { NavigationStack { profileContent } }
+#endif
     }
     .onChange(of: model.didLogout) { done in
       if done { dismiss() }
@@ -51,6 +64,16 @@ struct ProfileView: View {
             DevicesView(model: features.profile.makeDevicesModel())
           }
         }
+
+#if os(iOS)
+        Section {
+          NavigationLink("Settings".localized) {
+            MobileSettingsView(
+              imageCache: .live(cache: .shared),
+              model: features.profile.makePreferencesSettingsModel())
+          }
+        }
+#endif
 
         Section {
           Button {

@@ -34,79 +34,71 @@ struct ProviderSettingsView: View {
 
   var body: some View {
     Form {
-      Section("Priority".localized) {
+      Section {
         ForEach(preferences.orderedProviders, id: \.self) { provider in
           HStack {
             Text(provider.displayName)
             Spacer()
-            moveButtons(for: provider)
+            if preferences.orderedProviders.count > 1 {
+              moveButtons(for: provider)
+            }
           }
         }
-        Text("Titles from higher-priority providers show first in search and shelves."
-          .localized)
-          .font(.caption)
-          .foregroundStyle(Color.PTV.subtitle)
+      } header: {
+        Text("Priority".localized)
+      } footer: {
+        Text("Titles from higher-priority providers show first in search and shelves.".localized)
       }
 
-      Section("Anime365 API".localized) {
+      Section {
         TextField("App ID".localized, text: $anime365AppID)
+#if os(macOS)
           .textFieldStyle(.roundedBorder)
+#else
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+#endif
           .onAppear { anime365AppID = animeConfig.appID() }
           .onSubmit { animeConfig.setAppID(anime365AppID) }
+      } header: {
+        Text("Anime365 API".localized)
+      } footer: {
         Text("The registered API-client id from smotret-anime.app/api/clients. Needed to connect an Anime365 account.".localized)
-          .font(.caption)
-          .foregroundStyle(Color.PTV.subtitle)
       }
 
-      Section("Bookmarks".localized) {
+      Section {
         Toggle(
           "Save to a provider that supports bookmarks".localized,
           isOn: Binding(
             get: { preferences.mirrorsBookmarksToCapableProvider },
             set: { preferences.setMirrorsBookmarks($0) }))
+      } header: {
+        Text("Bookmarks".localized)
+      } footer: {
         Text("Anime365 has no bookmarks API; when enabled, bookmarked titles are also added on a provider that supports them.".localized)
-          .font(.caption)
-          .foregroundStyle(Color.PTV.subtitle)
       }
 
-      Section("Accounts".localized) {
+      Section {
         ForEach(preferences.orderedProviders, id: \.self) { provider in
-          let status = accounts.status(for: provider)
-          HStack {
-            Text(provider.displayName)
-            Spacer()
-            switch status {
-            case .authorized:
-              Label("Connected".localized, systemImage: "checkmark.circle.fill")
-                .foregroundStyle(Color.accentColor)
-              Button("Disconnect".localized) {
-                Task { await accounts.disconnect(provider) }
-              }
-            case .expired:
-              Label("Session expired".localized, systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
-              Button("Reconnect".localized) {
-                connect(provider)
-              }
-            case .unauthorized:
-              if accounts.canConnect(provider) {
-                Button("Connect".localized) {
-                  connect(provider)
-                }
-              }
-            }
-          }
-          if provider == .anime365 {
-            Text("Experimental: Anime365 connection is a preview feature and may change or break.".localized)
-              .font(.caption)
-              .foregroundStyle(Color.PTV.subtitle)
-          }
+          accountRow(for: provider)
+        }
+      } header: {
+        Text("Accounts".localized)
+      } footer: {
+        if preferences.orderedProviders.contains(.anime365) {
+          Text("Experimental: Anime365 connection is a preview feature and may change or break.".localized)
         }
       }
     }
     .formStyle(.grouped)
     .scrollContentBackground(.hidden)
     .navigationTitle("Sources".localized)
+#if os(iOS)
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbarBackground(Color.PTV.background, for: .navigationBar)
+    .toolbarBackground(.visible, for: .navigationBar)
+    .toolbarColorScheme(.dark, for: .navigationBar)
+#endif
     .alert("Connection failed".localized, isPresented: Binding(
       get: { connectError != nil },
       set: { if !$0 { connectError = nil } }
@@ -130,6 +122,70 @@ struct ProviderSettingsView: View {
       Text("Sign in on smotret-anime.com to link your account.".localized)
     }
     .task { await accounts.loadSessions() }
+  }
+
+  @ViewBuilder
+  private func accountRow(for provider: ProviderID) -> some View {
+    let status = accounts.status(for: provider)
+#if os(iOS)
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text(provider.displayName)
+        Spacer()
+        switch status {
+        case .authorized:
+          Label("Connected".localized, systemImage: "checkmark.circle.fill")
+            .font(.subheadline)
+            .foregroundStyle(.green)
+        case .expired:
+          Label("Session expired".localized, systemImage: "exclamationmark.triangle.fill")
+            .font(.subheadline)
+            .foregroundStyle(.orange)
+        case .unauthorized:
+          Text("Not connected".localized)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+      }
+
+      switch status {
+      case .authorized:
+        Button("Disconnect".localized, role: .destructive) {
+          Task { await accounts.disconnect(provider) }
+        }
+      case .expired:
+        Button("Reconnect".localized) { connect(provider) }
+          .buttonStyle(.borderedProminent)
+      case .unauthorized:
+        if accounts.canConnect(provider) {
+          Button("Connect".localized) { connect(provider) }
+            .buttonStyle(.borderedProminent)
+        }
+      }
+    }
+    .padding(.vertical, 4)
+#else
+    HStack {
+      Text(provider.displayName)
+      Spacer()
+      switch status {
+      case .authorized:
+        Label("Connected".localized, systemImage: "checkmark.circle.fill")
+          .foregroundStyle(Color.accentColor)
+        Button("Disconnect".localized) {
+          Task { await accounts.disconnect(provider) }
+        }
+      case .expired:
+        Label("Session expired".localized, systemImage: "exclamationmark.triangle.fill")
+          .foregroundStyle(.orange)
+        Button("Reconnect".localized) { connect(provider) }
+      case .unauthorized:
+        if accounts.canConnect(provider) {
+          Button("Connect".localized) { connect(provider) }
+        }
+      }
+    }
+#endif
   }
 
   private func connect(_ provider: ProviderID) {
@@ -181,6 +237,9 @@ struct ProviderSettingsView: View {
       }
       .disabled(index == 0)
       .buttonStyle(.borderless)
+#if os(iOS)
+      .frame(width: 44, height: 44)
+#endif
 
       Button {
         preferences.move(provider, to: index + 1)
@@ -189,6 +248,9 @@ struct ProviderSettingsView: View {
       }
       .disabled(index == preferences.orderedProviders.count - 1)
       .buttonStyle(.borderless)
+#if os(iOS)
+      .frame(width: 44, height: 44)
+#endif
     }
   }
 }

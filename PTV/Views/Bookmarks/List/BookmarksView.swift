@@ -40,6 +40,7 @@ struct BookmarksView: View {
       .onChange(of: navigationState.bookmarksRoutes.isEmpty) { isAtRoot in
         if isAtRoot { catalog.refreshOnAppear() }
       }
+#if os(macOS)
       .toolbar {
         ToolbarItem(placement: .primaryAction) {
           Button {
@@ -51,6 +52,7 @@ struct BookmarksView: View {
           .accessibilityLabel("Refresh".localized)
         }
       }
+#endif
       .alert("Rename folder".localized, isPresented: Binding(
         get: { folderToRename != nil },
         set: { if !$0 { folderToRename = nil } }
@@ -66,7 +68,26 @@ struct BookmarksView: View {
       }
   }
   
+  @ViewBuilder
   var bookmarksList: some View {
+#if os(iOS)
+    if catalog.items.isEmpty {
+      ScrollView {
+        EmptyStateView(systemImage: "bookmark", title: "No bookmarks yet".localized)
+          .frame(maxWidth: .infinity)
+          .frame(minHeight: 520)
+      }
+      .refreshable(action: catalog.refresh)
+      .background(Color.PTV.background)
+    } else {
+      bookmarkShelves
+    }
+#else
+    bookmarkShelves
+#endif
+  }
+
+  private var bookmarkShelves: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 28) {
         ForEach(catalog.items) { folder in
@@ -80,7 +101,7 @@ struct BookmarksView: View {
               ForEach(items) { item in
                 NavigationLink(value: Route.content(item.id)) {
                   PosterCard(media: item)
-                  .overlay(alignment: .topTrailing) { MediaCardStatusBadge(summary: item) }
+                    .overlay(alignment: .topTrailing) { MediaCardStatusBadge(summary: item) }
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
@@ -88,7 +109,6 @@ struct BookmarksView: View {
                 }
               }
             } else {
-              // Loading placeholder shelf.
               ForEach(0..<4, id: \.self) { _ in
                 PosterCard.placeholder()
               }

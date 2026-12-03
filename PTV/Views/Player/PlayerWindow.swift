@@ -90,17 +90,31 @@ extension View {
 }
 
 private struct PlayerWindowPresentation: ViewModifier {
-  let coordinator: PlayerWindowCoordinator
+  @ObservedObject var coordinator: PlayerWindowCoordinator
+#if os(macOS)
   @Environment(\.openWindow) private var openWindow
+#endif
 
+  @ViewBuilder
   func body(content: Content) -> some View {
+#if os(macOS)
     content.environment(
       \.openPlayer,
        OpenPlayerAction { intent in
          coordinator.present(intent)
-         // Idempotent for a `Window` scene: an already-open player window is brought forward.
          openWindow(id: PlayerWindowScene.identifier)
        })
+#else
+    content
+      .environment(\.openPlayer, OpenPlayerAction(handler: coordinator.present))
+      .fullScreenCover(
+        item: Binding(
+          get: { coordinator.session },
+          set: { if $0 == nil { coordinator.windowClosed() } })
+      ) { _ in
+        PlayerWindowContent(coordinator: coordinator)
+      }
+#endif
   }
 }
 
@@ -124,7 +138,7 @@ struct PlayerWindowContent: View {
 
   var body: some View {
     ZStack {
-      Color.black
+      Color.black.ignoresSafeArea()
       if let session = coordinator.session {
         PlayerView(
           manager: features.media.makePlayerManager(
@@ -134,10 +148,12 @@ struct PlayerWindowContent: View {
           .id(session.id)
       }
     }
+#if os(macOS)
     .ignoresSafeArea(.all)
     .frame(
       minWidth: PlayerWindowScene.minimumSize.width,
       minHeight: PlayerWindowScene.minimumSize.height)
+#endif
     // macOS restores this window on relaunch, and the Window menu can reopen it; without content
     // it has nothing to show, so it closes itself again rather than sitting there black.
     .onAppear { if coordinator.session == nil { dismiss() } }

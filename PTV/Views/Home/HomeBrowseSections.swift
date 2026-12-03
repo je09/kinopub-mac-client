@@ -1,5 +1,7 @@
-import AppKit
 import SwiftUI
+#if canImport(AppKit)
+import AppKit
+#endif
 import PTVUI
 
 
@@ -63,6 +65,7 @@ struct HeroTrackpadSwipeRecognizer {
   }
 }
 
+#if os(macOS)
 struct HeroTrackpadSwipeCapture: NSViewRepresentable {
   let onSwipe: (Int) -> Void
 
@@ -125,6 +128,22 @@ struct HeroTrackpadSwipeCapture: NSViewRepresentable {
     }
   }
 }
+#else
+struct HeroTrackpadSwipeCapture: View {
+  let onSwipe: (Int) -> Void
+
+  var body: some View {
+    Color.clear
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: HeroTrackpadSwipeRecognizer.threshold)
+          .onEnded { value in
+            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+            onSwipe(value.translation.width < 0 ? 1 : -1)
+          })
+  }
+}
+#endif
 
 struct HomeBrowseSections: View {
   @StateObject private var searchModel: SearchModel

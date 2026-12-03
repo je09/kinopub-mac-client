@@ -3,8 +3,12 @@
 //  PTV
 //
 
-import AppKit
 import SwiftUI
+#if canImport(AppKit)
+import AppKit
+#else
+import UIKit
+#endif
 import PTVKit
 import PTVUI
 
@@ -23,14 +27,20 @@ struct PTVApp: App {
   @StateObject private var sectionVisibility: SectionVisibilityStore
   @StateObject private var windowSettings: WindowSettings
   @StateObject private var appearanceSettings: AppearanceSettings
+#if os(macOS)
   @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+#else
+  @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
+#endif
 
   /// Composition root: every service is created here once and injected into the view tree.
   private let dependencies: AppDependencies
 
   init() {
-    let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-    let dependencies = isRunningTests ? AppDependencies.preview() : AppDependencies.make()
+    let environment = ProcessInfo.processInfo.environment
+    let usesPreviewDependencies = environment["XCTestConfigurationFilePath"] != nil
+      || environment["PTV_LAYOUT_PREVIEW"] == "1"
+    let dependencies = usesPreviewDependencies ? AppDependencies.preview() : AppDependencies.make()
     self.dependencies = dependencies
     _navigationState = StateObject(wrappedValue: dependencies.navigationState)
     _errorHandler = StateObject(wrappedValue: dependencies.errorHandler)
@@ -43,6 +53,7 @@ struct PTVApp: App {
   }
 
   var body: some Scene {
+#if os(macOS)
     // Give the native window a real identity for the Dock's window list and Window menu. Individual
     // destinations still own the visible navigation title inside the content hierarchy.
     WindowGroup("pTV") {
@@ -133,9 +144,44 @@ struct PTVApp: App {
         .tint(appearanceSettings.accent.color)
         .accentColor(appearanceSettings.accent.color)
     }
+#else
+    WindowGroup {
+      RootView()
+        .playerWindowPresentation(dependencies.playerWindowCoordinator)
+        .environment(\.featureFactories, dependencies.featureFactories)
+        .environment(\.kinoImageLoader, dependencies.imageLoader)
+        .environment(\.kinoBackdropVideoProvider, AppBackdropVideoProvider())
+        .environment(
+          \.kinoRemoteVideoPlaybackEnabled,
+          dependencies.remoteVideoPlaybackEnabled)
+        .environment(\.appNotificationCenter, dependencies.notificationCenter)
+        .environmentObject(navigationState)
+        .environmentObject(authState)
+        .environmentObject(errorHandler)
+        .environmentObject(networkMonitor)
+        .environmentObject(appearanceSettings)
+        .environmentObject(dependencies.homeBrowseSettings)
+        .environmentObject(sectionVisibility)
+        .environmentObject(dependencies.accountProfile)
+        .environment(\.libraryViewState, dependencies.libraryState)
+        .environmentObject(dependencies.libraryState)
+        .preferredColorScheme(.dark)
+        .task(id: authState.userState) {
+          if authState.userState == .authorized {
+            dependencies.accountProfile.fetch()
+            await dependencies.registerAuthorizedDevice()
+            guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+            await dependencies.requestDownloadNotificationPermission()
+          } else {
+            dependencies.accountProfile.reset()
+          }
+        }
+    }
+#endif
   }
 }
 
+#if os(macOS)
 private struct PTVCommands: Commands {
   @ObservedObject var navigationState: NavigationState
 
@@ -159,3 +205,4 @@ private struct PTVCommands: Commands {
     }
   }
 }
+#endif

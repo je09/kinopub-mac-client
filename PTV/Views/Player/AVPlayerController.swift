@@ -13,6 +13,7 @@ final class AVPlayerController {
   var onMediaSelectionChange: ((AVPlayerItem) -> Void)?
   var onPeriodicTime: ((TimeInterval) -> Void)?
   var onPlaybackTime: ((TimeInterval, TimeInterval) -> Void)?
+  var onSubtitleTime: ((TimeInterval) -> Void)?
 
   private let notificationCenter: NotificationCenter
   private var rateObservation: NSKeyValueObservation?
@@ -22,6 +23,7 @@ final class AVPlayerController {
   private var playbackEndObserver: NSObjectProtocol?
   private var timeObserverToken: Any?
   private var playbackTimeObserverToken: Any?
+  private var subtitleTimeObserverToken: Any?
   private(set) var isTornDown = false
 
   init(notificationCenter: NotificationCenter, periodicTimeInterval: TimeInterval = 10) {
@@ -47,6 +49,12 @@ final class AVPlayerController {
     ) { [weak self] time in
       let duration = self?.player.currentItem?.duration.seconds ?? 0
       Task { @MainActor in self?.onPlaybackTime?(time.seconds, duration) }
+    }
+    let subtitleInterval = CMTime(seconds: 0.05, preferredTimescale: 600)
+    subtitleTimeObserverToken = player.addPeriodicTimeObserver(
+      forInterval: subtitleInterval, queue: .main
+    ) { [weak self] time in
+      self?.onSubtitleTime?(time.seconds)
     }
   }
 
@@ -111,6 +119,10 @@ final class AVPlayerController {
     if let playbackTimeObserverToken {
       player.removeTimeObserver(playbackTimeObserverToken)
       self.playbackTimeObserverToken = nil
+    }
+    if let subtitleTimeObserverToken {
+      player.removeTimeObserver(subtitleTimeObserverToken)
+      self.subtitleTimeObserverToken = nil
     }
     player.pause()
     player.replaceCurrentItem(with: nil)
