@@ -305,7 +305,7 @@ struct SettingsView: View {
         creditRow(
           role: "Maintainer".localized,
           name: "je09",
-          url: "https://github.com/je09/kinopub-mac-client")
+          url: "https://github.com/je09/pTV")
       } header: {
         Text("Credits".localized)
       } footer: {
@@ -315,13 +315,13 @@ struct SettingsView: View {
       Section {
         linkRow(
           "Source Code", systemImage: "chevron.left.forwardslash.chevron.right",
-          url: "https://github.com/je09/kinopub-mac-client")
+          url: "https://github.com/je09/pTV")
         linkRow(
           "Report a Problem", systemImage: "exclamationmark.bubble",
-          url: "https://github.com/je09/kinopub-mac-client/issues/new")
+          url: "https://github.com/je09/pTV/issues/new")
         linkRow(
           "Install Guide & FAQ", systemImage: "book",
-          url: "https://github.com/je09/kinopub-mac-client/wiki")
+          url: "https://github.com/je09/pTV/wiki")
       }
     }
     .formStyle(.grouped)
