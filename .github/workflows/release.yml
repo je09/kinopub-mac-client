@@ -1,6 +1,6 @@
 name: Release
 
-# Builds the native macOS app for a Release Please tag and attaches a zip + DMG.
+# Builds the macOS app and an unsigned iOS IPA for a Release Please tag.
 on:
   workflow_call:
     inputs:
@@ -61,4 +61,36 @@ jobs:
         run: |
           gh release upload "${{ steps.tag.outputs.tag }}" \
             dist/*-macOS-*.zip dist/*.dmg \
+            --clobber --repo "${{ github.repository }}"
+
+  ios:
+    name: Unsigned iOS IPA
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Resolve tag
+        id: tag
+        run: echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Select pinned Xcode 26.6
+        run: |
+          XC=/Applications/Xcode_26.6.app
+          test -d "$XC" || { echo "Missing pinned toolchain: $XC"; exit 1; }
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - name: Build unsigned IPA
+        run: ./scripts/build-ios.sh
+
+      - name: Upload iOS artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ steps.tag.outputs.tag }}" \
+            dist/*-iOS-*-unsigned.ipa \
             --clobber --repo "${{ github.repository }}"

@@ -175,7 +175,7 @@ private struct MobileAboutSettingsView: View {
       Section {
         creditRow("Original author".localized, name: "Kirill Kunst", url: "https://github.com/leoru/kinopub-apple-client")
         creditRow("Major contributor".localized, name: "Dungeon Master", url: "https://github.com/dungeon-master-xx/kinopub-apple-client")
-        creditRow("Maintainer".localized, name: "je09", url: "https://github.com/je09/kinopub-mac-client")
+        creditRow("Maintainer".localized, name: "je09", url: "https://github.com/je09/pTV")
       } header: {
         Text("Credits".localized)
       } footer: {
@@ -183,9 +183,9 @@ private struct MobileAboutSettingsView: View {
       }
 
       Section {
-        linkRow("Source Code", systemImage: "chevron.left.forwardslash.chevron.right", url: "https://github.com/je09/kinopub-mac-client")
-        linkRow("Report a Problem", systemImage: "exclamationmark.bubble", url: "https://github.com/je09/kinopub-mac-client/issues/new")
-        linkRow("Install Guide & FAQ", systemImage: "book", url: "https://github.com/je09/kinopub-mac-client/wiki")
+        linkRow("Source Code", systemImage: "chevron.left.forwardslash.chevron.right", url: "https://github.com/je09/pTV")
+        linkRow("Report a Problem", systemImage: "exclamationmark.bubble", url: "https://github.com/je09/pTV/issues/new")
+        linkRow("Install Guide & FAQ", systemImage: "book", url: "https://github.com/je09/pTV/wiki")
       }
     }
     .navigationTitle("About".localized)

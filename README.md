@@ -4,11 +4,11 @@
 
 Native client for [kino.pub](https://kino.pub) on macOS, iPhone, and iPad, built with SwiftUI, AppKit, UIKit, AVKit, and AVFoundation. The interface uses an Apple TV-inspired browsing experience adapted to each platform.
 
-[![CI](https://github.com/je09/kinopub-mac-client/actions/workflows/ci.yml/badge.svg)](https://github.com/je09/kinopub-mac-client/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/je09/kinopub-mac-client?sort=semver)](https://github.com/je09/kinopub-mac-client/releases/latest)
+[![CI](https://github.com/je09/pTV/actions/workflows/ci.yml/badge.svg)](https://github.com/je09/pTV/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/je09/pTV?sort=semver)](https://github.com/je09/pTV/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20iOS-blue)](#requirements)
 
-🌐 **[Website](https://je09.github.io/kinopub-mac-client/)** · 📥 **[Download](https://github.com/je09/kinopub-mac-client/releases/latest)** · 📖 **[Wiki / FAQ](https://github.com/je09/kinopub-mac-client/wiki)**
+📥 **[Download](https://github.com/je09/pTV/releases/latest)** · 📖 **[Wiki / FAQ](https://github.com/je09/pTV/wiki)**
 
 </div>
 
@@ -49,7 +49,7 @@ Native client for [kino.pub](https://kino.pub) on macOS, iPhone, and iPad, built
 
 ### macOS
 
-Download the latest `.dmg` from [Releases](https://github.com/je09/kinopub-mac-client/releases/latest),
+Download the latest `.dmg` from [Releases](https://github.com/je09/pTV/releases/latest),
 open it, and drag **pTV** to Applications. Release builds are ad-hoc signed rather than notarized;
 the DMG includes a helper command for removing Gatekeeper quarantine when needed.
 
@@ -71,8 +71,8 @@ the app.
 ## Building
 
 ```bash
-git clone https://github.com/je09/kinopub-mac-client.git
-cd kinopub-mac-client
+git clone https://github.com/je09/pTV.git
+cd pTV
 open PTV.xcodeproj
 ```
 
