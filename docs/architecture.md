@@ -84,7 +84,7 @@ See [dependency-lifecycle.md](dependency-lifecycle.md) for construction and prev
 
 ## Enforcement
 
-`scripts/architecture-metrics.sh` runs in CI and blocks:
+`scripts/architecture-metrics.sh` is a local baseline report, not a CI check. It counts:
 
 - service-locator and ambient live dependencies;
 - Backend dependencies in PTVUI;
