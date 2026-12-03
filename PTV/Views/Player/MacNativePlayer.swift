@@ -13,6 +13,7 @@ import AVKit
 import AVFoundation
 import PTVUI
 
+#if os(macOS)
 /// Publishes the AppKit surface's window-level state to `PlayerView` and routes the chrome's taps
 /// back to it. `AVPlayerView` has no public Picture in Picture toggle, so the surface owns an
 /// `AVPictureInPictureController` over its own layer instead.
@@ -21,6 +22,7 @@ final class PlayerSurfaceBridge: ObservableObject {
   @Published private(set) var isPictureInPicturePossible = false
   @Published private(set) var isPictureInPictureActive = false
   @Published private(set) var isFullScreen = false
+  let isVideoZoomed = false
 
   var isPictureInPictureSupported: Bool { AVPictureInPictureController.isPictureInPictureSupported() }
 
@@ -33,6 +35,8 @@ final class PlayerSurfaceBridge: ObservableObject {
   func toggleFullScreen() {
     surface?.toggleFullScreen()
   }
+
+  func toggleVideoZoom() {}
 
   fileprivate func update(isPossible: Bool, isActive: Bool) {
     if isPictureInPicturePossible != isPossible { isPictureInPicturePossible = isPossible }
@@ -478,3 +482,116 @@ enum PlayerWindowSizing {
     window.center()
   }
 }
+#else
+@MainActor
+final class PlayerSurfaceBridge: ObservableObject {
+  @Published private(set) var isPictureInPicturePossible = false
+  @Published private(set) var isPictureInPictureActive = false
+  @Published private(set) var isFullScreen = true
+  @Published private(set) var isVideoZoomed = false
+
+  var isPictureInPictureSupported: Bool { AVPictureInPictureController.isPictureInPictureSupported() }
+  fileprivate weak var surface: PlayerSurfaceView?
+
+  func togglePictureInPicture() { surface?.togglePictureInPicture() }
+  func toggleFullScreen() {}
+  func toggleVideoZoom() {
+    isVideoZoomed.toggle()
+    surface?.setVideoZoomed(isVideoZoomed)
+  }
+  fileprivate func update(isPossible: Bool, isActive: Bool) {
+    isPictureInPicturePossible = isPossible
+    isPictureInPictureActive = isActive
+  }
+}
+
+struct MacNativePlayer: UIViewRepresentable {
+  let player: AVPlayer
+  let showsTrafficLights: Bool
+  let notificationCenter: NotificationCenter
+  let surface: PlayerSurfaceBridge
+
+  func makeUIView(context: Context) -> PlayerSurfaceView {
+    let view = PlayerSurfaceView()
+    view.attach(surface)
+    view.setPlayer(player)
+    return view
+  }
+
+  func updateUIView(_ view: PlayerSurfaceView, context: Context) {
+    view.attach(surface)
+    view.setPlayer(player)
+  }
+
+  static func dismantleUIView(_ view: PlayerSurfaceView, coordinator: ()) { view.detach() }
+}
+
+final class PlayerSurfaceView: UIView {
+  override class var layerClass: AnyClass { AVPlayerLayer.self }
+
+  private var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+  private var pictureInPictureController: AVPictureInPictureController?
+  private weak var bridge: PlayerSurfaceBridge?
+  private var possibleObservation: NSKeyValueObservation?
+  private var activeObservation: NSKeyValueObservation?
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    backgroundColor = .black
+    playerLayer.videoGravity = .resizeAspect
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  func attach(_ bridge: PlayerSurfaceBridge) {
+    self.bridge = bridge
+    bridge.surface = self
+    setVideoZoomed(bridge.isVideoZoomed)
+    configurePictureInPicture()
+  }
+
+  func setPlayer(_ player: AVPlayer) {
+    guard playerLayer.player !== player else { return }
+    playerLayer.player = player
+    configurePictureInPicture()
+  }
+
+  func togglePictureInPicture() {
+    guard let controller = pictureInPictureController else { return }
+    controller.isPictureInPictureActive ? controller.stopPictureInPicture() : controller.startPictureInPicture()
+  }
+
+  func setVideoZoomed(_ zoomed: Bool) {
+    playerLayer.videoGravity = zoomed ? .resizeAspectFill : .resizeAspect
+  }
+
+  func detach() {
+    possibleObservation = nil
+    activeObservation = nil
+    pictureInPictureController = nil
+    playerLayer.player = nil
+    bridge?.surface = nil
+    bridge = nil
+  }
+
+  private func configurePictureInPicture() {
+    guard AVPictureInPictureController.isPictureInPictureSupported(), playerLayer.player != nil else { return }
+    guard let controller = AVPictureInPictureController(playerLayer: playerLayer) else { return }
+    pictureInPictureController = controller
+    possibleObservation = controller.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] controller, _ in
+      let possible = controller.isPictureInPicturePossible
+      let active = controller.isPictureInPictureActive
+      Task { @MainActor [weak self] in
+        self?.bridge?.update(isPossible: possible, isActive: active)
+      }
+    }
+    activeObservation = controller.observe(\.isPictureInPictureActive, options: [.initial, .new]) { [weak self] controller, _ in
+      let possible = controller.isPictureInPicturePossible
+      let active = controller.isPictureInPictureActive
+      Task { @MainActor [weak self] in
+        self?.bridge?.update(isPossible: possible, isActive: active)
+      }
+    }
+  }
+}
+#endif

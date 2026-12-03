@@ -39,6 +39,7 @@ final class PlayerManager: ObservableObject {
   /// player's own overlay.
   @Published private(set) var externalSubtitleCues: [SubtitleCue] = []
   @Published private(set) var externalSubtitlesEnabled = false
+  @Published private(set) var activeExternalSubtitleCue: String?
   /// The item's sideloadable subtitle files (kino.pub ships one per language); each becomes a
   /// subtitle-menu entry, loaded only when picked.
   @Published private(set) var externalSubtitleTracks: [PlaybackSubtitleTrack] = []
@@ -54,16 +55,11 @@ final class PlayerManager: ObservableObject {
   /// Whether an external (provider VTT) subtitle track is available for this item.
   var externalSubtitleAvailable: Bool { !externalSubtitleCues.isEmpty }
 
-  /// The cue active at the current playback time, when external subtitles are enabled.
-  var activeExternalSubtitleCue: String? {
-    guard externalSubtitlesEnabled else { return nil }
-    return externalSubtitleCues.first { currentTime >= $0.start && currentTime < $0.end }?.text
-  }
-
   func setExternalSubtitlesEnabled(_ enabled: Bool) {
     externalSubtitlesEnabled = enabled
     if enabled { selectedSubtitleID = nil }
     if !enabled { selectedExternalSubtitleTrackID = nil }
+    updateActiveExternalSubtitleCue(at: currentTime)
   }
 
   /// Loads (or clears) one of the item's external subtitle files. The bytes are fetched on demand:
@@ -74,6 +70,7 @@ final class PlayerManager: ObservableObject {
       selectedExternalSubtitleTrackID = nil
       externalSubtitleCues = []
       externalSubtitlesEnabled = false
+      activeExternalSubtitleCue = nil
       return
     }
     selectedExternalSubtitleTrackID = id
@@ -89,6 +86,7 @@ final class PlayerManager: ObservableObject {
       Logger.app.debug("subtitle: parsed \(cues.count) cues for track \(track.id)")
       self.externalSubtitleCues = cues
       self.externalSubtitlesEnabled = !cues.isEmpty
+      self.updateActiveExternalSubtitleCue(at: self.currentTime)
       if cues.isEmpty { self.selectedExternalSubtitleTrackID = nil }
     }
   }
@@ -114,6 +112,10 @@ final class PlayerManager: ObservableObject {
   private var seekObservation: NSKeyValueObservation?
   private var subtitleRestoreTask: Task<Void, Never>?
   private var sourceTask: Task<Void, Never>?
+  private var translationSelectionTask: Task<Void, Never>?
+  private var audioSelectionTask: Task<Void, Never>?
+  private var subtitleSelectionTask: Task<Void, Never>?
+  private var installedTranslationID: TranslationID?
   private var pendingWatchMarks: [WatchProgressMark] = []
   private var watchMarkSubmission: Task<Void, Never>?
   private var didHandlePlaybackEnd = false
@@ -165,6 +167,9 @@ final class PlayerManager: ObservableObject {
 
   deinit {
     sourceTask?.cancel()
+    translationSelectionTask?.cancel()
+    audioSelectionTask?.cancel()
+    subtitleSelectionTask?.cancel()
     watchMarkSubmission?.cancel()
     subtitleRestoreTask?.cancel()
     MainActor.assumeIsolated {
@@ -224,24 +229,35 @@ final class PlayerManager: ObservableObject {
 
   func selectAudio(_ id: Int) {
     guard let item = player.currentItem else { return }
-    Task {
-      guard let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
+    selectedAudioID = id
+    audioSelectionTask?.cancel()
+    audioSelectionTask = Task { [weak self, weak item] in
+      guard let self, let item,
+            let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
+            !Task.isCancelled,
+            self.player.currentItem === item,
+            self.selectedAudioID == id,
             group.options.indices.contains(id)
       else { return }
       item.select(group.options[id], in: group)
-      selectedAudioID = id
-      await mediaPreferences.captureSelection(from: item, itemID: playItem.contentID)
+      await self.mediaPreferences.captureSelection(from: item, itemID: self.playItem.contentID)
     }
   }
 
   func selectSubtitle(_ id: Int?) {
     guard let item = player.currentItem else { return }
-    Task {
-      guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) else { return }
+    selectedSubtitleID = id
+    subtitleSelectionTask?.cancel()
+    subtitleSelectionTask = Task { [weak self, weak item] in
+      guard let self, let item,
+            let group = try? await item.asset.loadMediaSelectionGroup(for: .legible),
+            !Task.isCancelled,
+            self.player.currentItem === item,
+            self.selectedSubtitleID == id
+      else { return }
       let option = id.flatMap { group.options.indices.contains($0) ? group.options[$0] : nil }
       item.select(option, in: group)
-      selectedSubtitleID = id
-      await mediaPreferences.captureSelection(from: item, itemID: playItem.contentID)
+      await self.mediaPreferences.captureSelection(from: item, itemID: self.playItem.contentID)
     }
   }
 
@@ -264,6 +280,9 @@ final class PlayerManager: ObservableObject {
     didStop = true
     DockPlaybackCenter.shared.unregister(self)
     sourceTask?.cancel()
+    translationSelectionTask?.cancel()
+    audioSelectionTask?.cancel()
+    subtitleSelectionTask?.cancel()
     subtitleRestoreTask?.cancel()
     externalSubtitleTask?.cancel()
     externalSubtitleListTask?.cancel()
@@ -327,6 +346,8 @@ final class PlayerManager: ObservableObject {
   }
 
   private func seekToResume(_ position: TimeInterval) {
+    seekObservation?.invalidate()
+    seekObservation = nil
     let time = CMTime(seconds: effectiveResumeTime(position), preferredTimescale: CMTimeScale(NSEC_PER_SEC))
     if player.currentItem?.status == .readyToPlay {
       player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
@@ -394,6 +415,19 @@ final class PlayerManager: ObservableObject {
       self.duration = duration
       self.publishNowPlaying()
     }
+    playerController.onSubtitleTime = { [weak self] time in
+      self?.updateActiveExternalSubtitleCue(at: time)
+    }
+  }
+
+  private func updateActiveExternalSubtitleCue(at time: TimeInterval) {
+    guard externalSubtitlesEnabled, !externalSubtitleCues.isEmpty else {
+      if activeExternalSubtitleCue != nil { activeExternalSubtitleCue = nil }
+      return
+    }
+
+    let text = SubtitleCueLookup.text(in: externalSubtitleCues, at: time)
+    if activeExternalSubtitleCue != text { activeExternalSubtitleCue = text }
   }
 
   private func prepareCurrentItem(autoplay: Bool) async {
@@ -429,7 +463,9 @@ final class PlayerManager: ObservableObject {
       guard let self else { return }
       self.translationOptions = options
       if self.selectedTranslationID == nil {
-        self.selectedTranslationID = Self.defaultTranslationID(in: options)
+        let defaultID = Self.defaultTranslationID(in: options)
+        self.selectedTranslationID = defaultID
+        self.installedTranslationID = defaultID
       }
     }
   }
@@ -485,18 +521,27 @@ final class PlayerManager: ObservableObject {
     guard id != selectedTranslationID else { return }
     selectedTranslationID = id
     let resumePosition = currentTime
-    Task { [weak self] in
+    translationSelectionTask?.cancel()
+    translationSelectionTask = Task { [weak self] in
       guard let self, let descriptor = self.currentDescriptor else { return }
       do {
         let source = try await self.sourceRepository.resolveInitialSource(
           for: descriptor, mode: self.watchMode, translation: id)
+        try Task.checkCancellation()
+        guard self.selectedTranslationID == id else { return }
+        self.currentSource = source
+        self.installedTranslationID = id
         self.install(source: source)
         self.player.play()
         // The replacement item starts at zero; restore the position once it is ready.
         if resumePosition > 0 {
           self.seekToResume(resumePosition)
         }
+      } catch is CancellationError {
+        return
       } catch {
+        guard self.selectedTranslationID == id else { return }
+        self.selectedTranslationID = self.installedTranslationID
         self.presentFailure(error.localizedDescription)
       }
     }
@@ -693,6 +738,7 @@ final class PlayerManager: ObservableObject {
     seedContinueTime()
     updateEpisodeNavigation()
     sourceTask?.cancel()
+    translationSelectionTask?.cancel()
     sourceTask = Task { [weak self] in
       guard let self, !Task.isCancelled else { return }
       await self.prepareCurrentItem(autoplay: true)

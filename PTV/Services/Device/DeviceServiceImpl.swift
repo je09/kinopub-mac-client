@@ -7,6 +7,9 @@ import Foundation
 import KinoPubBackend
 import OSLog
 import PTVLogging
+#if canImport(UIKit)
+import UIKit
+#endif
 
 final class DeviceServiceImpl: DeviceService {
   
@@ -50,10 +53,15 @@ final class DeviceServiceImpl: DeviceService {
   }
   
   func registerDeviceName() async {
+#if os(macOS)
     let localName = Host.current().localizedName?.trimmingCharacters(in: .whitespacesAndNewlines)
     let title = (localName?.isEmpty == false ? localName : nil) ?? "Mac"
-    let hardware = Self.machineModel
     let software = "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"
+#else
+    let title = UIDevice.current.name
+    let software = "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)"
+#endif
+    let hardware = Self.machineModel
     let request = DeviceNotifyRequest(title: title, hardware: hardware, software: software)
     do {
       _ = try await apiClient.performRequest(with: request, decodingType: EmptyResponseData.self)

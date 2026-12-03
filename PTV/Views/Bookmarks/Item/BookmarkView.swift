@@ -37,6 +37,11 @@ struct BookmarkView: View {
     .navigationTitle(model.title)
     .background(Color.PTV.background)
     .toolbar {
+#if os(iOS)
+      ToolbarItem(placement: .primaryAction) {
+        folderActionsMenu
+      }
+#else
       ToolbarItem(placement: .primaryAction) {
         Button {
           Task { await model.refresh() }
@@ -46,15 +51,10 @@ struct BookmarkView: View {
         .help("Refresh".localized)
         .accessibilityLabel("Refresh".localized)
       }
-      ToolbarItem(placement: .primaryAction) {
-        sortMenu
-      }
-      ToolbarItem(placement: .primaryAction) {
-        renameButton
-      }
-      ToolbarItem(placement: .primaryAction) {
-        deleteButton
-      }
+      ToolbarItem(placement: .primaryAction) { sortMenu }
+      ToolbarItem(placement: .primaryAction) { renameButton }
+      ToolbarItem(placement: .primaryAction) { deleteButton }
+#endif
     }
     .alert("Rename folder".localized, isPresented: $showRename) {
       TextField("Folder name".localized, text: $renameTitle)
@@ -83,6 +83,30 @@ struct BookmarkView: View {
     .toast(message: $model.toastMessage)
   }
   
+  private var folderActionsMenu: some View {
+    Menu {
+      Picker("Sort".localized, selection: $model.sort) {
+        ForEach(BookmarkSort.allCases) { option in
+          Text(option.title).tag(option)
+        }
+      }
+      Button {
+        renameTitle = model.title
+        showRename = true
+      } label: {
+        Label("Rename folder".localized, systemImage: "pencil")
+      }
+      Button(role: .destructive) {
+        showDeleteConfirm = true
+      } label: {
+        Label("Delete folder".localized, systemImage: "trash")
+      }
+    } label: {
+      Image(systemName: "ellipsis.circle")
+    }
+    .accessibilityLabel("Folder actions".localized)
+  }
+
   var sortMenu: some View {
     Menu {
       Picker("Sort".localized, selection: $model.sort) {

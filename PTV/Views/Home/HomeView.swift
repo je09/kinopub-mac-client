@@ -3,21 +3,27 @@
 //  PTV
 //
 
-import AppKit
 import SwiftUI
 import PTVDomain
 import PTVUI
+#if os(iOS)
+import UIKit
+#endif
 
 struct HomeView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var errorHandler: ErrorHandler
   @EnvironmentObject var authState: AuthState
+  @EnvironmentObject private var account: AccountProfileState
   @StateObject private var model: HomeModel
   private let makeBrowseSearchModel: () -> SearchModel
   private let makeBrowseCollectionsModel: () -> CollectionsModel
   @EnvironmentObject private var visibility: SectionVisibilityStore
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.windowHeroScrollBinding) private var windowHeroScrollBinding
+#if os(iOS)
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+#endif
   @State private var featuredIndex = 0
   @State private var heroHovered = false
   @State private var trailerReadyItemID: ContentID?
@@ -55,7 +61,7 @@ struct HomeView: View {
           }
           .padding(.top, 0)
           .padding(.bottom, 24)
-          .background(Color.PTV.background)
+          .background(homeShelfBackground)
         }
       }
       .windowHeroScrollTracking(updateHeroOffset)
@@ -94,7 +100,7 @@ struct HomeView: View {
       .heroScreenChrome()
       .toolbar {
 #if compiler(>=6.2)
-        if #available(macOS 26.0, *) {
+        if #available(macOS 26.0, iOS 26.0, *) {
           ToolbarItem(placement: .primaryAction) {
             heroMuteToolbarContent
           }
@@ -117,7 +123,23 @@ struct HomeView: View {
   }
   
   // Apple TV devotes roughly three quarters of its standard window to the feature stage.
-  private var heroHeight: CGFloat { WindowHeroPolicy.homeHeight }
+  private var heroHeight: CGFloat {
+#if os(iOS)
+    horizontalSizeClass == .compact
+      ? min(540, max(460, UIScreen.main.bounds.height * 0.62))
+      : WindowHeroPolicy.homeHeight
+#else
+    WindowHeroPolicy.homeHeight
+#endif
+  }
+
+  private var homeShelfBackground: Color {
+#if os(iOS)
+    .black
+#else
+    Color.PTV.background
+#endif
+  }
 
   private var usesNativeBackgroundExtension: Bool {
     HeroBackdropStyle.splitView.usesNativeBackgroundExtension
@@ -126,29 +148,48 @@ struct HomeView: View {
   @ViewBuilder
   private var heroSection: some View {
     if model.featured.isEmpty {
+#if os(iOS)
+      ZStack {
+        Color.clear
+        ProgressView()
+          .controlSize(.large)
+      }
+      .frame(maxWidth: .infinity)
+      .frame(height: heroHeight)
+      .accessibilityIdentifier(AccessibilityID.homeLoading)
+#else
       HeroBackdrop(
         imageURL: nil,
         height: heroHeight,
         transparentBase: true
       ) { EmptyView() }
-        .accessibilityIdentifier(AccessibilityID.homeLoading)
+      .accessibilityIdentifier(AccessibilityID.homeLoading)
+#endif
     } else {
       GeometryReader { proxy in
         ZStack {
           if let hero = currentFeaturedItem {
             heroPage(hero)
               .id(hero.id)
-              .frame(width: max(600, proxy.size.width))
+              .frame(width: heroPageWidth(available: proxy.size.width))
               .transition(.opacity.combined(with: .scale(scale: 1.01)))
           }
           
-          HStack {
-            carouselArrow(offset: -1)
-            Spacer()
-            carouselArrow(offset: 1)
+#if os(iOS)
+          if horizontalSizeClass != .compact {
+            carouselArrows
           }
-          .padding(.horizontal, 6)
-          
+#else
+          carouselArrows
+#endif
+
+#if os(iOS)
+          if horizontalSizeClass == .compact {
+            mobileHomeHeader
+              .frame(maxHeight: .infinity, alignment: .top)
+          }
+#endif
+
           VStack {
             Spacer()
             homeCarouselControls
@@ -183,6 +224,14 @@ struct HomeView: View {
     }
   }
   
+  private func heroPageWidth(available: CGFloat) -> CGFloat {
+#if os(iOS)
+    available
+#else
+    max(600, available)
+#endif
+  }
+
   private func updateHeroOffset(_ minY: CGFloat) {
     let visible = WindowHeroPolicy.isVisible(minY: minY, height: heroHeight)
     if usesNativeBackgroundExtension {
@@ -247,17 +296,34 @@ struct HomeView: View {
     }
   }
 
+  private var carouselArrows: some View {
+    HStack {
+      carouselArrow(offset: -1)
+      Spacer()
+      carouselArrow(offset: 1)
+    }
+    .padding(.horizontal, 6)
+  }
+
   private var homeCarouselControls: some View {
     HStack(spacing: 7) {
       ForEach(model.featured.indices, id: \.self) { index in
         Button {
           selectFeatured(index: index)
         } label: {
+#if os(iOS)
+          Capsule()
+            .fill(index == featuredIndex ? Color.white : Color.white.opacity(0.42))
+            .frame(width: index == featuredIndex ? 20 : 7, height: 7)
+            .frame(width: 24, height: 20)
+            .contentShape(Rectangle())
+#else
           Circle()
             .fill(index == featuredIndex ? Color.white : Color.white.opacity(0.42))
             .frame(width: 7, height: 7)
             .frame(width: 20, height: 20)
             .contentShape(Rectangle())
+#endif
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Featured item \(index + 1) of \(model.featured.count)")
@@ -318,52 +384,133 @@ struct HomeView: View {
       videoMuted: $heroVideoMuted,
       showsCarouselControls: false
     ) {
-      VStack(alignment: .leading, spacing: 8) {
-        Text(hero.localizedTitle)
-          .font(.system(size: 34, weight: .bold))
-          .foregroundStyle(.white)
-          .lineLimit(2)
-        
-        HStack(spacing: 5) {
-          Image(systemName: "play.tv.fill")
-          Text(([
-            hero.kind.isSeries ? "TV Show".localized : "Movie".localized
-          ] + hero.genres.prefix(2)).joined(separator: " · "))
-        }
-        .font(.system(size: 15, weight: .medium))
-        .foregroundStyle(.white.opacity(0.9))
-        .lineLimit(1)
-        
-        if let plot = hero.plot, !plot.isEmpty {
-          Text(plot)
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(.white.opacity(0.72))
-            .lineLimit(2)
-            .frame(maxWidth: AppleTVLayout.heroMetadataWidth, alignment: .leading)
-        }
-        
-        HStack(spacing: 12) {
-          NavigationLink(value: Route.content(hero.contentID)) {
-            Label("More Info".localized, systemImage: "info.circle")
-              .font(.system(size: 16, weight: .semibold))
-              .foregroundStyle(.black)
-              .frame(minWidth: 154, minHeight: AppleTVLayout.heroButtonHeight)
-              .background(Color.white, in: Capsule())
-          }
-          .buttonStyle(.plain)
-          .focused($focusedHeroID, equals: hero.id)
-
-          HeroBookmarkButton(contentID: hero.contentID)
-        }
-        .padding(.top, 4)
+#if os(iOS)
+      if horizontalSizeClass == .compact {
+        compactHeroContent(hero)
+      } else {
+        regularHeroContent(hero)
       }
-      .frame(maxWidth: AppleTVLayout.heroContentWidth, alignment: .leading)
-      .padding(.bottom, 28)
+#else
+      regularHeroContent(hero)
+#endif
+    }
+    .contentShape(Rectangle())
+    .onTapGesture { focusedHeroID = nil }
+  }
+
+  private func regularHeroContent(_ hero: HomeHeroItem) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      heroTitle(hero, alignment: .leading)
+      heroMetadata(hero)
+      heroPlot(hero, alignment: .leading)
+      heroActions(hero)
+        .padding(.top, 4)
+    }
+    .frame(maxWidth: AppleTVLayout.heroContentWidth, alignment: .leading)
+    .padding(.bottom, heroContentBottomPadding)
+  }
+
+#if os(iOS)
+  private func compactHeroContent(_ hero: HomeHeroItem) -> some View {
+    VStack(spacing: 8) {
+      heroTitle(hero, alignment: .center)
+      heroMetadata(hero)
+      heroPlot(hero, alignment: .center)
+      heroActions(hero)
+        .padding(.top, 4)
+    }
+    .frame(maxWidth: .infinity, alignment: .center)
+    .multilineTextAlignment(.center)
+    .padding(.horizontal, 8)
+    .padding(.bottom, heroContentBottomPadding)
+  }
+
+  private var mobileHomeHeader: some View {
+    HStack {
+      Text("Home".localized)
+        .font(.largeTitle.bold())
+        .foregroundStyle(.white)
+      Spacer()
+      Button {
+        navigationState.sidebarSelection = .profile
+      } label: {
+        CachedAsyncImage(url: account.avatarURL) { image in
+          image.resizable().aspectRatio(contentMode: .fill)
+        } placeholder: {
+          Image(systemName: "person.crop.circle.fill")
+            .resizable()
+            .symbolRenderingMode(.hierarchical)
+        }
+        .frame(width: 38, height: 38)
+        .clipShape(Circle())
+        .overlay { Circle().stroke(.white.opacity(0.35), lineWidth: 1) }
+        .frame(width: 44, height: 44)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Profile".localized)
+    }
+    .padding(.horizontal, 20)
+    .padding(.top, 48)
+  }
+#endif
+
+  private func heroTitle(_ hero: HomeHeroItem, alignment: TextAlignment) -> some View {
+    Text(hero.localizedTitle)
+      .font(.system(size: 34, weight: .bold))
+      .foregroundStyle(.white)
+      .multilineTextAlignment(alignment)
+      .lineLimit(2)
+  }
+
+  private func heroMetadata(_ hero: HomeHeroItem) -> some View {
+    HStack(spacing: 5) {
+      Image(systemName: "play.tv.fill")
+      Text(([
+        hero.kind.isSeries ? "TV Show".localized : "Movie".localized
+      ] + hero.genres.prefix(2)).joined(separator: " · "))
+    }
+    .font(.system(size: 15, weight: .medium))
+    .foregroundStyle(.white.opacity(0.9))
+    .lineLimit(1)
+  }
+
+  @ViewBuilder
+  private func heroPlot(_ hero: HomeHeroItem, alignment: Alignment) -> some View {
+    if let plot = hero.plot, !plot.isEmpty {
+      Text(plot)
+        .font(.system(size: 15, weight: .medium))
+        .foregroundStyle(.white.opacity(0.72))
+        .lineLimit(2)
+        .frame(maxWidth: AppleTVLayout.heroMetadataWidth, alignment: alignment)
+    }
+  }
+
+  private func heroActions(_ hero: HomeHeroItem) -> some View {
+    HStack(spacing: 12) {
+      NavigationLink(value: Route.content(hero.contentID)) {
+        Label("More Info".localized, systemImage: "info.circle")
+          .font(.system(size: 16, weight: .semibold))
+          .foregroundStyle(.black)
+          .frame(minWidth: 154, minHeight: AppleTVLayout.heroButtonHeight)
+          .background(Color.white, in: Capsule())
+      }
+      .buttonStyle(.plain)
+      .focused($focusedHeroID, equals: hero.id)
+
+      HeroBookmarkButton(contentID: hero.contentID)
     }
     .contentShape(Rectangle())
     .onTapGesture { focusedHeroID = nil }
   }
   
+  private var heroContentBottomPadding: CGFloat {
+#if os(iOS)
+    68
+#else
+    28
+#endif
+  }
+
   /// A shelf maps to a library category. Hide it from Home when the user has hidden that section
   /// in Profile → Sections. Skeleton/filterless shelves always show.
   private func isShelfVisible(_ shelf: HomeShelf) -> Bool {

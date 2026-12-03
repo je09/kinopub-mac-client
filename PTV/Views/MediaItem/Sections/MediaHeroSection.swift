@@ -10,12 +10,28 @@ import SwiftUI
 import PTVDomain
 import PTVUI
 
+#if os(iOS)
+private struct MobileMediaHeroLayout<Content: View>: View {
+  @ViewBuilder let content: () -> Content
+
+  var body: some View {
+    content()
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.bottom, 24)
+  }
+}
+#endif
+
 /// Hero + action row. The download menu's content lives in `MediaDownloadMenu`.
 struct MediaHeroSection: View {
   @ObservedObject var model: MediaItemModel
   @EnvironmentObject private var libraryState: LibraryViewState
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.openPlayer) private var openPlayer
+#if os(iOS)
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+#endif
   @Binding var plotExpanded: Bool
   @Binding var showCastCrew: Bool
   @Binding var showCreateFolder: Bool
@@ -26,7 +42,13 @@ struct MediaHeroSection: View {
   private var isSkeleton: Bool { !model.itemLoaded }
   private var heroDisplay: MediaHeroDisplay { model.heroDisplay }
 
-  private let heroHeight: CGFloat = 558
+  private var heroHeight: CGFloat {
+#if os(iOS)
+    dynamicTypeSize.isAccessibilitySize ? 720 : 558
+#else
+    558
+#endif
+  }
 
   var body: some View {
     HeroBackdrop(
@@ -39,62 +61,130 @@ struct MediaHeroSection: View {
       videoMuted: videoMuted,
       showsCarouselControls: false
     ) {
-      HStack(alignment: .bottom, spacing: 24) {
-        heroMainColumn
-          .frame(maxWidth: AppleTVLayout.heroContentWidth, alignment: .leading)
-        Spacer(minLength: 0)
-        castSummary
-          .frame(width: 213, alignment: .leading)
+#if os(iOS)
+      if horizontalSizeClass == .compact {
+        MobileMediaHeroLayout { mobileHeroMainColumn }
+      } else {
+        regularHeroLayout
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.bottom, 39)
+#else
+      regularHeroLayout
+#endif
+    }
+#if os(iOS)
+    .overlay(alignment: .topTrailing) {
+      HStack(spacing: 12) {
+        secondaryActions
+      }
+      .padding(.top, 48)
+      .padding(.trailing, 16)
+    }
+#endif
+  }
+
+  private var regularHeroLayout: some View {
+    HStack(alignment: .bottom, spacing: 24) {
+      regularHeroMainColumn
+        .frame(maxWidth: AppleTVLayout.heroContentWidth, alignment: .leading)
+      Spacer(minLength: 0)
+      castSummary
+        .frame(width: 213, alignment: .leading)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.bottom, 39)
+  }
+
+  private var mobileHeroMainColumn: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      heroIdentity
+      mobileHeroMetadata
+      playButton
     }
   }
 
-  private var heroMainColumn: some View {
+  private var regularHeroMainColumn: some View {
     VStack(alignment: .leading, spacing: 8) {
+      heroIdentity
+      heroPlot
+      regularHeroMetadata
+      platformHeroActions
+    }
+  }
+
+  @ViewBuilder
+  private var platformHeroActions: some View {
+#if os(iOS)
+    playButton
+#else
+    heroActions
+#endif
+  }
+
+  private var heroIdentity: some View {
+    Group {
       Text(heroDisplay.localizedTitle)
-        .font(.system(size: 34, weight: .bold))
+        .font(.largeTitle.bold())
         .foregroundStyle(.white)
         .skeleton(enabled: isSkeleton, size: CGSize(width: 240, height: 36))
 
       Text(genreLine)
-        .font(.system(size: 15, weight: .semibold))
+        .font(.subheadline.weight(.semibold))
         .foregroundStyle(.white)
         .lineLimit(1)
         .skeleton(enabled: isSkeleton, size: CGSize(width: 180, height: 16))
+    }
+  }
 
-      if !heroDisplay.plot.isEmpty {
-        HStack(alignment: .bottom, spacing: 8) {
-          Text(heroDisplay.plot)
-            .font(.system(size: 14))
-            .foregroundStyle(.white.opacity(0.95))
-            .lineLimit(plotExpanded ? nil : 2)
-            .multilineTextAlignment(.leading)
-          Button(plotExpanded ? "Show less".localized : "Show more".localized) {
-            withAnimation(reduceMotion ? nil : .default) { plotExpanded.toggle() }
-          }
-          .font(.system(size: 12, weight: .semibold))
-          .foregroundStyle(.white.opacity(0.82))
-          .buttonStyle(.plain)
-          .fixedSize()
+  @ViewBuilder
+  private var heroPlot: some View {
+    if !heroDisplay.plot.isEmpty {
+      HStack(alignment: .bottom, spacing: 8) {
+        Text(heroDisplay.plot)
+          .font(.subheadline)
+          .foregroundStyle(.white.opacity(0.95))
+          .lineLimit(plotExpanded ? nil : 2)
+          .multilineTextAlignment(.leading)
+        Button(plotExpanded ? "Show less".localized : "Show more".localized) {
+          withAnimation(reduceMotion ? nil : .default) { plotExpanded.toggle() }
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(.white.opacity(0.82))
+        .buttonStyle(.plain)
+        .frame(minHeight: 44)
+        .fixedSize()
+      }
+    }
+  }
+
+  private var mobileHeroMetadata: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      MetadataRow(items: heroBadges, textColor: .white.opacity(0.82))
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 10) {
+          ContentItemRatingView(
+            imdbScore: heroDisplay.imdbRating,
+            kinopoiskScore: heroDisplay.kinopoiskRating,
+            kinopubScore: heroDisplay.kinopubRating,
+            malScore: heroDisplay.malRating,
+            showsBackground: false)
+          voteControl
         }
       }
-
-      HStack(spacing: 10) {
-        MetadataRow(items: heroBadges, textColor: .white.opacity(0.82))
-        ContentItemRatingView(
-          imdbScore: heroDisplay.imdbRating,
-          kinopoiskScore: heroDisplay.kinopoiskRating,
-          kinopubScore: heroDisplay.kinopubRating,
-          malScore: heroDisplay.malRating,
-          showsBackground: false)
-        voteControl
-      }
-      .fixedSize(horizontal: true, vertical: false)
-
-      heroActions
     }
+  }
+
+  private var regularHeroMetadata: some View {
+    HStack(spacing: 10) {
+      MetadataRow(items: heroBadges, textColor: .white.opacity(0.82))
+      ContentItemRatingView(
+        imdbScore: heroDisplay.imdbRating,
+        kinopoiskScore: heroDisplay.kinopoiskRating,
+        kinopubScore: heroDisplay.kinopubRating,
+        malScore: heroDisplay.malRating,
+        showsBackground: false)
+      voteControl
+    }
+    .fixedSize(horizontal: true, vertical: false)
   }
 
   @ViewBuilder
@@ -236,6 +326,7 @@ struct MediaHeroSection: View {
       .background(
         Capsule(style: .continuous)
           .fill(active ? activeColor : Color.PTV.selectionBackground))
+      .frame(minHeight: 44)
     }
     .buttonStyle(.plain)
     .accessibilityLabel(up ? "Like" : "Dislike")

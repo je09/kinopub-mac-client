@@ -12,5 +12,7 @@
 	<string>AppIcon</string>
 	<key>PTVGitRevision</key>
 	<string>$(PTVGitRevision)</string>
+	<key>UILaunchScreen</key>
+	<dict/>
 </dict>
 </plist>

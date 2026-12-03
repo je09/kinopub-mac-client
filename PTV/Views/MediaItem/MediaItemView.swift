@@ -11,6 +11,9 @@ import SwiftUI
 import PTVDomain
 import PTVUI
 import PTVKit
+#if os(iOS)
+import UIKit
+#endif
 
 struct MediaItemView: View {
   
@@ -19,7 +22,11 @@ struct MediaItemView: View {
   @Environment(\.featureFactories) private var injectedFeatures
   private var features: FeatureFactories { injectedFeatures.requiredFeatureFactories }
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.windowHeroScrollBinding) private var windowHeroScrollBinding
+#if os(iOS)
+  @Environment(\.dismiss) private var dismiss
+#endif
   @StateObject private var itemModel: MediaItemModel
   
   @State private var plotExpanded: Bool = false
@@ -52,10 +59,20 @@ struct MediaItemView: View {
   
   /// The macOS sidebar lets facets deep-link into a catalog section.
   private var usesSidebarSections: Bool {
-    return true
+#if os(iOS)
+    false
+#else
+    true
+#endif
   }
   
-  private let heroHeight: CGFloat = 558
+  private var heroHeight: CGFloat {
+#if os(iOS)
+    dynamicTypeSize.isAccessibilitySize ? 720 : 558
+#else
+    558
+#endif
+  }
 
   private var usesNativeBackgroundExtension: Bool {
     HeroBackdropStyle.splitView.usesNativeBackgroundExtension
@@ -96,6 +113,26 @@ struct MediaItemView: View {
       if #unavailable(macOS 15.0) { updateHeroOffset(minY) }
     }
     .background(Color.clear)
+#if os(iOS)
+    .toolbar(.hidden, for: .tabBar)
+    .onDisappear { MobileTabBarVisibility.show() }
+    .overlay(alignment: .topLeading) {
+      Button {
+        MobileTabBarVisibility.show()
+        dismiss()
+      } label: {
+        Image(systemName: "chevron.left")
+          .font(.system(size: 18, weight: .semibold))
+          .frame(width: 44, height: 44)
+          .background(.ultraThinMaterial, in: Circle())
+      }
+      .buttonStyle(.plain)
+      .foregroundStyle(.white)
+      .padding(.leading, 16)
+      .padding(.top, 48)
+      .accessibilityLabel("Back".localized)
+    }
+#endif
     .accessibilityIdentifier(AccessibilityID.detailScreen)
     .preference(key: WindowHeroMediaPreferenceKey.self, value: windowBackdropMedia)
     .sheet(
@@ -241,6 +278,33 @@ struct MediaItemView: View {
     if !heroVideoMuted { heroVideoMuted = true }
   }
 }
+
+#if os(iOS)
+@MainActor
+private enum MobileTabBarVisibility {
+  static func show() {
+    guard let scene = UIApplication.shared.connectedScenes
+      .compactMap({ $0 as? UIWindowScene })
+      .first(where: { $0.activationState == .foregroundActive }),
+      let root = scene.keyWindow?.rootViewController,
+      let tabController = findTabController(in: root)
+    else { return }
+
+    tabController.tabBar.isHidden = false
+    tabController.tabBar.alpha = 1
+  }
+
+  private static func findTabController(in controller: UIViewController) -> UITabBarController? {
+    if let tabController = controller as? UITabBarController { return tabController }
+    if let presented = controller.presentedViewController,
+       let found = findTabController(in: presented) { return found }
+    for child in controller.children {
+      if let found = findTabController(in: child) { return found }
+    }
+    return nil
+  }
+}
+#endif
 
 struct MediaItemView_Previews: PreviewProvider {
   static var previews: some View {

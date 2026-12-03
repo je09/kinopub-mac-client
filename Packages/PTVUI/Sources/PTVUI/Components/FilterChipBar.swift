@@ -50,7 +50,11 @@ public struct FilterChipBar: View {
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(Color.PTV.text)
         .padding(.horizontal, 16)
+#if os(iOS)
+        .frame(minHeight: 44)
+#else
         .padding(.vertical, 8)
+#endif
         .background {
           Capsule(style: .continuous)
             .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.PTV.selectionBackground)

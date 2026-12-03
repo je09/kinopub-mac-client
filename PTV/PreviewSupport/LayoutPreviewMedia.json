@@ -1,0 +1,22 @@
+{
+  "genres": [
+    { "id": 2, "title": "Action" },
+    { "id": 1, "title": "Comedy" },
+    { "id": 9, "title": "Drama" },
+    { "id": 7, "title": "Thriller" }
+  ],
+  "media": [
+    { "title": "Граница тишины / The Silent Frontier", "year": 2025, "type": "movie", "cast": "Анна Лебедева, Марк Волков, София Рей", "director": "Алекс Морган", "genreIDs": [2, 9], "poster": "preview_poster_01", "backdrop": "preview_backdrop_01", "plot": "Экспедиция получает сигнал из области космоса, где не должно быть ничего живого.", "kinopoiskRating": 7.8, "imdbRating": 7.6 },
+    { "title": "После полуночи / After Midnight", "year": 2024, "type": "movie", "cast": "Майя Орлова, Даниэль Харт", "director": "Нора Винтер", "genreIDs": [9, 7], "poster": "preview_poster_02", "backdrop": "preview_backdrop_02", "plot": "Одна ночь меняет судьбы незнакомцев, случайно встретившихся в городе без сна.", "kinopoiskRating": 7.5, "imdbRating": 7.3 },
+    { "title": "Красная орбита / Red Orbit", "year": 2024, "type": "serial", "cast": "Леон Вейл, Ева Стоун", "director": "Итан Коул", "genreIDs": [2, 7], "poster": "preview_poster_03", "backdrop": "preview_backdrop_03", "plot": "Экипаж исследовательского корабля должен выбрать между возвращением домой и невозможной миссией.", "kinopoiskRating": 8.1, "imdbRating": 7.9 },
+    { "title": "Северный ветер / Northern Wind", "year": 2023, "type": "movie", "cast": "Ирина Белова, Томас Рид", "director": "Мила Грант", "genreIDs": [9, 7], "poster": "preview_poster_04", "kinopoiskRating": 7.4, "imdbRating": 7.2 },
+    { "title": "Глубокая вода / Deep Water", "year": 2022, "type": "movie", "cast": "Клара Норд, Эрик Лейн", "director": "Сэм Уокер", "genreIDs": [9, 7], "poster": "preview_poster_05", "kinopoiskRating": 7.7, "imdbRating": 7.5 },
+    { "title": "Город без сна / Sleepless City", "year": 2025, "type": "serial", "cast": "София Рей, Ник Форд", "director": "Нора Винтер", "genreIDs": [1, 9], "poster": "preview_poster_06", "kinopoiskRating": 7.9, "imdbRating": 7.7 },
+    { "title": "Последний сигнал / The Last Signal", "year": 2021, "type": "movie", "cast": "Марк Волков, Ева Стоун", "director": "Итан Коул", "genreIDs": [2, 7], "poster": "preview_poster_07", "kinopoiskRating": 7.3, "imdbRating": 7.1 },
+    { "title": "Пески времени / Sands of Time", "year": 2020, "type": "movie", "cast": "Анна Лебедева, Леон Вейл", "director": "Алекс Морган", "genreIDs": [2, 9], "poster": "preview_poster_08", "kinopoiskRating": 7.6, "imdbRating": 7.4 },
+    { "title": "Полярная ночь / Polar Night", "year": 2024, "type": "serial", "cast": "Клара Норд, Томас Рид", "director": "Мила Грант", "genreIDs": [9, 7], "poster": "preview_poster_09", "kinopoiskRating": 8.0, "imdbRating": 7.8 },
+    { "title": "Дикий берег / Wild Coast", "year": 2023, "type": "movie", "cast": "Майя Орлова, Ник Форд", "director": "Сэм Уокер", "genreIDs": [2, 9], "poster": "preview_poster_10", "kinopoiskRating": 7.2, "imdbRating": 7.0 },
+    { "title": "Неоновый горизонт / Neon Horizon", "year": 2025, "type": "movie", "cast": "Даниэль Харт, София Рей", "director": "Нора Винтер", "genreIDs": [2, 7], "poster": "preview_poster_11", "kinopoiskRating": 7.8, "imdbRating": 7.6 },
+    { "title": "За пределами неба / Beyond the Sky", "year": 2022, "type": "serial", "cast": "Ева Стоун, Эрик Лейн", "director": "Итан Коул", "genreIDs": [2, 9], "poster": "preview_poster_12", "kinopoiskRating": 8.2, "imdbRating": 8.0 }
+  ]
+}

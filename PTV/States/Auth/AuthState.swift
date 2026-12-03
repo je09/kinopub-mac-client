@@ -50,6 +50,13 @@ final class AuthState: ObservableObject {
     self.onLogout = onLogout
   }
   
+#if DEBUG
+  func authorizeForLayoutPreview() {
+    userState = .authorized
+    shouldShowAuthentication = false
+  }
+#endif
+
   /// Mark the session as authorized and run the composition-root account hook (library partition
   /// switch). Used by the activation flow; startup restore/offline-keep route through `check()`.
   func activate() async {

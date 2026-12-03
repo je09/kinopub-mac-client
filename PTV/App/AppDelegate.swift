@@ -3,6 +3,7 @@
 //  PTV
 //
 
+#if os(macOS)
 import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -166,3 +167,29 @@ final class DockPlaybackCenter {
     self.player = nil
   }
 }
+#else
+import AVFoundation
+import UIKit
+
+final class AppDelegate: NSObject, UIApplicationDelegate {
+  var imageCacheMaintenance: @Sendable () -> Void = {}
+
+  func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    imageCacheMaintenance()
+    let audioSession = AVAudioSession.sharedInstance()
+    try? audioSession.setCategory(.playback, mode: .moviePlayback, options: [.allowAirPlay])
+    try? audioSession.setActive(true)
+    return true
+  }
+}
+
+@MainActor
+final class DockPlaybackCenter {
+  static let shared = DockPlaybackCenter()
+  func register(_ player: PlayerManager) {}
+  func unregister(_ player: PlayerManager) {}
+}
+#endif

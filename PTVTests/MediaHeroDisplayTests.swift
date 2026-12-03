@@ -52,6 +52,6 @@ final class MediaHeroDisplayTests: XCTestCase {
     let display = MediaHeroDisplay(details: details)
 
     XCTAssertTrue(display.isSeries)
-    XCTAssertEqual(display.genreLine, "Serial · Action")
+    XCTAssertEqual(display.genreLine, "Series · Action")
   }
 }

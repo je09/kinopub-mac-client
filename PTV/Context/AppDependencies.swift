@@ -13,7 +13,6 @@
 //   - Transient view: display values, bindings, and one-shot platform actions.
 //
 
-import AppKit
 import Foundation
 import CryptoKit
 import Anime365Data
@@ -311,6 +310,7 @@ struct AppDependencies {
   /// monitoring/notifications, blocked downloads, mock repositories, and a fixed clock.
   @MainActor
   static func preview() -> AppDependencies {
+    let showsLayoutPlaceholders = ProcessInfo.processInfo.environment["PTV_LAYOUT_PREVIEW"] == "1"
     // Every network session in the preview graph goes through the blocking URL protocol — an
     // accidental remote call becomes a deterministic failure instead of a production request.
     let sessionConfiguration = URLSessionConfiguration.ephemeral
@@ -348,7 +348,7 @@ struct AppDependencies {
       sessionConfiguration: sessionConfiguration)
 
     let actionsService = UserActionsServiceMock()
-    let contentService = VideoContentServiceMock()
+    let contentService = VideoContentServiceMock(showsPlaceholders: showsLayoutPlaceholders)
     let epgService = EPGServiceMock()
     let collectionsRepository = CollectionsRepositoryStub()
     let deviceService = DeviceServiceMock()
@@ -373,6 +373,9 @@ struct AppDependencies {
       authService: authService,
       accessTokenService: accessTokenService,
       deviceService: deviceService)
+#if DEBUG
+    if showsLayoutPlaceholders { authState.authorizeForLayoutPreview() }
+#endif
     let providerAccounts = ProviderAccounts(
       authState: authState,
       sessions: providerSessionStore,
@@ -402,13 +405,13 @@ struct AppDependencies {
       deviceService: deviceService,
       accountProfile: accountProfile,
       actionsService: actionsService,
-      historyRepository: HistoryRepositoryStub(),
+      historyRepository: HistoryRepositoryStub(showsPlaceholders: showsLayoutPlaceholders),
       bookmarkItemsRepository: BookmarkItemsRepositoryStub(),
-      watchingRepository: WatchingRepositoryStub(),
-      homeFeedRepository: HomeFeedRepositoryStub(),
-      searchRepository: SearchRepositoryStub(),
-      kinoSearchAdapter: SearchRepositoryStub(),
-      catalogRepository: CatalogRepositoryStub(),
+      watchingRepository: WatchingRepositoryStub(showsPlaceholders: showsLayoutPlaceholders),
+      homeFeedRepository: HomeFeedRepositoryStub(showsPlaceholders: showsLayoutPlaceholders),
+      searchRepository: SearchRepositoryStub(showsPlaceholders: showsLayoutPlaceholders),
+      kinoSearchAdapter: SearchRepositoryStub(showsPlaceholders: showsLayoutPlaceholders),
+      catalogRepository: CatalogRepositoryStub(showsPlaceholders: showsLayoutPlaceholders),
       recentsRepository: InMemoryRecentSearchRepository(),
       mediaDetailCache: mediaDetailCache,
       bookmarkPageCache: bookmarkPageCache,
@@ -454,7 +457,7 @@ struct AppDependencies {
       libraryState: libraryState,
       accountProfile: accountProfile,
       featureFactories: featureFactories,
-      imageLoader: DisabledImageLoader(),
+      imageLoader: showsLayoutPlaceholders ? PreviewAssetImageLoader() : DisabledImageLoader(),
       imageCacheActions: .disabled,
       remoteVideoPlaybackEnabled: false,
       notificationCenter: notificationCenter,

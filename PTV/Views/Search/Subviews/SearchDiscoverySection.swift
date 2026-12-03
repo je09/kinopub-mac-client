@@ -15,19 +15,52 @@ struct SearchDiscoverySection: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 28) {
-      browseSection(columnCount: AppleTVLayout.browseColumnCount(availableWidth: availableWidth))
+      browseSection(columnCount: browseColumnCount)
       if !model.recentItems.isEmpty { recentSection }
     }
-    .padding(.horizontal, AppleTVLayout.contentInset)
+    .padding(.horizontal, horizontalInset)
     .padding(.top, 12)
     .padding(.bottom, 24)
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityIdentifier(AccessibilityID.searchDiscovery)
   }
 
+  private var horizontalInset: CGFloat {
+#if os(iOS)
+    availableWidth < 600 ? 16 : AppleTVLayout.contentInset
+#else
+    AppleTVLayout.contentInset
+#endif
+  }
+
+  private var gridSpacing: CGFloat {
+#if os(iOS)
+    availableWidth < 600 ? 12 : AppleTVLayout.shelfSpacing
+#else
+    AppleTVLayout.shelfSpacing
+#endif
+  }
+
+  private var browseColumnCount: Int {
+#if os(iOS)
+    if availableWidth < 600 { return 2 }
+#endif
+    let contentWidth = max(0, availableWidth - horizontalInset * 2)
+    return max(1, Int((contentWidth + gridSpacing) / (AppleTVLayout.posterWidth + gridSpacing)))
+  }
+
+  private var browseCardWidth: CGFloat {
+#if os(iOS)
+    if availableWidth < 600 {
+      return max(0, (availableWidth - horizontalInset * 2 - gridSpacing) / 2)
+    }
+#endif
+    return AppleTVLayout.posterWidth
+  }
+
   private func browseSection(columnCount: Int) -> some View {
     let columns = Array(
-      repeating: GridItem(.fixed(AppleTVLayout.posterWidth), spacing: AppleTVLayout.shelfSpacing),
+      repeating: GridItem(.fixed(browseCardWidth), spacing: gridSpacing),
       count: columnCount)
     return VStack(alignment: .leading, spacing: 0) {
       Text("Browse".localized)
@@ -35,12 +68,13 @@ struct SearchDiscoverySection: View {
         .foregroundStyle(Color.PTV.text)
         .frame(height: AppleTVLayout.shelfHeaderHeight)
 
-      LazyVGrid(columns: columns, alignment: .leading, spacing: AppleTVLayout.shelfSpacing) {
+      LazyVGrid(columns: columns, alignment: .leading, spacing: gridSpacing) {
         ForEach(model.browseGenres, id: \.id) { genre in
           GenreBrowseCard(
             genre: genre,
             imageURL: model.genrePosters[genre.id],
-            tint: AppleTVBrowseArtwork.tint(forGenreID: genre.id))
+            tint: AppleTVBrowseArtwork.tint(forGenreID: genre.id),
+            width: browseCardWidth)
         }
       }
     }
@@ -93,6 +127,19 @@ struct GenreBrowseCard: View {
   let genre: Genre
   let imageURL: String?
   let tint: Color
+  let width: CGFloat
+
+  init(
+    genre: Genre,
+    imageURL: String?,
+    tint: Color,
+    width: CGFloat = AppleTVLayout.posterWidth
+  ) {
+    self.genre = genre
+    self.imageURL = imageURL
+    self.tint = tint
+    self.width = width
+  }
 
   var body: some View {
     NavigationLink(value: Route.genreCatalog(genre.id, genre.title)) {
@@ -100,7 +147,8 @@ struct GenreBrowseCard: View {
         title: genre.title,
         imageURL: imageURL,
         imageName: AppleTVBrowseArtwork.imageName(forGenreID: genre.id),
-        tint: tint)
+        tint: tint,
+        width: width)
     }
     .buttonStyle(.plain)
     .accessibilityLabel(genre.title)

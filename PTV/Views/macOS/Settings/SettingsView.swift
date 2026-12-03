@@ -3,8 +3,10 @@
 //  PTV
 //
 
-import AppKit
 import SwiftUI
+#if canImport(AppKit)
+import AppKit
+#endif
 import PTVKit
 import PTVUI
 
@@ -35,22 +37,13 @@ struct SettingsView: View {
   }
 
   var body: some View {
-    NavigationSplitView {
-      List(selection: $selection) {
-        ForEach(SettingsPane.allCases.filter { pane in
-          pane != .sources || model.experimentalFeaturesEnabled
-        }) { pane in
-          Label(pane.title.localized, systemImage: pane.icon)
-            .tag(pane)
-        }
-      }
-      .listStyle(.sidebar)
-      .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 240)
-    } detail: {
-      detailPane
+    Group {
+#if os(iOS)
+      mobileSettings
+#else
+      desktopSettings
+#endif
     }
-    .task { SettingsWindowChrome.apply() }
-    .frame(minWidth: 620, idealWidth: 720, maxWidth: 880, minHeight: 440, idealHeight: 520, maxHeight: 720)
     .onChange(of: model.experimentalFeaturesEnabled) { enabled in
       if !enabled, selection == .sources { selection = .general }
     }
@@ -67,6 +60,67 @@ struct SettingsView: View {
     }
   }
 
+#if os(iOS)
+  @ViewBuilder
+  private var mobileSettings: some View {
+    if let pane = requestedMobilePane {
+      mobileDetailPane(pane)
+        .navigationTitle(pane.title.localized)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+    } else {
+      List {
+        ForEach(visiblePanes) { pane in
+          NavigationLink {
+            mobileDetailPane(pane)
+              .navigationTitle(pane.title.localized)
+              .navigationBarTitleDisplayMode(.inline)
+          } label: {
+            Label(pane.title.localized, systemImage: pane.icon)
+          }
+        }
+      }
+      .navigationTitle("Settings".localized)
+      .toolbar(.hidden, for: .tabBar)
+    }
+  }
+
+  private var requestedMobilePane: SettingsPane? {
+    ProcessInfo.processInfo.environment["PTV_LAYOUT_SETTINGS_PANE"]
+      .flatMap(SettingsPane.init(rawValue:))
+  }
+
+  @ViewBuilder
+  private func mobileDetailPane(_ pane: SettingsPane) -> some View {
+    switch pane {
+    case .appearance: appearanceSettings
+    case .general: generalSettings
+    case .sources: ProviderSettingsView(
+      preferences: features.providerPreferenceStore,
+      accounts: features.providerAccounts,
+      animeConfig: features.animeConfig)
+    case .storage: storageSettings
+    case .about: aboutSettings
+    }
+  }
+#else
+  private var desktopSettings: some View {
+    NavigationSplitView {
+      List(selection: $selection) {
+        ForEach(visiblePanes) { pane in
+          Label(pane.title.localized, systemImage: pane.icon)
+            .tag(pane)
+        }
+      }
+      .listStyle(.sidebar)
+      .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 240)
+    } detail: {
+      detailPane
+    }
+    .task { SettingsWindowChrome.apply() }
+    .frame(minWidth: 620, idealWidth: 720, maxWidth: 880, minHeight: 440, idealHeight: 520, maxHeight: 720)
+  }
+
   @ViewBuilder
   private var detailPane: some View {
     switch selection ?? .appearance {
@@ -80,10 +134,16 @@ struct SettingsView: View {
     case .about: aboutSettings
     }
   }
+#endif
+
+  private var visiblePanes: [SettingsPane] {
+    SettingsPane.allCases.filter { $0 != .sources || model.experimentalFeaturesEnabled }
+  }
 
   private var appearanceSettings: some View {
     Form {
       Section("Accent color".localized) { accentSwatches }
+#if os(macOS)
       Section("Sidebar".localized) {
         Picker("Background".localized, selection: $appearance.sidebarAppearance) {
           ForEach(SidebarAppearance.allCases) { Text($0.title.localized).tag($0) }
@@ -101,6 +161,7 @@ struct SettingsView: View {
 
         Toggle("Show section headers".localized, isOn: $appearance.showsSectionHeaders)
       }
+#endif
       Section {
         HStack {
           Spacer()
@@ -182,7 +243,9 @@ struct SettingsView: View {
       }
 
       Section("Device".localized) {
+#if os(macOS)
         Toggle("AlwaysOnTop".localized, isOn: $windowSettings.alwaysOnTop)
+#endif
         NavigationLink("Device settings".localized) {
           DeviceSettingsView(model: features.profile.makeDeviceSettingsModel())
         }
@@ -275,6 +338,16 @@ struct SettingsView: View {
   @ViewBuilder
   private func creditRow(role: String, name: String, url: String) -> some View {
     if let url = URL(string: url) {
+#if os(iOS)
+      Link(destination: url) {
+        HStack {
+          Text(role)
+          Spacer(minLength: 12)
+          Label(name, systemImage: "person.crop.circle")
+        }
+        .foregroundStyle(appearance.accent.color)
+      }
+#else
       Link(destination: url) {
         LabeledContent {
           Label(name, systemImage: "person.crop.circle")
@@ -283,6 +356,7 @@ struct SettingsView: View {
         }
         .foregroundStyle(appearance.accent.color)
       }
+#endif
     }
   }
 
@@ -309,6 +383,7 @@ struct SettingsView: View {
 /// exactly like System Settings.
 private enum SettingsWindowChrome {
   static func apply() {
+#if os(macOS)
     guard let window = NSApp.windows.first(where: {
       $0.identifier?.rawValue == "com_apple_SwiftUI_Settings_window"
     }) else { return }
@@ -318,6 +393,7 @@ private enum SettingsWindowChrome {
     let toggleID = "com.apple.SwiftUI.navigationSplitView.toggleSidebar"
     let index = toolbar.items.firstIndex { $0.itemIdentifier.rawValue == toggleID }
     if let index { toolbar.removeItem(at: index) }
+#endif
   }
 }
 

@@ -17,6 +17,7 @@ struct PlayerView: View {
   @Environment(\.appNotificationCenter) private var notificationCenter
   @Environment(\.kinoRemoteVideoPlaybackEnabled) private var remoteVideoPlaybackEnabled
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
   @State private var controlsVisible = true
   @State private var hideControlsTask: Task<Void, Never>?
   @State private var isScrubbing = false
@@ -34,8 +35,11 @@ struct PlayerView: View {
           showsTrafficLights: controlsVisible || surface.isPictureInPictureActive,
           notificationCenter: notificationCenter,
           surface: surface)
+#if os(iOS)
+          .ignoresSafeArea()
+#endif
       } else {
-        Color.black
+        previewPlayerBackdrop
       }
 
       if surface.isPictureInPictureActive {
@@ -44,18 +48,26 @@ struct PlayerView: View {
         playerChrome
       }
     }
+#if os(iOS)
+    .background(Color.black.ignoresSafeArea())
+#else
     .background(Color.black)
     .ignoresSafeArea(.all)
+#endif
     // Names the window for the Dock and Window menu, like TV.app. The titlebar is hidden, so this
     // never draws over the video — and SwiftUI wins over any AppKit `window.title` write.
     .navigationTitle(playerManager.playerTitle)
     .onContinuousHover { phase in
       if case .active = phase { revealControls() }
     }
-    .onTapGesture { revealControls() }
+    .onTapGesture {
+      controlsVisible ? hideControls() : revealControls()
+    }
     // Esc leaves fullscreen first — closing the window from under a fullscreen space would
     // dump the user onto an empty desktop.
+#if os(macOS)
     .onExitCommand { surface.isFullScreen ? surface.toggleFullScreen() : closePlayer() }
+#endif
     .background { keyboardShortcuts }
     .onDisappear {
       hideControlsTask?.cancel()
@@ -80,6 +92,22 @@ struct PlayerView: View {
     }
   }
 
+  private var previewPlayerBackdrop: some View {
+    GeometryReader { proxy in
+      CachedAsyncImage(url: LayoutPreviewContent.playerBackdropURL) { image in
+        image
+          .resizable()
+          .aspectRatio(contentMode: surface.isVideoZoomed ? .fill : .fit)
+      } placeholder: {
+        Color.black
+      }
+      .frame(width: proxy.size.width, height: proxy.size.height)
+      .clipped()
+      .overlay(Color.black.opacity(0.18))
+    }
+    .ignoresSafeArea()
+  }
+
   private var keyboardShortcuts: some View {
     Group {
       Button {
@@ -102,34 +130,78 @@ struct PlayerView: View {
     .opacity(0)
   }
 
+  @ViewBuilder
   private var playerChrome: some View {
-    ZStack(alignment: .topLeading) {
-      // Apple TV keeps the video unobscured in the middle and darkens only the control edges.
-      LinearGradient(
-        colors: [.black.opacity(0.34), .clear, .clear, .black.opacity(0.72)],
-        startPoint: .top,
-        endPoint: .bottom)
-        .opacity(controlsVisible ? 1 : 0)
-        .allowsHitTesting(false)
-
-      VStack(spacing: 0) {
-        topControls
-        Spacer()
-        if controlsVisible { centerControls }
-        Spacer()
-        PlayerSubtitleOverlay(cue: playerManager.activeExternalSubtitleCue)
-        if controlsVisible { bottomControls }
-      }
-      .padding(.horizontal, 40)
-      .padding(.top, 28)
-      .padding(.bottom, 30)
-    }
-    .foregroundStyle(.white)
-    .tint(.white)
-    .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: controlsVisible)
+#if os(iOS)
+    MobilePlayerChromeLayout(
+      controlsVisible: controlsVisible,
+      reduceMotion: reduceMotion,
+      top: { mobileTopControls },
+      center: { centerControls },
+      subtitles: { PlayerSubtitleOverlay(cue: playerManager.activeExternalSubtitleCue) },
+      bottom: {
+        bottomControls
+          .shadow(color: .black.opacity(0.9), radius: 2, y: 1)
+      })
+#else
+    DesktopPlayerChromeLayout(
+      controlsVisible: controlsVisible,
+      reduceMotion: reduceMotion,
+      top: { desktopTopControls },
+      center: { centerControls },
+      subtitles: { PlayerSubtitleOverlay(cue: playerManager.activeExternalSubtitleCue) },
+      bottom: { bottomControls })
+#endif
   }
 
-  private var topControls: some View {
+#if os(iOS)
+  private var mobileTopControls: some View {
+    HStack(spacing: 12) {
+      Button {
+        closePlayer()
+      } label: {
+        Image(systemName: "xmark")
+          .font(.system(size: 18, weight: .semibold))
+          .frame(width: PlayerLayout.auxiliaryButtonSize, height: PlayerLayout.auxiliaryButtonSize)
+      }
+      .buttonStyle(.plain)
+      .playerGlassCircle()
+      .accessibilityLabel("Close".localized)
+
+      if hasRoutingControls { routingControls }
+      Spacer()
+      Button {
+        surface.toggleVideoZoom()
+        revealControls()
+      } label: {
+        Image(systemName: surface.isVideoZoomed
+          ? "arrow.down.right.and.arrow.up.left"
+          : "arrow.up.left.and.arrow.down.right")
+          .font(.system(size: 17, weight: .semibold))
+          .frame(width: PlayerLayout.auxiliaryButtonSize, height: PlayerLayout.auxiliaryButtonSize)
+      }
+      .buttonStyle(.plain)
+      .playerGlassCircle()
+      .accessibilityLabel(surface.isVideoZoomed ? "Fit to Screen" : "Fill Screen")
+
+      Button {
+        playerManager.isMuted.toggle()
+      } label: {
+        Image(systemName: playerManager.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+          .font(.system(size: 18, weight: .semibold))
+          .frame(width: PlayerLayout.speakerButtonWidth, height: PlayerLayout.speakerButtonHeight)
+      }
+      .buttonStyle(.plain)
+      .playerGlassCircle()
+      .accessibilityLabel(playerManager.isMuted ? "Unmute".localized : "Mute".localized)
+    }
+    .opacity(controlsVisible ? 1 : 0)
+    .allowsHitTesting(controlsVisible)
+    .accessibilityHidden(!controlsVisible)
+    .offset(y: PlayerLayout.topCapsuleOffset)
+  }
+#else
+  private var desktopTopControls: some View {
     HStack {
       routingControls
       Spacer()
@@ -144,7 +216,7 @@ struct PlayerView: View {
           playerManager.isMuted.toggle()
         } label: {
           Image(systemName: playerManager.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-            .frame(width: 24, height: 28)
+            .frame(width: PlayerLayout.speakerButtonWidth, height: PlayerLayout.speakerButtonHeight)
         }
         .buttonStyle(.plain)
       }
@@ -154,9 +226,9 @@ struct PlayerView: View {
       .playerGlassCapsule()
       .opacity(controlsVisible ? 1 : 0)
     }
-    // Both top capsules ride just under the traffic lights, on TV.app's axis.
     .offset(y: PlayerLayout.topCapsuleOffset)
   }
+#endif
 
   /// Picture in Picture, plus AirPlay when the network actually offers a receiver — matching how
   /// macOS only surfaces the route picker once a route exists.
@@ -168,7 +240,7 @@ struct PlayerView: View {
           revealControls()
         } label: {
           Image(systemName: "pip")
-            .frame(width: 34, height: 30)
+            .frame(width: PlayerLayout.auxiliaryButtonSize, height: PlayerLayout.auxiliaryButtonSize)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -180,7 +252,7 @@ struct PlayerView: View {
       }
       if airPlayRoutes.hasRoutes {
         AirPlayRoutePicker()
-          .frame(width: 34, height: 30)
+          .frame(width: PlayerLayout.auxiliaryButtonSize, height: PlayerLayout.auxiliaryButtonSize)
           .playerAuxiliaryHover(width: 34)
           .help("AirPlay".localized)
       }
@@ -195,6 +267,10 @@ struct PlayerView: View {
     .accessibilityHidden(!controlsVisible)
     // Only the pixels the capsule occupies; an empty capsule (no PiP, no routes) collapses away.
     .fixedSize()
+  }
+
+  private var hasRoutingControls: Bool {
+    surface.isPictureInPictureSupported || airPlayRoutes.hasRoutes
   }
 
   /// PiP renders the video in its own floating window, so the player window has nothing to draw.
@@ -219,17 +295,26 @@ struct PlayerView: View {
       failedControls(error)
     } else {
       HStack(spacing: 62) {
-        transportButton(systemImage: "gobackward.10", size: 58) {
+        transportButton(
+          systemImage: "gobackward.10",
+          accessibilityLabel: "Back 10 seconds".localized,
+          size: 58
+        ) {
           playerManager.seek(by: -10)
         }
         transportButton(
           systemImage: playerManager.isPlaying ? "pause.fill" : "play.fill",
+          accessibilityLabel: playerManager.isPlaying ? "Pause".localized : "Play".localized,
           size: 88,
           iconSize: 38
         ) {
           playerManager.togglePlayback()
         }
-        transportButton(systemImage: "goforward.10", size: 58) {
+        transportButton(
+          systemImage: "goforward.10",
+          accessibilityLabel: "Forward 10 seconds".localized,
+          size: 58
+        ) {
           playerManager.seek(by: 10)
         }
       }
@@ -251,7 +336,12 @@ struct PlayerView: View {
       Text("Press Play to try again".localized)
         .font(.system(size: 13, weight: .medium))
         .foregroundStyle(.white.opacity(0.7))
-      transportButton(systemImage: "play.fill", size: 76, iconSize: 32) {
+      transportButton(
+        systemImage: "play.fill",
+        accessibilityLabel: "Retry playback".localized,
+        size: 76,
+        iconSize: 32
+      ) {
         playerManager.retryPlayback()
       }
     }
@@ -275,7 +365,11 @@ struct PlayerView: View {
             .lineLimit(1)
         }
         Spacer()
+#if os(iOS)
+        if hasAuxiliaryControls { auxiliaryControls }
+#else
         auxiliaryControls
+#endif
       }
 
       HStack(spacing: 12) {
@@ -284,18 +378,38 @@ struct PlayerView: View {
         Slider(
           value: Binding(
             get: { displayedTime },
-            set: { scrubTime = $0; isScrubbing = true }),
+            set: { scrubTime = $0 }),
           in: 0...max(playerManager.duration, 1),
           onEditingChanged: { editing in
             isScrubbing = editing
-            if !editing { playerManager.seek(to: scrubTime) }
+            if editing {
+              hideControlsTask?.cancel()
+              controlsVisible = true
+            } else {
+              playerManager.seek(to: scrubTime)
+              scheduleControlsHide()
+            }
           })
           .tint(.white)
+          .accessibilityLabel("Playback position".localized)
+          .accessibilityValue(
+            "\(formatTime(displayedTime)) of \(formatTime(playerManager.duration))")
         Text("−\(formatTime(max(playerManager.duration - displayedTime, 0)))")
           .frame(width: 70, alignment: .trailing)
       }
       .font(.system(size: 13, weight: .medium).monospacedDigit())
     }
+  }
+
+  private var hasAuxiliaryControls: Bool {
+    !playerManager.audioOptions.isEmpty
+      || !playerManager.subtitleOptions.isEmpty
+      || playerManager.externalSubtitleAvailable
+      || !playerManager.externalSubtitleTracks.isEmpty
+      || playerManager.translationOptions.contains(where: { $0.kind == .subtitles })
+      || playerManager.hasPreviousEpisode
+      || playerManager.hasNextEpisode
+      || playerManager.offersStreamQualitySelection
   }
 
   private var auxiliaryControls: some View {
@@ -335,6 +449,7 @@ struct PlayerView: View {
 
   private func transportButton(
     systemImage: String,
+    accessibilityLabel: String,
     size: CGFloat,
     iconSize: CGFloat = 25,
     action: @escaping () -> Void
@@ -352,6 +467,7 @@ struct PlayerView: View {
     }
     .buttonStyle(.plain)
     .foregroundStyle(.white)
+    .accessibilityLabel(accessibilityLabel)
   }
 
   private var displayedTime: TimeInterval {
@@ -373,9 +489,14 @@ struct PlayerView: View {
     scheduleControlsHide()
   }
 
+  private func hideControls() {
+    hideControlsTask?.cancel()
+    controlsVisible = false
+  }
+
   private func scheduleControlsHide() {
     hideControlsTask?.cancel()
-    guard playerManager.isPlaying, !isScrubbing else { return }
+    guard playerManager.isPlaying, !isScrubbing, !voiceOverEnabled else { return }
     hideControlsTask = Task {
       try? await Task.sleep(for: .seconds(4))
       guard !Task.isCancelled else { return }
@@ -390,12 +511,105 @@ struct PlayerView: View {
   }
 }
 
+#if os(iOS)
+private struct MobilePlayerChromeLayout<
+  Top: View,
+  Center: View,
+  Subtitles: View,
+  Bottom: View
+>: View {
+  let controlsVisible: Bool
+  let reduceMotion: Bool
+  @ViewBuilder let top: () -> Top
+  @ViewBuilder let center: () -> Center
+  @ViewBuilder let subtitles: () -> Subtitles
+  @ViewBuilder let bottom: () -> Bottom
+
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+  var body: some View {
+    ZStack {
+      VStack(spacing: 0) {
+        top()
+        Spacer(minLength: 16)
+        if controlsVisible { center() }
+        Spacer(minLength: 16)
+        if controlsVisible { bottom() }
+      }
+      .padding(.horizontal, horizontalSizeClass == .compact ? 32 : 48)
+      .padding(.top, 28)
+      .padding(.bottom, 30)
+
+      subtitles()
+        .frame(maxWidth: 720)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .padding(.horizontal, 32)
+        .padding(.bottom, controlsVisible ? 118 : 32)
+    }
+    .foregroundStyle(.white)
+    .tint(.white)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: controlsVisible)
+  }
+}
+#else
+private struct DesktopPlayerChromeLayout<
+  Top: View,
+  Center: View,
+  Subtitles: View,
+  Bottom: View
+>: View {
+  let controlsVisible: Bool
+  let reduceMotion: Bool
+  @ViewBuilder let top: () -> Top
+  @ViewBuilder let center: () -> Center
+  @ViewBuilder let subtitles: () -> Subtitles
+  @ViewBuilder let bottom: () -> Bottom
+
+  var body: some View {
+    ZStack(alignment: .topLeading) {
+      LinearGradient(
+        colors: [.black.opacity(0.34), .clear, .clear, .black.opacity(0.72)],
+        startPoint: .top,
+        endPoint: .bottom)
+        .opacity(controlsVisible ? 1 : 0)
+        .allowsHitTesting(false)
+
+      VStack(spacing: 0) {
+        top()
+        Spacer()
+        if controlsVisible { center() }
+        Spacer()
+        subtitles()
+        if controlsVisible { bottom() }
+      }
+      .padding(.horizontal, 40)
+      .padding(.top, 28)
+      .padding(.bottom, 30)
+    }
+    .foregroundStyle(.white)
+    .tint(.white)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: controlsVisible)
+  }
+}
+#endif
+
 /// Shared geometry for the window's overlay chrome, measured against TV.app's player window.
 private enum PlayerLayout {
+#if os(iOS)
+  static let topCapsuleHeight: CGFloat = 44
+  static let auxiliaryButtonSize: CGFloat = 44
+  static let speakerButtonWidth: CGFloat = 44
+  static let speakerButtonHeight: CGFloat = 44
+  static let topCapsuleOffset: CGFloat = 4
+#else
   /// Slimmer than the transport controls: roughly 2.2x the traffic lights' 16pt diameter.
   static let topCapsuleHeight: CGFloat = 36
+  static let auxiliaryButtonSize: CGFloat = 34
+  static let speakerButtonWidth: CGFloat = 24
+  static let speakerButtonHeight: CGFloat = 28
   /// Puts the capsules' top edge ~40pt below the window top, clear of the traffic lights.
   static let topCapsuleOffset: CGFloat = 12
+#endif
 }
 
 private extension View {

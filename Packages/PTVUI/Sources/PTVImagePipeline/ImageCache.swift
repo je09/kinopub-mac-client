@@ -1,6 +1,12 @@
-import AppKit
 import CryptoKit
 import Foundation
+#if canImport(AppKit)
+import AppKit
+public typealias PlatformImage = NSImage
+#else
+import UIKit
+public typealias PlatformImage = UIImage
+#endif
 
 public protocol ImageDataLoading: Sendable {
   func data(from url: URL) async throws -> (Data, URLResponse)
@@ -50,7 +56,7 @@ public final class ImageCache: @unchecked Sendable {
     files: FileSystemImageCacheStore.default(),
     maintenance: UserDefaultsImageCacheMaintenanceStore(defaults: .standard))
 
-  private let memory = NSCache<NSString, NSImage>()
+  private let memory = NSCache<NSString, PlatformImage>()
   private let negativeResponses = NSCache<NSString, NSDate>()
   private let loader: any ImageDataLoading
   private let files: any ImageCacheFileStoring
@@ -88,11 +94,11 @@ public final class ImageCache: @unchecked Sendable {
     _ = memoryPressureSource
   }
 
-  public func cachedImage(for url: URL) -> NSImage? {
+  public func cachedImage(for url: URL) -> PlatformImage? {
     memory.object(forKey: Self.cacheKey(for: url) as NSString)
   }
 
-  public func image(for url: URL) async -> NSImage? {
+  public func image(for url: URL) async -> PlatformImage? {
     let cacheKey = Self.cacheKey(for: url)
     let nsKey = cacheKey as NSString
     if let image = memory.object(forKey: nsKey) { return image }
@@ -104,7 +110,7 @@ public final class ImageCache: @unchecked Sendable {
     guard let data = await requests.value(for: cacheKey, operation: { [weak self] in
       guard let self else { return nil }
       return await self.loadData(for: url, cacheKey: cacheKey)
-    }), !Task.isCancelled, let image = NSImage(data: data) else { return nil }
+    }), !Task.isCancelled, let image = PlatformImage(data: data) else { return nil }
     memory.setObject(image, forKey: nsKey)
     return image
   }
@@ -168,7 +174,7 @@ public final class ImageCache: @unchecked Sendable {
       guard !Task.isCancelled else { return nil }
       if let response = response as? HTTPURLResponse, !(200..<300).contains(response.statusCode) {
         outcome = .httpFailure(response.statusCode)
-      } else if NSImage(data: data) != nil {
+      } else if PlatformImage(data: data) != nil {
         outcome = .loaded(data)
       } else {
         outcome = .corruptData
@@ -198,7 +204,7 @@ public final class ImageCache: @unchecked Sendable {
       try? files.remove(key: key)
       return nil
     }
-    guard NSImage(data: entry.data) != nil else {
+    guard PlatformImage(data: entry.data) != nil else {
       try? files.remove(key: key)
       return nil
     }

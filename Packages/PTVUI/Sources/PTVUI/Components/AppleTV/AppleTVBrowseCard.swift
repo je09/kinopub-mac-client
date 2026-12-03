@@ -8,6 +8,7 @@ public struct AppleTVBrowseCard: View {
   private let systemImage: String?
   private let tint: Color
   private let showsTitle: Bool
+  private let width: CGFloat
 
   public init(
     title: String,
@@ -15,7 +16,8 @@ public struct AppleTVBrowseCard: View {
     imageName: String? = nil,
     systemImage: String? = nil,
     tint: Color = .accentColor,
-    showsTitle: Bool = true
+    showsTitle: Bool = true,
+    width: CGFloat = AppleTVLayout.posterWidth
   ) {
     self.title = title
     self.imageURL = imageURL
@@ -23,6 +25,7 @@ public struct AppleTVBrowseCard: View {
     self.systemImage = systemImage
     self.tint = tint
     self.showsTitle = showsTitle
+    self.width = width
   }
 
   public var body: some View {
@@ -64,7 +67,7 @@ public struct AppleTVBrowseCard: View {
           .padding(14)
       }
     }
-    .frame(width: AppleTVLayout.posterWidth, height: AppleTVLayout.posterWidth * 1.5)
+    .frame(width: width, height: width * 1.5)
     .compositingGroup()
     .clipped()
     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
