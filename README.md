@@ -27,6 +27,25 @@ Native client for [kino.pub](https://kino.pub) on macOS, iPhone, and iPad, built
 - Sport channels with multi-source EPG
 - 16 interface languages
 
+## Screenshots
+
+### macOS
+
+<p align="center">
+  <img src="docs/screenshots/macos/home.jpg" alt="macOS home" width="32%">
+  <img src="docs/screenshots/macos/detail.jpg" alt="macOS media details" width="32%">
+  <img src="docs/screenshots/macos/player.jpg" alt="macOS player" width="32%">
+</p>
+
+### iPhone and iPad
+
+<p align="center">
+  <img src="docs/screenshots/ios/home.jpg" alt="iOS home" width="23%">
+  <img src="docs/screenshots/ios/detail.jpg" alt="iOS media details" width="23%">
+  <img src="docs/screenshots/ios/player-fit.jpg" alt="iOS player fitted" width="23%">
+  <img src="docs/screenshots/ios/player-fill.jpg" alt="iOS player filled" width="23%">
+</p>
+
 ## Install
 
 ### macOS
