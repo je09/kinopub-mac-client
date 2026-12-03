@@ -40,10 +40,9 @@ Native client for [kino.pub](https://kino.pub) on macOS, iPhone, and iPad, built
 ### iPhone and iPad
 
 <p align="center">
-  <img src="docs/screenshots/ios/home.jpg" alt="iOS home" width="23%">
-  <img src="docs/screenshots/ios/detail.jpg" alt="iOS media details" width="23%">
-  <img src="docs/screenshots/ios/player-fit.jpg" alt="iOS player fitted" width="23%">
-  <img src="docs/screenshots/ios/player-fill.jpg" alt="iOS player filled" width="23%">
+  <img src="docs/screenshots/ios/home.jpg" alt="iOS home" width="30%">
+  <img src="docs/screenshots/ios/detail.jpg" alt="iOS media details" width="30%">
+  <img src="docs/screenshots/ios/player-fit.jpg" alt="iOS player" width="30%">
 </p>
 
 ## Install
